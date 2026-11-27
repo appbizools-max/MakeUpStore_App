@@ -296,7 +296,7 @@ export default function FulfillmentStatusSelector({
 
             {/* Scrollable Selector Body */}
             <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 min-h-0">
-              
+
               {/* CURRENT STATUS BANNER */}
               <div className="bg-white p-3.5 rounded-2xl border border-pink-100 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -334,23 +334,21 @@ export default function FulfillmentStatusSelector({
                         {/* Connecting Line between steps */}
                         {idx < STANDARD_LIFECYCLE.length - 1 && (
                           <div
-                            className={`absolute left-[15px] top-[28px] w-0.5 h-[calc(100%-8px)] transition-colors ${
-                              isPast ? 'bg-emerald-400' : 'bg-gray-200'
-                            }`}
+                            className={`absolute left-[15px] top-[28px] w-0.5 h-[calc(100%-8px)] transition-colors ${isPast ? 'bg-emerald-400' : 'bg-gray-200'
+                              }`}
                           />
                         )}
 
                         {/* Step Icon / Indicator */}
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center font-bold z-10 transition-all shrink-0 ${
-                            isCurrentOrderState
-                              ? 'bg-[#D81B60] text-white ring-4 ring-pink-100 shadow-xs'
-                              : isSelected
+                          className={`w-8 h-8 rounded-full flex items-center justify-center font-bold z-10 transition-all shrink-0 ${isCurrentOrderState
+                            ? 'bg-[#D81B60] text-white ring-4 ring-pink-100 shadow-xs'
+                            : isSelected
                               ? 'bg-violet-600 text-white ring-4 ring-violet-100'
                               : isPast
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-gray-100 text-gray-400 border border-gray-200'
-                          }`}
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-gray-100 text-gray-400 border border-gray-200'
+                            }`}
                         >
                           {isPast ? <Check size={14} /> : stCfg.step}
                         </div>
@@ -360,13 +358,12 @@ export default function FulfillmentStatusSelector({
                           type="button"
                           disabled={isInvalidTransition}
                           onClick={() => setTargetStatus(stKey)}
-                          className={`flex-1 text-left p-3 rounded-2xl border transition-all cursor-pointer mb-2 ${
-                            isSelected
-                              ? 'border-violet-500 bg-violet-50/60 shadow-xs'
-                              : isCurrentOrderState
+                          className={`flex-1 text-left p-3 rounded-2xl border transition-all cursor-pointer mb-2 ${isSelected
+                            ? 'border-violet-500 bg-violet-50/60 shadow-xs'
+                            : isCurrentOrderState
                               ? 'border-[#D81B60]/40 bg-white'
                               : 'border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50/50'
-                          } ${isInvalidTransition ? 'opacity-40 cursor-not-allowed' : ''}`}
+                            } ${isInvalidTransition ? 'opacity-40 cursor-not-allowed' : ''}`}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -420,13 +417,12 @@ export default function FulfillmentStatusSelector({
                         key={stKey}
                         type="button"
                         onClick={() => setTargetStatus(stKey)}
-                        className={`w-full min-w-0 text-left p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-start gap-1.5 ${
-                          isSelected
-                            ? 'border-violet-500 bg-violet-50/70 shadow-xs'
-                            : isCurrentOrderState
+                        className={`w-full min-w-0 text-left p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-start gap-1.5 ${isSelected
+                          ? 'border-violet-500 bg-violet-50/70 shadow-xs'
+                          : isCurrentOrderState
                             ? 'border-[#D81B60]/40 bg-white'
                             : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-start justify-between gap-2 w-full min-w-0">
                           <div className="flex items-start gap-1.5 min-w-0 flex-1">
@@ -472,11 +468,10 @@ export default function FulfillmentStatusSelector({
                         {REJECTION_REASONS.map((reason) => (
                           <label
                             key={reason}
-                            className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
-                              selectedRejectionReason === reason
-                                ? 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
-                                : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
-                            }`}
+                            className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${selectedRejectionReason === reason
+                              ? 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
+                              : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+                              }`}
                           >
                             <input
                               type="radio"
@@ -545,11 +540,10 @@ export default function FulfillmentStatusSelector({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemStatus(idx, 'delivered')}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                    item.status === 'delivered'
-                                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
-                                  }`}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${item.status === 'delivered'
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                    }`}
                                   title="Mark delivered in this shipment"
                                 >
                                   ✓ Delivered
@@ -557,11 +551,10 @@ export default function FulfillmentStatusSelector({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemStatus(idx, 'pending_fulfillment')}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                    item.status === 'pending_fulfillment'
-                                      ? 'bg-violet-600 text-white border-violet-600 shadow-2xs'
-                                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
-                                  }`}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${item.status === 'pending_fulfillment'
+                                    ? 'bg-violet-600 text-white border-violet-600 shadow-2xs'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                    }`}
                                   title="Item will arrive in separate delivery"
                                 >
                                   ⏳ Arriving Later
@@ -569,11 +562,10 @@ export default function FulfillmentStatusSelector({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemStatus(idx, targetStatus === 'partially_delivered_cancelled' ? 'cancelled' : 'rejected')}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                    item.status === 'rejected' || item.status === 'cancelled'
-                                      ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
-                                  }`}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${item.status === 'rejected' || item.status === 'cancelled'
+                                    ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                    }`}
                                   title="Cannot fulfill item"
                                 >
                                   ✕ {targetStatus === 'partially_delivered_cancelled' ? 'Cancel' : 'Reject'}
@@ -607,13 +599,12 @@ export default function FulfillmentStatusSelector({
                 type="button"
                 disabled={!isChanged || isSubmitting}
                 onClick={handleConfirmUpdate}
-                className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 shadow-xs transition-all ${
-                  !isChanged
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
-                    : targetStatus === 'rejected'
+                className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 shadow-xs transition-all ${!isChanged
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
+                  : targetStatus === 'rejected'
                     ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer active:scale-95'
                     : 'bg-[#D81B60] hover:bg-[#b83760] text-white cursor-pointer active:scale-95'
-                }`}
+                  }`}
               >
                 {isSubmitting ? (
                   <>

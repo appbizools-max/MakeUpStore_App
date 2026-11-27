@@ -514,6 +514,7 @@ export const buildFlexibleCategoryImportPlan = ({
 }) => {
   const existingCats = existingHierarchy.categories || [];
   const existingSubs = existingHierarchy.subcategories || [];
+  const existingPTs = existingHierarchy.productTypes || [];
 
   const catByName = new Map();
   existingCats.forEach(c => catByName.set(c.name.trim().toLowerCase(), c));

@@ -22,15 +22,19 @@ CREATE INDEX IF NOT EXISTS idx_addresses_user_id ON public.addresses(user_id);
 -- Enable RLS on addresses
 ALTER TABLE public.addresses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Allow public select on addresses" ON public.addresses;
 CREATE POLICY "Allow public select on addresses" ON public.addresses
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Allow public insert on addresses" ON public.addresses;
 CREATE POLICY "Allow public insert on addresses" ON public.addresses
     FOR INSERT WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow public update on addresses" ON public.addresses;
 CREATE POLICY "Allow public update on addresses" ON public.addresses
     FOR UPDATE USING (true);
 
+DROP POLICY IF EXISTS "Allow public delete on addresses" ON public.addresses;
 CREATE POLICY "Allow public delete on addresses" ON public.addresses
     FOR DELETE USING (true);
 
@@ -54,14 +58,18 @@ CREATE INDEX IF NOT EXISTS idx_expenses_category ON public.expenses(category);
 -- Enable RLS on expenses
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Allow public select on expenses" ON public.expenses;
 CREATE POLICY "Allow public select on expenses" ON public.expenses
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Allow public insert on expenses" ON public.expenses;
 CREATE POLICY "Allow public insert on expenses" ON public.expenses
     FOR INSERT WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow public update on expenses" ON public.expenses;
 CREATE POLICY "Allow public update on expenses" ON public.expenses
     FOR UPDATE USING (true);
 
+DROP POLICY IF EXISTS "Allow public delete on expenses" ON public.expenses;
 CREATE POLICY "Allow public delete on expenses" ON public.expenses
     FOR DELETE USING (true);

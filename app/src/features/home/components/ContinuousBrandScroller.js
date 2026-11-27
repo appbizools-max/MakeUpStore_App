@@ -254,11 +254,11 @@ export const ContinuousBrandScroller = ({
       result.push(bObj);
     });
 
-    // Ensure the base set is sufficiently wide (> screen width + buffer)
-    let baseList = [...result];
+    // Cap marquee base items to 30 brands (90 total nodes vs 1,000+) for fast startup & 60fps scrolling
+    let baseList = result.slice(0, 30);
     if (baseList.length > 0 && baseList.length < 6) {
       while (baseList.length < 8) {
-        baseList = [...baseList, ...result];
+        baseList = [...baseList, ...result.slice(0, 30)];
       }
     }
     return baseList;

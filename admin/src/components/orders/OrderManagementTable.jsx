@@ -514,27 +514,6 @@ export const OrderManagementTable = ({
     }
   };
 
-  // Handle QR Payment Verification
-  const handleVerifyQrPayment = async () => {
-    if (!qrModalOrder) return;
-    setIsVerifyingQr(true);
-    try {
-      await updateOrderPaymentStatus(
-        qrModalOrder.id,
-        'paid',
-        'qr',
-        qrUtrNumber ? `QR/UPI verified with UTR/Ref: ${qrUtrNumber}` : 'QR payment verified by staff'
-      );
-      setQrModalOrder(null);
-      setQrUtrNumber('');
-      if (typeof onRefresh === 'function') onRefresh();
-    } catch (e) {
-      console.error('Error verifying QR payment:', e);
-    } finally {
-      setIsVerifyingQr(false);
-    }
-  };
-
   return (
     <div className="space-y-6 font-['Manrope',sans-serif] animate-fade-in text-gray-900">
       {/* ── TOP HEADER ───────────────────────────────────────────────────── */}

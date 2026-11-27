@@ -4126,6 +4126,7 @@ const AdminDashboard = () => {
                 categories={categories}
                 brands={brands}
                 products={products}
+                currentAuthUser={currentAuthUser}
               />
             </React.Suspense>
           )}
@@ -4270,13 +4271,10 @@ const AdminDashboard = () => {
               onUploadProductImage={uploadProductImage}
               defaultPricingRules={pricingRules}
               onSubmitBulk={async (validRows, onProgress) => {
-                let res = null;
-                if (saveBulkProducts) {
-                  res = await saveBulkProducts(validRows, onProgress);
-                } else {
-                  res = await chunkedBulkSave(validRows, { onProgress, updateExisting: true, allowBlankOverwrite: false });
+                if (typeof saveBulkProducts === 'function') {
+                  return await saveBulkProducts(validRows, onProgress);
                 }
-                return res;
+                return null;
               }}
             />
           )}

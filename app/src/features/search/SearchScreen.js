@@ -88,6 +88,9 @@ export const SearchScreen = () => {
     openShadeSheet,
     globalSearchQuery,
     setGlobalSearchQuery,
+    searchFilterMode,
+    setSearchFilterMode,
+    productSalesCounts = {},
     selectedBrand,
     setSelectedBrand
   } = useApp();
@@ -336,6 +339,12 @@ export const SearchScreen = () => {
     const q = debouncedQuery.trim().toLowerCase();
 
     return (activeProducts || []).filter(p => {
+      // Banner-triggered merchandising filter mode
+      if (searchFilterMode === 'best_sellers' && !(p.isBestSeller === true || (productSalesCounts[p.id] || 0) > 0)) return false;
+      if (searchFilterMode === 'trending' && !(p.isTrending === true || (productSalesCounts[p.id] || 0) > 0 || Number(p.viewCount || p.views || 0) > 0)) return false;
+      if (searchFilterMode === 'top_recommendations' && !(p.isTopRecommendation === true || p.isFeatured === true || p.is_featured === true)) return false;
+      if (searchFilterMode === 'new_arrivals' && p.showInNewArrivals === false) return false;
+
       // Query search
       if (q) {
         const matchesQuery =

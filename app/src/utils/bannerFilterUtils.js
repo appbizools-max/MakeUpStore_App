@@ -62,7 +62,7 @@ export function groupBannersByLayer(banners = [], userRole = 'general', nowMs = 
 export function extractActiveBogoOffers(banners = [], userRole = 'general', nowMs = Date.now()) {
   return (banners || [])
     .filter(b => isBannerActiveAndScheduled(b, nowMs) && isBannerForUserAudience(b, userRole))
-    .filter(b => (b.destinationType === 'BOGO' || b.destinationType === 'SPECIAL_OFFER') && b.offerConfig)
+    .filter(b => ['BOGO', 'SPECIAL_OFFER', 'OFFERS'].includes(b.destinationType) && b.offerConfig)
     .map(b => ({
       id: `offer_${b.id}`,
       bannerId: b.id,

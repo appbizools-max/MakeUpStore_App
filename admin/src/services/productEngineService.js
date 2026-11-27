@@ -661,7 +661,7 @@ export const normalizeProduct = (raw, cache = null) => {
     shadeName: shade || null,
     hexColor: hexColor || null,
     rgb: rgb || null,
-    size: size || null,
+    size: netQty || null,
     gst,
     gstPercent: gst,
     netQty: netQty || null,

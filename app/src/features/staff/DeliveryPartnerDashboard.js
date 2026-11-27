@@ -282,8 +282,6 @@ export const DeliveryPartnerDashboard = () => {
     setUpiUtr('');
     setDeliveryNote('');
     setIsPaymentConfirmedByStaff(true);
-    setCustomQrFailed(false);
-    setQrMode('auto');
     if (typeof refreshStoreSettings === 'function') {
       refreshStoreSettings();
     }

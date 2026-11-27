@@ -532,14 +532,17 @@ export const HomeScreen = () => {
     isFavorite,
     toggleFavorite,
     setGlobalSearchQuery,
+    setSearchFilterMode,
     refreshCatalog,
     isCatalogLoading = false,
     productSalesCounts = {},
+    orders = [],
     homeBanners = [],
     activeBanners = [],
     bannersByLayer = { hero: [], promotional: [], category: [], small_promo: [], featured: [] },
     openShadeSheet,
     homeSectionVisibility = {},
+    allCategoryImage = '',
     storeSettings
   } = useApp();
 
@@ -612,12 +615,9 @@ export const HomeScreen = () => {
   const bannerScrollRef = useRef(null);
 
   const displayBanners = useMemo(() => {
-    let source = [];
-    if (activeBanners && activeBanners.length > 0) source = activeBanners;
-    else if (Array.isArray(homeBanners)) source = homeBanners.filter(b => b.isActive !== false);
-    else source = DEFAULT_HOME_BANNERS;
+    const source = Array.isArray(activeBanners) ? activeBanners : [];
     return source.filter(b => b && b.id !== 'banner_1' && b.title !== 'Glow Your Own Way' && b.name !== 'Glow Your Own Way');
-  }, [activeBanners, homeBanners]);
+  }, [activeBanners]);
 
   useEffect(() => {
     activeSlideRef.current = activeSlide;
@@ -636,13 +636,25 @@ export const HomeScreen = () => {
 
   const handleBannerClick = useCallback((banner) => {
     if (!banner) {
+      if (setSearchFilterMode) setSearchFilterMode(null);
       setCurrentScreen('search');
       return;
     }
     const destType = String(banner.destinationType || 'CATEGORY').toUpperCase();
     const destId = banner.destinationId || banner.categoryId || banner.categoryName || '';
 
-    if (destType === 'CATEGORY' && destId) {
+    if (setSearchFilterMode) setSearchFilterMode(null);
+
+    if (destType === 'PRODUCT' && destId) {
+      const targetProd = (activeProducts || []).find(p => String(p.id) === String(destId));
+      if (targetProd && setSelectedProduct) {
+        setSelectedProduct(targetProd);
+        setCurrentScreen('product_detail');
+      } else {
+        if (setGlobalSearchQuery) setGlobalSearchQuery(banner.title || '');
+        setCurrentScreen('search');
+      }
+    } else if (destType === 'CATEGORY' && destId) {
       if (setSelectedCategory) setSelectedCategory(destId);
       setCurrentScreen('category');
     } else if (destType === 'SUBCATEGORY' && destId) {
@@ -652,20 +664,34 @@ export const HomeScreen = () => {
       if (setSelectedBrand) setSelectedBrand(destId);
       if (setGlobalSearchQuery) setGlobalSearchQuery('');
       setCurrentScreen('search');
-    } else if (destType === 'PRODUCT' && destId) {
-      const targetProd = (products || []).find(p => String(p.id) === String(destId));
-      if (targetProd && setSelectedProduct) {
-        setSelectedProduct(targetProd);
-        setCurrentScreen('product_detail');
-      } else {
-        if (setGlobalSearchQuery) setGlobalSearchQuery(banner.title || '');
-        setCurrentScreen('search');
-      }
-    } else if (destType === 'BOGO' || destType === 'SPECIAL_OFFER') {
+    } else if (destType === 'COLLECTION' || destType === 'CAMPAIGN' || destType === 'SEARCH_RESULTS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery(destId || banner.title || '');
+      setCurrentScreen('search');
+    } else if (['BOGO', 'SPECIAL_OFFER', 'OFFERS'].includes(destType)) {
       setCurrentScreen('bogo_offers');
-    } else if (destType === 'INTERNAL_PAGE' && destId) {
+    } else if (destType === 'TOP_RECOMMENDATIONS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      if (setSearchFilterMode) setSearchFilterMode('top_recommendations');
+      setCurrentScreen('search');
+    } else if (destType === 'RECENT_PRODUCTS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      if (setSearchFilterMode) setSearchFilterMode('recent_products');
+      setCurrentScreen('search');
+    } else if (destType === 'BEST_SELLERS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      if (setSearchFilterMode) setSearchFilterMode('best_sellers');
+      setCurrentScreen('search');
+    } else if (destType === 'NEW_ARRIVALS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      if (setSearchFilterMode) setSearchFilterMode('new_arrivals');
+      setCurrentScreen('search');
+    } else if (destType === 'TRENDING_PRODUCTS') {
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      if (setSearchFilterMode) setSearchFilterMode('trending');
+      setCurrentScreen('search');
+    } else if ((destType === 'CUSTOM_PAGE' || destType === 'INTERNAL_PAGE') && destId) {
       setCurrentScreen(destId);
-    } else if (destType === 'CUSTOM_URL' && (banner.customUrl || destId)) {
+    } else if ((destType === 'EXTERNAL_URL' || destType === 'CUSTOM_URL') && (banner.customUrl || destId)) {
       const targetUrl = banner.customUrl || destId;
       if (/^https?:\/\//i.test(targetUrl)) {
         Linking.openURL(targetUrl).catch(() => {});
@@ -674,7 +700,7 @@ export const HomeScreen = () => {
       if (setGlobalSearchQuery) setGlobalSearchQuery(destId || banner.title || '');
       setCurrentScreen('search');
     }
-  }, [products, setSelectedCategory, setSelectedBrand, setSelectedProduct, setGlobalSearchQuery, setCurrentScreen]);
+  }, [activeProducts, setSelectedCategory, setSelectedBrand, setSelectedProduct, setGlobalSearchQuery, setSearchFilterMode, setCurrentScreen]);
 
   // 1. Shop by Category — precompute FA5 icons once here, never inside render
   const displayCategories = useMemo(() => {
@@ -1007,11 +1033,16 @@ export const HomeScreen = () => {
     return getSubcategoriesForCategory(targetCat);
   }, [activeCategoryHome, displayCategories, subcategories]);
 
-  // 2. Trending Now Products (Dynamic: General when 'All', Category/Subcategory-specific when selected)
+  // 2. Trending Now Products (Real sales/views/admin-curated first, then real catalog products)
   const trendingProducts = useMemo(() => {
     const source = isCategoryMode ? filteredCategoryProducts : (activeProducts || []);
     if (!source || source.length === 0) return [];
-    return [...source].sort((a, b) => {
+    const qualified = source.filter(p =>
+      p.isTrending === true ||
+      (productSalesCounts[p.id] || 0) > 0 ||
+      Number(p.viewCount || p.views || 0) > 0
+    );
+    const sortedQualified = [...qualified].sort((a, b) => {
       if (a.isTrending && !b.isTrending) return -1;
       if (!a.isTrending && b.isTrending) return 1;
       if (a.isTrending && b.isTrending) {
@@ -1020,8 +1051,19 @@ export const HomeScreen = () => {
       const salesA = productSalesCounts[a.id] || 0;
       const salesB = productSalesCounts[b.id] || 0;
       if (salesB !== salesA) return salesB - salesA;
-      return Number(b.sort_order ?? 99999) - Number(a.sort_order ?? 99999);
-    }).slice(0, 10);
+      return Number(b.viewCount || b.views || 0) - Number(a.viewCount || a.views || 0);
+    });
+    if (sortedQualified.length >= 6) return sortedQualified.slice(0, 8);
+    const seenIds = new Set(sortedQualified.map(p => p.id));
+    const fallback = [...source]
+      .filter(p => !seenIds.has(p.id))
+      .sort((a, b) => {
+        const imgA = (a.image || (a.images && a.images.length > 0)) ? 1 : 0;
+        const imgB = (b.image || (b.images && b.images.length > 0)) ? 1 : 0;
+        if (imgB !== imgA) return imgB - imgA;
+        return (Number(a.sort_order) || 99999) - (Number(b.sort_order) || 99999);
+      });
+    return [...sortedQualified, ...fallback].slice(0, 8);
   }, [isCategoryMode, filteredCategoryProducts, activeProducts, productSalesCounts]);
 
   // 3. All Brands for continuous auto-scrolling (Driven dynamically by DB and catalog)
@@ -1073,70 +1115,98 @@ export const HomeScreen = () => {
     return matched.length > 0 ? matched : topBrandsList;
   }, [isCategoryMode, filteredCategoryProducts, topBrandsList]);
 
-  // 4. New Arrivals & Recent Products (Dynamic: General when 'All', Category/Subcategory-specific when selected)
+  // 4. New Arrivals & Recent Products (Admin-marked recent first, then newest real catalog products)
   const newArrivals = useMemo(() => {
     const source = isCategoryMode ? filteredCategoryProducts : (activeProducts || []);
     if (!source || source.length === 0) return [];
-    const markedRecent = source.filter(p => p.isRecentProduct === true);
-    if (markedRecent.length > 0) {
-      return [...markedRecent].sort((a, b) => {
+    const markedRecent = [...source]
+      .filter(p => p.isRecentProduct === true)
+      .sort((a, b) => {
         const prioA = Number(a.recentPriority ?? a.sort_order ?? 99999);
         const prioB = Number(b.recentPriority ?? b.sort_order ?? 99999);
         if (prioA !== prioB) return prioA - prioB;
         const timeA = new Date(a.publishedAt || a.created_at || 0).getTime();
         const timeB = new Date(b.publishedAt || b.created_at || 0).getTime();
         return timeB - timeA;
-      }).slice(0, 15);
-    }
-    return [...source]
-      .filter(p => p.showInNewArrivals !== false)
+      });
+    const seenIds = new Set(markedRecent.map(p => p.id));
+    const latestFromCatalog = [...source]
+      .filter(p => !seenIds.has(p.id) && p.showInNewArrivals !== false)
       .sort((a, b) => {
         const timeA = new Date(a.publishedAt || a.created_at || 0).getTime();
         const timeB = new Date(b.publishedAt || b.created_at || 0).getTime();
         return timeB - timeA;
-      })
-      .slice(0, 10);
+      });
+    return [...markedRecent, ...latestFromCatalog].slice(0, 10);
   }, [isCategoryMode, filteredCategoryProducts, activeProducts]);
 
-  // 5. Best Sellers (Dynamic: General when 'All', Category/Subcategory-specific when selected)
+  // 5. Best Sellers (Real completed sales / admin-curated Best Sellers first, then real catalog products)
   const bestSellers = useMemo(() => {
     const source = isCategoryMode ? filteredCategoryProducts : (activeProducts || []);
     if (!source || source.length === 0) return [];
-    const markedBestSellers = source.filter(p => p.isBestSeller === true);
-    if (markedBestSellers.length > 0) {
-      return [...markedBestSellers].sort((a, b) => {
+    const qualified = [...source]
+      .filter(p => p.isBestSeller === true || (productSalesCounts[p.id] || 0) > 0)
+      .sort((a, b) => {
+        if (a.isBestSeller && !b.isBestSeller) return -1;
+        if (!a.isBestSeller && b.isBestSeller) return 1;
         const prioA = Number(a.bestSellerPriority ?? a.sort_order ?? 99999);
         const prioB = Number(b.bestSellerPriority ?? b.sort_order ?? 99999);
         if (prioA !== prioB) return prioA - prioB;
-        const salesA = productSalesCounts[a.id] || 0;
-        const salesB = productSalesCounts[b.id] || 0;
-        return salesB - salesA;
-      }).slice(0, 15);
-    }
-    return [...source].sort((a, b) => {
-      const salesA = productSalesCounts[a.id] || 0;
-      const salesB = productSalesCounts[b.id] || 0;
-      if (salesB !== salesA) return salesB - salesA;
-      return Number(a.sort_order ?? 99999) - Number(b.sort_order ?? 99999);
-    }).slice(0, 10);
+        return (productSalesCounts[b.id] || 0) - (productSalesCounts[a.id] || 0);
+      });
+    if (qualified.length >= 6) return qualified.slice(0, 10);
+    const seenIds = new Set(qualified.map(p => p.id));
+    const fallback = [...source]
+      .filter(p => !seenIds.has(p.id))
+      .sort((a, b) => {
+        const imgA = (a.image || (a.images && a.images.length > 0)) ? 1 : 0;
+        const imgB = (b.image || (b.images && b.images.length > 0)) ? 1 : 0;
+        if (imgB !== imgA) return imgB - imgA;
+        return (Number(a.sort_order) || 99999) - (Number(b.sort_order) || 99999);
+      });
+    return [...qualified, ...fallback].slice(0, 10);
   }, [isCategoryMode, filteredCategoryProducts, activeProducts, productSalesCounts]);
 
-  // 5B. Top Recommendations (Dynamic: General when 'All', Category/Subcategory-specific when selected)
+  // 5B. Top Recommendations (Admin-curated / Featured / affinity first, then real catalog fallback)
   const topRecommendations = useMemo(() => {
     const source = isCategoryMode ? filteredCategoryProducts : (activeProducts || []);
     if (!source || source.length === 0) return [];
-    const markedRecs = source.filter(p => p.isTopRecommendation === true);
-    if (markedRecs.length > 0) {
-      return [...markedRecs].sort((a, b) => {
+    const markedRecs = [...source]
+      .filter(p => p.isTopRecommendation === true || p.isFeatured === true || p.is_featured === true)
+      .sort((a, b) => {
         const prioA = Number(a.recommendationPriority ?? a.sort_order ?? 99999);
         const prioB = Number(b.recommendationPriority ?? b.sort_order ?? 99999);
         return prioA - prioB;
-      }).slice(0, 15);
-    }
-    const featured = source.filter(p => p.isFeatured || p.is_featured);
-    if (featured.length > 0) return featured.slice(0, 10);
-    return [...source].slice(0, 10);
-  }, [isCategoryMode, filteredCategoryProducts, activeProducts]);
+      });
+    const seenIds = new Set(markedRecs.map(p => p.id));
+
+    const affinityCats = new Set();
+    (orders || []).forEach(o => (o.items || []).forEach(it => {
+      const cat = (it.product?.category || it.category || '').trim().toLowerCase();
+      if (cat) affinityCats.add(cat);
+    }));
+    (recentlyViewedIds || []).forEach(id => {
+      const prod = (activeProducts || []).find(p => p.id === id);
+      if (prod?.category) affinityCats.add(prod.category.trim().toLowerCase());
+    });
+    const affinityMatches = affinityCats.size > 0
+      ? source.filter(p => !seenIds.has(p.id) && affinityCats.has((p.category || '').trim().toLowerCase()))
+      : [];
+    affinityMatches.forEach(p => seenIds.add(p.id));
+
+    const combined = [...markedRecs, ...affinityMatches];
+    if (combined.length >= 8) return combined.slice(0, 8);
+
+    const catalogFallback = [...source]
+      .filter(p => !seenIds.has(p.id))
+      .sort((a, b) => {
+        const imgA = (a.image || (a.images && a.images.length > 0)) ? 1 : 0;
+        const imgB = (b.image || (b.images && b.images.length > 0)) ? 1 : 0;
+        if (imgB !== imgA) return imgB - imgA;
+        return (Number(a.sort_order) || 99999) - (Number(b.sort_order) || 99999);
+      });
+    return [...combined, ...catalogFallback].slice(0, 8);
+  }, [isCategoryMode, filteredCategoryProducts, activeProducts, orders, recentlyViewedIds]);
 
   // 6. Recently Viewed Products (User-specific tracking with persistence)
   const recentlyViewedProducts = useMemo(() => {
@@ -1379,11 +1449,19 @@ export const HomeScreen = () => {
                     elevation: 2,
                   }}
                 >
-                  <Ionicons
-                    name="sparkles"
-                    size={22}
-                    color={activeDepartmentTab === 'All' ? '#D81B60' : '#4B5563'}
-                  />
+                  {allCategoryImage ? (
+                    <Image
+                      source={{ uri: allCategoryImage }}
+                      style={{ width: 46, height: 46, borderRadius: 23 }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons
+                      name="sparkles"
+                      size={22}
+                      color={activeDepartmentTab === 'All' ? '#D81B60' : '#4B5563'}
+                    />
+                  )}
                 </View>
                 <Text
                   style={{
@@ -1657,7 +1735,8 @@ export const HomeScreen = () => {
               scrollEventThrottle={16}
             >
               {displayBanners.map((banner, index) => {
-                const imgUri = banner.imageUrl || banner.mobileImageUrl || 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800&auto=format&fit=crop&q=80';
+                const imgUri = banner.mobileImageUrl || banner.imageUrl;
+                if (!imgUri) return null;
 
                 return (
                   <TouchableOpacity
@@ -1709,106 +1788,6 @@ export const HomeScreen = () => {
           </View>
         )}
 
-        {/* LAYER 2: PROMOTIONAL BANNERS CAROUSEL */}
-        {bannersByLayer?.promotional?.length > 0 && (
-          <View style={{ marginBottom: 16 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
-              {bannersByLayer.promotional.map((b, i) => (
-                <TouchableOpacity
-                  key={b.id || `promo_${i}`}
-                  activeOpacity={0.9}
-                  onPress={() => handleBannerClick(b)}
-                  style={{
-                    width: SCREEN_WIDTH * 0.78,
-                    aspectRatio: 1.66,
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: '#F8BBD0',
-                    backgroundColor: '#FFFFFF'
-                  }}
-                >
-                  <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* LAYER 3: CATEGORY SPOTLIGHT BANNERS (0.78:1 VERTICAL CARDS) */}
-        {bannersByLayer?.category?.length > 0 && (
-          <View style={{ marginBottom: 16 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-              {bannersByLayer.category.map((b, i) => (
-                <TouchableOpacity
-                  key={b.id || `catb_${i}`}
-                  activeOpacity={0.9}
-                  onPress={() => handleBannerClick(b)}
-                  style={{
-                    width: 132,
-                    aspectRatio: 0.78,
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: '#FCE4EC',
-                    backgroundColor: '#FFFFFF'
-                  }}
-                >
-                  <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* LAYER 4: SMALL PROMOTIONAL BANNERS (2-COLUMN COMPACT GRID) */}
-        {bannersByLayer?.small_promo?.length > 0 && (
-          <View style={{ paddingHorizontal: 16, marginBottom: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {bannersByLayer.small_promo.map((b, i) => (
-              <TouchableOpacity
-                key={b.id || `sm_${i}`}
-                activeOpacity={0.9}
-                onPress={() => handleBannerClick(b)}
-                style={{
-                  width: (SCREEN_WIDTH - 42) / 2,
-                  aspectRatio: 2.4,
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                  borderWidth: 1,
-                  borderColor: '#FCE4EC',
-                  backgroundColor: '#FFFFFF'
-                }}
-              >
-                <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* LAYER 5: FEATURED CAMPAIGN BANNER */}
-        {bannersByLayer?.featured?.length > 0 && (
-          <View style={{ paddingHorizontal: 16, marginBottom: 18, gap: 12 }}>
-            {bannersByLayer.featured.map((b, i) => (
-              <TouchableOpacity
-                key={b.id || `feat_${i}`}
-                activeOpacity={0.92}
-                onPress={() => handleBannerClick(b)}
-                style={{
-                  width: '100%',
-                  aspectRatio: 1.35,
-                  borderRadius: 18,
-                  overflow: 'hidden',
-                  borderWidth: 1.2,
-                  borderColor: '#F8BBD0',
-                  backgroundColor: '#FFFFFF'
-                }}
-              >
-                <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
         {/* ========================================================================= */}
         {/* 6. SHOP BY BRAND — PREMIUM CONTINUOUS SCROLLING (NYKAA/MYNTRA STYLE)      */}
         {/* ========================================================================= */}
@@ -1825,6 +1804,40 @@ export const HomeScreen = () => {
             setCurrentScreen('search');
           }}
         />
+
+        {/* LAYER 2: PROMOTIONAL BANNERS — NYKAA "WAIT'S OVER. SHOP NOW." 2-COLUMN GRID */}
+        {bannersByLayer?.promotional?.length > 0 && (
+          <View style={{ marginBottom: 20 }}>
+            <Text style={{ fontSize: 17, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
+              WAIT'S OVER. SHOP NOW.
+            </Text>
+            <View style={{ paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {bannersByLayer.promotional.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `promo_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: (SCREEN_WIDTH - 42) / 2,
+                    aspectRatio: 1.05,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#F8BBD0',
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#D81B60',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.08,
+                    shadowRadius: 5,
+                    elevation: 2
+                  }}
+                >
+                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* ========================================================================= */}
         {/* 7. TRUST / BENEFITS BAR (FREE DELIVERY | EXCITING OFFERS | AUTHENTIC)      */}
@@ -1933,6 +1946,40 @@ export const HomeScreen = () => {
           </View>
         )}
 
+        {/* LAYER 3: CATEGORY SPOTLIGHT BANNERS — NYKAA "SPOTLIGHT & EDITOR'S PICKS" */}
+        {bannersByLayer?.category?.length > 0 && (
+          <View style={{ marginBottom: 22 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
+              SPOTLIGHT &amp; EDITOR&apos;S PICKS
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+              {bannersByLayer.category.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `catb_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: 136,
+                    aspectRatio: 0.78,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    borderWidth: 1.2,
+                    borderColor: '#F8BBD0',
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 4,
+                    elevation: 2
+                  }}
+                >
+                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         {/* ========================================================================= */}
         {/* 8B. BEST SELLERS (ADMIN CATALOG SECTION - HORIZONTAL CAROUSEL)            */}
         {/* ========================================================================= */}
@@ -1992,6 +2039,40 @@ export const HomeScreen = () => {
           </View>
         )}
 
+        {/* LAYER 4: SMALL PROMOTIONAL BANNERS — NYKAA "SHOP. SAVE. REPEAT." 2-COLUMN GRID */}
+        {bannersByLayer?.small_promo?.length > 0 && (
+          <View style={{ marginBottom: 22 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
+              SHOP. SAVE. REPEAT.
+            </Text>
+            <View style={{ paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {bannersByLayer.small_promo.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `sm_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: (SCREEN_WIDTH - 42) / 2,
+                    aspectRatio: 2.1,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#F8BBD0',
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#D81B60',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 3,
+                    elevation: 2
+                  }}
+                >
+                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
         {/* ========================================================================= */}
         {/* 8C. RECENT PRODUCTS (ADMIN CATALOG SECTION - HORIZONTAL CAROUSEL)         */}
         {/* ========================================================================= */}
@@ -2048,6 +2129,45 @@ export const HomeScreen = () => {
                 </View>
               ))}
             </ScrollView>
+          </View>
+        )}
+
+        {/* LAYER 5: FEATURED CAMPAIGN BANNER — NYKAA "SHOW UP. GLOW UP." SPOTLIGHT */}
+        {bannersByLayer?.featured?.length > 0 && (
+          <View style={{ marginBottom: 22 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 10 }}>
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', letterSpacing: 0.5 }}>
+                SHOW UP. GLOW UP.
+              </Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#8C7078' }}>
+                1 of {bannersByLayer.featured.length}
+              </Text>
+            </View>
+            <View style={{ paddingHorizontal: 16, gap: 12 }}>
+              {bannersByLayer.featured.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `feat_${i}`}
+                  activeOpacity={0.92}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: '100%',
+                    aspectRatio: 1.35,
+                    borderRadius: 18,
+                    overflow: 'hidden',
+                    borderWidth: 1.2,
+                    borderColor: '#E0A96D',
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.08,
+                    shadowRadius: 6,
+                    elevation: 3
+                  }}
+                >
+                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         )}
 

@@ -406,64 +406,7 @@ const getInitialAuthSession = () => {
   return null;
 };
 
-export const DEFAULT_HOME_BANNERS = [
-  {
-    id: 'banner_2',
-    badge: 'SKINCARE RITUALS',
-    title: 'Healthy Skin, Happier You',
-    subtitle: 'Salon-grade skincare for everyday radiant results',
-    ctaLabel: 'Shop Skincare →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Skin Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
-    displayOrder: 1,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_3',
-    badge: 'MAKEUP FOR EVERY YOU',
-    title: 'Bold Looks, Brighter Days',
-    subtitle: 'Premium makeup for salon-perfect finish',
-    ctaLabel: 'Explore Makeup →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Makeup',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
-    displayOrder: 3,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_4',
-    badge: 'HAIR CARE & SPA',
-    title: 'Stronger Hair, Healthier You',
-    subtitle: 'Nourishment, repair & salon care for every hair type',
-    ctaLabel: 'Shop Hair Care →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Hair Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_4.jpg',
-    displayOrder: 4,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_5',
-    badge: 'EXCLUSIVE PRO TIER',
-    title: 'Autumn Glamour & Glass Glow',
-    subtitle: 'Up to 35% wholesale pricing for verified salon pros & artists',
-    ctaLabel: 'Explore Pro Rates →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Face Cream & Serums',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_5.jpg',
-    displayOrder: 5,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  }
-];
+export const DEFAULT_HOME_BANNERS = [];
 
 
 export const DEFAULT_STORE_SETTINGS = {
@@ -663,7 +606,7 @@ export const AppProvider = ({ children }) => {
   }, [storeSettings]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
 
     const applySettingsUpdate = (settings) => {
       if (!settings || typeof settings !== 'object') return;
@@ -701,8 +644,10 @@ export const AppProvider = ({ children }) => {
     window.addEventListener('salbeau_general_settings_update', handleDirectSync);
 
     return () => {
-      window.removeEventListener('storage', handleStorageSync);
-      window.removeEventListener('salbeau_general_settings_update', handleDirectSync);
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('storage', handleStorageSync);
+        window.removeEventListener('salbeau_general_settings_update', handleDirectSync);
+      }
     };
   }, []);
 
@@ -828,6 +773,8 @@ export const AppProvider = ({ children }) => {
     } catch (e) { }
     return DEFAULT_HOME_SECTIONS;
   });
+  const [searchFilterMode, setSearchFilterMode] = useState(null);
+  const [allCategoryImage, setAllCategoryImage] = useState(() => getCachedData('salbeau_all_category_image', ''));
   const [recommendationConfig, setRecommendationConfig] = useState(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -1265,21 +1212,34 @@ export const AppProvider = ({ children }) => {
           setProductSalesCounts(cachedSales);
         }
 
-        // Resilient 25-second timeout for mobile networks & initial app cold starts
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Catalog fetch timeout')), 25000)
-        );
+        // Resilient per-query 35-second timeout so one slow query never blocks the entire catalog
+        const withQueryTimeout = (promise, ms = 35000) => {
+          let timerId;
+          const timeout = new Promise((resolve) => {
+            timerId = setTimeout(() => resolve({ data: null, error: { message: 'Query timeout' } }), ms);
+          });
+          return Promise.race([
+            Promise.resolve(promise).then(res => { clearTimeout(timerId); return res; }).catch(err => { clearTimeout(timerId); return { data: null, error: err }; }),
+            timeout
+          ]);
+        };
 
-        const [brandsRes, brandConfigsRes, productsRes, categoriesRes, subcategoriesRes, branchesRes] = await Promise.race([
-          Promise.all([
-            supabase.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%'),
-            supabase.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%'),
-            supabase.from('products').select('*').order('created_at', { ascending: false }),
-            supabase.from('categories').select('*').order('sort_order', { ascending: true }),
-            supabase.from('subcategories').select('*').order('sort_order', { ascending: true }),
-            supabase.from('branches').select('*').eq('is_active', true)
-          ]),
-          timeoutPromise
+        const [brandsRes, brandConfigsRes, productsRes, categoriesRes, subcategoriesRes, branchesRes] = await Promise.all([
+          withQueryTimeout(supabase.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%')),
+          withQueryTimeout(supabase.from('brands').select('id, logo, name').in('id', [
+            'app_pricing_discount_config',
+            'app_home_section_visibility',
+            'app_recommendation_config',
+            'app_central_banners_master',
+            'app_home_banners',
+            'app_all_category_image',
+            'salbeau_category_subcategory_hierarchy',
+            'salbeau_store_settings'
+          ])),
+          withQueryTimeout(supabase.from('products').select('*').order('created_at', { ascending: false })),
+          withQueryTimeout(supabase.from('categories').select('*').order('sort_order', { ascending: true })),
+          withQueryTimeout(supabase.from('subcategories').select('*').order('sort_order', { ascending: true })),
+          withQueryTimeout(supabase.from('branches').select('*').eq('is_active', true))
         ]);
 
         if (branchesRes?.data && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
@@ -1328,10 +1288,18 @@ export const AppProvider = ({ children }) => {
           }
 
           const centralRow = configsData.find(b => b.id === 'app_central_banners_master');
+          const allCatImgRow = configsData.find(b => b.id === 'app_all_category_image');
+          if (allCatImgRow) {
+            const imgVal = String(allCatImgRow.logo || '');
+            setAllCategoryImage(imgVal);
+            setCachedData('salbeau_all_category_image', imgVal);
+          }
+          let loadedCentral = false;
           if (centralRow && centralRow.logo) {
             try {
               const parsedCentral = JSON.parse(centralRow.logo);
               if (Array.isArray(parsedCentral)) {
+                loadedCentral = true;
                 setAllBanners(parsedCentral);
                 setCachedData('salbeau_central_banners', parsedCentral);
                 setHomeBanners(parsedCentral);
@@ -1340,15 +1308,17 @@ export const AppProvider = ({ children }) => {
             } catch (e) { }
           }
 
-          const bannersRow = configsData.find(b => b.id === 'app_home_banners');
-          if (bannersRow && bannersRow.logo) {
-            try {
-              const parsedBanners = JSON.parse(bannersRow.logo);
-              if (Array.isArray(parsedBanners)) {
-                setHomeBanners(parsedBanners);
-                setCachedData('salbeau_home_banners', parsedBanners);
-              }
-            } catch (e) { }
+          if (!loadedCentral) {
+            const bannersRow = configsData.find(b => b.id === 'app_home_banners');
+            if (bannersRow && bannersRow.logo) {
+              try {
+                const parsedBanners = JSON.parse(bannersRow.logo);
+                if (Array.isArray(parsedBanners)) {
+                  setHomeBanners(parsedBanners);
+                  setCachedData('salbeau_home_banners', parsedBanners);
+                }
+              } catch (e) { }
+            }
           }
         }
 
@@ -1734,6 +1704,12 @@ export const AppProvider = ({ children }) => {
                 setRecommendationConfig(prev => ({ ...prev, ...parsedRec }));
               }
             } catch (e) { }
+            return;
+          }
+          if (payload.new && payload.new.id === 'app_all_category_image') {
+            const imgVal = String(payload.new.logo || '');
+            setAllCategoryImage(imgVal);
+            storage.setItem('salbeau_all_category_image', JSON.stringify(imgVal)).catch(() => { });
             return;
           }
           if (payload.new && payload.new.id === 'app_central_banners_master' && payload.new.logo) {
@@ -3718,6 +3694,9 @@ export const AppProvider = ({ children }) => {
     pricingRules,
     setPricingRules,
     homeSectionVisibility,
+    allCategoryImage,
+    searchFilterMode,
+    setSearchFilterMode,
     recommendationConfig,
     setRecommendationConfig,
     prefetchUserProfile,
@@ -3825,6 +3804,9 @@ export const AppProvider = ({ children }) => {
     loadUserB2BVerification,
     pricingRules,
     homeSectionVisibility,
+    allCategoryImage,
+    searchFilterMode,
+    setSearchFilterMode,
     recommendationConfig,
     prefetchUserProfile,
     checkUserExistingProfile,

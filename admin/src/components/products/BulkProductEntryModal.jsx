@@ -3871,7 +3871,6 @@ export const BulkProductEntryModal = ({
                   setBatchBrand('');
                   setBatchCategory('');
                   setBatchSubcategory('');
-                  setBatchSelectCategory('');
                   setIsBatchTaxonomyOpen(true);
                 }}
                 className="px-3.5 py-2 bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 border border-purple-200 text-purple-800 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"

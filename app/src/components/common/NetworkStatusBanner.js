@@ -41,40 +41,25 @@ export const NetworkStatusBanner = () => {
     const startTime = Date.now();
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-      await fetch(`${SUPABASE_URL}/auth/v1/health?_t=${startTime}`, {
-        method: 'GET',
-        headers: { apikey: SUPABASE_ANON_KEY },
-        cache: 'no-store',
-        signal: controller.signal
-      });
+      const probeUrl = Platform.OS === 'web'
+        ? `${SUPABASE_URL}/auth/v1/health?_t=${startTime}`
+        : `https://clients3.google.com/generate_204?_t=${startTime}`;
+      const probeOpts = Platform.OS === 'web'
+        ? { method: 'GET', headers: { apikey: SUPABASE_ANON_KEY }, cache: 'no-store', signal: controller.signal }
+        : { method: 'HEAD', signal: controller.signal };
+
+      await fetch(probeUrl, probeOpts);
       clearTimeout(timeoutId);
-
-      const latency = Date.now() - startTime;
-      failStreakRef.current = 0;
-
-      // Only flag 'slow' if 3 consecutive probes exceed 6000ms (3 Mbps+ works smoothly)
-      if (latency > 6000) {
-        slowStreakRef.current += 1;
-        if (slowStreakRef.current >= 3) {
-          setNetworkStatus('slow');
-        }
-      } else {
-        markOnline();
-      }
+      markOnline();
     } catch (err) {
       if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
         wasOfflineRef.current = true;
         setNetworkStatus('offline');
         return;
       }
-      if (err?.name === 'AbortError') {
-        slowStreakRef.current += 1;
-        if (slowStreakRef.current >= 3) {
-          setNetworkStatus('slow');
-        }
-      } else {
+      if (err?.name !== 'AbortError') {
         failStreakRef.current += 1;
         if (failStreakRef.current >= 3) {
           wasOfflineRef.current = true;
@@ -89,7 +74,7 @@ export const NetworkStatusBanner = () => {
 
     const interval = setInterval(() => {
       probeConnection();
-    }, 15000);
+    }, 30000);
 
     let onWebOnline = null;
     let onWebOffline = null;
@@ -130,16 +115,13 @@ export const NetworkStatusBanner = () => {
     }
   }, [networkStatus]);
 
-  // When connection is normal, don't show anything
-  if (networkStatus === 'online') {
+  // When connection is normal (or never show 'slow'), don't show anything
+  if (networkStatus === 'online' || networkStatus === 'slow') {
     return null;
   }
 
   const isOffline = networkStatus === 'offline';
-  const isSlow = networkStatus === 'slow';
-  const isRestored = networkStatus === 'restored';
-
-  const bgColor = isOffline ? '#E11D48' : isSlow ? '#D97706' : '#059669';
+  const bgColor = isOffline ? '#E11D48' : '#059669';
 
   return (
     <Animated.View
@@ -170,7 +152,7 @@ export const NetworkStatusBanner = () => {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
         <Ionicons
-          name={isOffline ? 'cloud-offline-outline' : isSlow ? 'warning-outline' : 'checkmark-circle-outline'}
+          name={isOffline ? 'cloud-offline-outline' : 'checkmark-circle-outline'}
           size={16}
           color="#FFFFFF"
           style={{ marginRight: 6 }}
@@ -178,8 +160,6 @@ export const NetworkStatusBanner = () => {
         <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700', flexShrink: 1 }}>
           {isOffline
             ? 'You are offline. Please check your internet.'
-            : isSlow
-            ? 'Slow internet detected. Updating may take longer.'
             : 'Back online! Connection restored.'}
         </Text>
       </View>

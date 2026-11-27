@@ -27,6 +27,7 @@ export default function SearchableSelect({
   buttonClassName = '',
   compact = false,
   id,
+  name,
   // Support multi-key searching and custom option rendering
   renderOption = null,
   renderTrigger = null,

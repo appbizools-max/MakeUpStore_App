@@ -2,9 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BANNER_LAYERS,
+  MAX_BANNERS_PER_LAYER,
+  DESTINATION_TYPES,
+  DEFAULT_CENTRAL_BANNERS,
+  DEFAULT_HOME_MERCHANDISING_SECTIONS,
   computeBannerLifecycleStatus,
   isBannerVisibleForAudience,
-  normalizeBannerRecord
+  normalizeBannerRecord,
+  validateLayerCapacity
 } from '../src/services/bannerManagementService.js';
 import {
   groupBannersByLayer,
@@ -73,5 +78,22 @@ describe('Salbeau 5-Layer Banner Management & BOGO Suite', () => {
     const savings = calculateBogoCartSavings(cart, offers);
     assert.equal(savings.totalDiscount, 500);
     assert.equal(savings.appliedOffers[0].freeUnits, 1);
+  });
+
+  it('6. Supports unlimited banners per layer, 15 dynamic click targets, and zero hardcoded seed banners', () => {
+    assert.equal(MAX_BANNERS_PER_LAYER, Infinity);
+    assert.deepEqual(DEFAULT_CENTRAL_BANNERS, []);
+    assert.equal(DESTINATION_TYPES.length, 15);
+    assert.ok(DEFAULT_HOME_MERCHANDISING_SECTIONS.length >= 10);
+
+    const eightHeroBanners = Array.from({ length: 8 }, (_, i) =>
+      normalizeBannerRecord({ id: `h_${i}`, name: `Hero ${i}`, layer: 'hero', audience: 'both', isActive: true, status: 'published', displayOrder: i + 1 })
+    );
+    const cap = validateLayerCapacity(eightHeroBanners, 'hero');
+    assert.equal(cap.isFull, false);
+    assert.equal(cap.count, 8);
+
+    const grouped = groupBannersByLayer(eightHeroBanners, 'general', NOW_MS);
+    assert.equal(grouped.hero.length, 8);
   });
 });

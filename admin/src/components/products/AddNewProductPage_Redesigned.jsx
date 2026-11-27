@@ -2262,7 +2262,6 @@ export default function AddNewProductPage({
                   images: newImagesList,
                   image: newPrimary || (newImagesList && newImagesList[0]) || ''
                 }));
-                setIsDirty(true);
               }}
               variants={formData.shades || []}
               onChangeVariants={(newVariants) => {
@@ -2270,7 +2269,6 @@ export default function AddNewProductPage({
                   ...prev,
                   shades: newVariants
                 }));
-                setIsDirty(true);
               }}
               productName={formData.name}
               brandName={formData.brandName}

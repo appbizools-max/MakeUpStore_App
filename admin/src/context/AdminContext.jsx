@@ -639,78 +639,7 @@ export const DEFAULT_PRICING_RULES = {
   ],
 };
 
-export const DEFAULT_HOME_BANNERS = [
-  {
-    id: 'banner_1',
-    badge: 'BEAUTY ESSENTIALS',
-    title: 'Glow Your Own Way',
-    subtitle: 'Discover authentic beauty, salon & grooming formulations',
-    ctaLabel: 'Shop Best Sellers →',
-    destinationType: 'BEST_SELLERS',
-    destinationId: 'best_sellers',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_1.jpg',
-    displayOrder: 1,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_2',
-    badge: 'SKINCARE RITUALS',
-    title: 'Healthy Skin, Happier You',
-    subtitle: 'Salon-grade skincare for everyday radiant results',
-    ctaLabel: 'Shop Skincare →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Skin Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
-    displayOrder: 2,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_3',
-    badge: 'MAKEUP FOR EVERY YOU',
-    title: 'Bold Looks, Brighter Days',
-    subtitle: 'Premium makeup for salon-perfect finish',
-    ctaLabel: 'Explore Makeup →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Makeup',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
-    displayOrder: 3,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_4',
-    badge: 'HAIR CARE & SPA',
-    title: 'Stronger Hair, Healthier You',
-    subtitle: 'Nourishment, repair & salon care for every hair type',
-    ctaLabel: 'Shop Hair Care →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Hair Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_4.jpg',
-    displayOrder: 4,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  },
-  {
-    id: 'banner_5',
-    badge: 'EXCLUSIVE PRO TIER',
-    title: 'Autumn Glamour & Glass Glow',
-    subtitle: 'Up to 35% wholesale pricing for verified salon pros & artists',
-    ctaLabel: 'Explore Pro Rates →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Face Cream & Serums',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_5.jpg',
-    displayOrder: 5,
-    isActive: true,
-    startDate: null,
-    endDate: null
-  }
-];
+export const DEFAULT_HOME_BANNERS = [];
 
 export const mapEmployeeFromDb = (emp) => {
   if (!emp) return emp;

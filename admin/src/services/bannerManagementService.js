@@ -52,15 +52,21 @@ export const AUDIENCE_OPTIONS = [
 ];
 
 export const DESTINATION_TYPES = [
+  { id: 'PRODUCT', label: 'Product' },
   { id: 'CATEGORY', label: 'Category' },
   { id: 'SUBCATEGORY', label: 'Subcategory' },
   { id: 'BRAND', label: 'Brand' },
-  { id: 'PRODUCT', label: 'Product' },
   { id: 'COLLECTION', label: 'Product Collection' },
-  { id: 'SPECIAL_OFFER', label: 'Special Offer' },
-  { id: 'BOGO', label: 'Buy 1 Get 1 (BOGO)' },
-  { id: 'INTERNAL_PAGE', label: 'Internal App Page' },
-  { id: 'CUSTOM_URL', label: 'Custom URL' }
+  { id: 'OFFERS', label: 'Offers / Discounts' },
+  { id: 'CAMPAIGN', label: 'Campaign' },
+  { id: 'TOP_RECOMMENDATIONS', label: 'Top Recommendations' },
+  { id: 'RECENT_PRODUCTS', label: 'Recent Products' },
+  { id: 'BEST_SELLERS', label: 'Best Sellers' },
+  { id: 'NEW_ARRIVALS', label: 'New Arrivals' },
+  { id: 'TRENDING_PRODUCTS', label: 'Trending Products' },
+  { id: 'SEARCH_RESULTS', label: 'Search Results' },
+  { id: 'CUSTOM_PAGE', label: 'Custom Page' },
+  { id: 'EXTERNAL_URL', label: 'External URL' }
 ];
 
 export const OFFER_TYPES = [
@@ -75,75 +81,93 @@ const LOCAL_STORAGE_KEY = 'salbeau_central_banners';
 const DB_CONFIG_ID = 'app_central_banners_master';
 const DB_HOME_CONFIG_ID = 'app_home_banners';
 const DB_BACKUP_ID = 'app_banners_backup_snapshot';
+const DB_HOME_SECTIONS_ID = 'app_home_section_visibility';
 
-export const DEFAULT_CENTRAL_BANNERS = [
-  {
-    id: 'banner_2',
-    name: 'Healthy Skin, Happier You',
-    title: 'Healthy Skin, Happier You',
-    subtitle: 'Salon-grade skincare for everyday radiant results',
-    layer: 'hero',
-    bannerType: 'hero',
-    audience: 'both',
-    status: 'published',
-    ctaText: 'Shop Skincare →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Skin Care',
-    categoryId: 'Skin Care',
-    categoryName: 'Skin Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
-    mobileImageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
-    displayOrder: 1,
-    autoplay: true,
-    autoplayDuration: 3600,
-    showPagination: true,
-    isActive: true
-  },
-  {
-    id: 'banner_3',
-    name: 'Bold Looks, Brighter Days',
-    title: 'Bold Looks, Brighter Days',
-    subtitle: 'Premium makeup for salon-perfect finish',
-    layer: 'hero',
-    bannerType: 'hero',
-    audience: 'b2c',
-    status: 'published',
-    ctaText: 'Explore Makeup →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Makeup',
-    categoryId: 'Makeup',
-    categoryName: 'Makeup',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
-    mobileImageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
-    displayOrder: 2,
-    autoplay: true,
-    autoplayDuration: 3600,
-    showPagination: true,
-    isActive: true
-  },
-  {
-    id: 'banner_5',
-    name: 'Pro Wholesale Rates',
-    title: 'Autumn Glamour & Glass Glow',
-    subtitle: 'Up to 35% wholesale pricing for verified salon pros & artists',
-    layer: 'hero',
-    bannerType: 'hero',
-    audience: 'b2b',
-    status: 'published',
-    ctaText: 'Explore Pro Rates →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Makeup',
-    categoryId: 'Makeup',
-    categoryName: 'Makeup',
-    imageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=1200&auto=format&fit=crop&q=80',
-    mobileImageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=1200&auto=format&fit=crop&q=80',
-    displayOrder: 3,
-    autoplay: true,
-    autoplayDuration: 3600,
-    showPagination: true,
-    isActive: true
-  }
+export const MAX_BANNERS_PER_LAYER = Infinity;
+
+export const DEFAULT_CENTRAL_BANNERS = [];
+
+export const DEFAULT_HOME_MERCHANDISING_SECTIONS = [
+  { id: 'featuredCategories', title: 'Shop by Category', subtitle: 'Curated beauty & salon essentials', displayStyle: 'carousel', selectionRule: 'categories', productCount: 12, sortBy: 'sort_order', visible: true, displayOrder: 1, associatedBannerId: '', navigationTarget: 'category' },
+  { id: 'shopByBrand', title: 'Shop by Brand', subtitle: 'Authentic partner labels', displayStyle: 'carousel', selectionRule: 'brands', productCount: 15, sortBy: 'sort_order', visible: true, displayOrder: 2, associatedBannerId: '', navigationTarget: 'search' },
+  { id: 'topRecommendations', title: 'Top Recommendations', subtitle: 'Selected for your beauty routine', displayStyle: 'carousel', selectionRule: 'top_recommendations', productCount: 10, sortBy: 'priority', visible: true, displayOrder: 3, associatedBannerId: '', navigationTarget: 'TOP_RECOMMENDATIONS' },
+  { id: 'bestSellers', title: 'Best Sellers', subtitle: 'Most ordered by customers', displayStyle: 'carousel', selectionRule: 'best_sellers', productCount: 10, sortBy: 'sales', visible: true, displayOrder: 4, associatedBannerId: '', navigationTarget: 'BEST_SELLERS' },
+  { id: 'trendingNow', title: 'Trending Products', subtitle: 'Popular right now', displayStyle: 'carousel', selectionRule: 'trending', productCount: 10, sortBy: 'popularity', visible: true, displayOrder: 5, associatedBannerId: '', navigationTarget: 'TRENDING_PRODUCTS' },
+  { id: 'newArrivals', title: 'New Arrivals', subtitle: 'Freshly launched in catalog', displayStyle: 'carousel', selectionRule: 'new_arrivals', productCount: 10, sortBy: 'newest', visible: true, displayOrder: 6, associatedBannerId: '', navigationTarget: 'NEW_ARRIVALS' },
+  { id: 'specialOffers', title: 'Special Offers & Deals', subtitle: 'Active BOGO & promotional offers', displayStyle: 'carousel', selectionRule: 'offers', productCount: 10, sortBy: 'discount', visible: true, displayOrder: 7, associatedBannerId: '', navigationTarget: 'OFFERS' },
+  { id: 'featuredCollections', title: 'Featured Collections', subtitle: 'Admin-curated product spotlights', displayStyle: 'grid', selectionRule: 'featured', productCount: 10, sortBy: 'priority', visible: true, displayOrder: 8, associatedBannerId: '', navigationTarget: 'COLLECTION' },
+  { id: 'recentlyViewed', title: 'Recently Viewed Products', subtitle: 'Pick up where you left off', displayStyle: 'carousel', selectionRule: 'recently_viewed', productCount: 10, sortBy: 'recent', visible: true, displayOrder: 9, associatedBannerId: '', navigationTarget: 'RECENT_PRODUCTS' },
+  { id: 'productsYouMayLike', title: 'Products You May Like', subtitle: 'Matched to your browsing & orders', displayStyle: 'grid', selectionRule: 'personalized', productCount: 12, sortBy: 'relevance', visible: true, displayOrder: 10, associatedBannerId: '', navigationTarget: 'TOP_RECOMMENDATIONS' }
 ];
+
+/**
+ * Returns live banner count for a target layer (unlimited capacity).
+ */
+export function validateLayerCapacity(banners = [], layerId = 'hero', excludeBannerId = null) {
+  const count = (banners || []).filter(
+    b => (b.layer || 'hero') === layerId && (!excludeBannerId || b.id !== excludeBannerId)
+  ).length;
+  return {
+    count,
+    max: null,
+    isFull: false,
+    remaining: Infinity
+  };
+}
+
+export async function fetchHomeMerchandisingConfig() {
+  const client = supabaseAdmin || supabase;
+  try {
+    const { data } = await client
+      .from('brands')
+      .select('logo')
+      .eq('id', DB_HOME_SECTIONS_ID)
+      .maybeSingle();
+
+    if (data?.logo) {
+      const parsed = JSON.parse(data.logo);
+      if (Array.isArray(parsed?.sections)) {
+        return parsed.sections;
+      }
+      if (parsed && typeof parsed === 'object') {
+        return DEFAULT_HOME_MERCHANDISING_SECTIONS.map(sec => ({
+          ...sec,
+          visible: parsed[sec.id] !== undefined ? Boolean(parsed[sec.id]) : sec.visible
+        }));
+      }
+    }
+  } catch (err) {
+    console.warn('Error fetching home merchandising config:', err);
+  }
+  return DEFAULT_HOME_MERCHANDISING_SECTIONS;
+}
+
+export async function saveHomeMerchandisingConfig(sections = []) {
+  const client = supabaseAdmin || supabase;
+  const normalized = (sections || []).map((s, idx) => ({
+    ...s,
+    displayOrder: idx + 1
+  }));
+  // Include legacy boolean keys at top-level so all existing consumers continue working seamlessly
+  const payload = {
+    sections: normalized,
+    updatedAt: new Date().toISOString()
+  };
+  normalized.forEach(s => {
+    payload[s.id] = s.visible !== false;
+  });
+
+  const { error } = await client.from('brands').upsert({
+    id: DB_HOME_SECTIONS_ID,
+    name: 'Home Section Visibility & Merchandising Config',
+    logo: JSON.stringify(payload),
+    enabled: false,
+    sort_order: 9996,
+    updated_at: payload.updatedAt
+  }, { onConflict: 'id' });
+
+  return { success: !error, error, sections: normalized, payload };
+}
 
 /**
  * Computes live schedule status: 'active' | 'scheduled' | 'expired' | 'inactive' | 'draft'
@@ -241,7 +265,7 @@ export async function fetchAllCentralBanners() {
     } catch (_) { }
   }
 
-  const finalList = (banners !== null ? banners : DEFAULT_CENTRAL_BANNERS)
+  const finalList = (banners !== null ? banners : [])
     .map((b, i) => normalizeBannerRecord(b, i))
     .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
 

@@ -21,6 +21,8 @@ import {
 
 const BUCKET_MAPPING = {
   BRAND_LOGO: ['brand-logos', 'gc-home-assets', 'categories'],
+  HOME_BANNER: ['products', 'categories', 'gc-home-assets'],
+  PROMOTIONAL_BANNER: ['products', 'categories', 'gc-home-assets'],
   CATEGORY: ['categories', 'gc-home-assets', 'products'],
   SUBCATEGORY: ['categories', 'gc-home-assets', 'products'],
   PRODUCT: ['products', 'gc-home-assets', 'categories'],

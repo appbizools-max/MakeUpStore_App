@@ -21,10 +21,16 @@ import { useAdmin } from '../../context/AdminContext';
 export default function InlineImageSection({
   imageUrl = '',
   onChange,
+  onSelectImage,
   entityName = '',
   entityType = 'Category',
   folder = 'categories',
-  filenamePrefix = 'cat'
+  filenamePrefix = 'cat',
+  recommendedSize = '',
+  aspectRatio = '',
+  layerLabel = '',
+  extraKeywords = '',
+  onUploadFile = null
 }) {
   const adminCtx = useAdmin?.() || {};
   const uploadImage = adminCtx.uploadImage;
@@ -35,10 +41,22 @@ export default function InlineImageSection({
   const [isDragging, setIsDragging] = useState(false);
   const [hasImgError, setHasImgError] = useState(false);
 
+  const isVerticalAspect = (() => {
+    const ratioNum = parseFloat(String(aspectRatio || '').split(':')[0]);
+    return !isNaN(ratioNum) && ratioNum > 0 && ratioNum < 1;
+  })();
+
   const getDefaultQuery = (name, type) => {
     const clean = (name || '').trim();
-    if (!clean) return 'beauty products';
-    return `${clean} beauty products`;
+    const extra = (extraKeywords || '').trim();
+    const isBanner = String(type || '').toLowerCase() === 'banner';
+    if (isBanner) {
+      const sizeToken = recommendedSize ? recommendedSize.replace(/\s+/g, '').replace('×', 'x').replace('px', '') : '';
+      const orientToken = isVerticalAspect ? 'vertical poster banner' : 'wide banner';
+      const parts = [clean, extra, layerLabel, orientToken, sizeToken].filter(Boolean);
+      return parts.join(' ');
+    }
+    return clean || String(type || '').trim();
   };
 
   const [searchQuery, setSearchQuery] = useState(() => getDefaultQuery(entityName, entityType));
@@ -48,19 +66,26 @@ export default function InlineImageSection({
     setSearchQuery(getDefaultQuery(entityName, entityType));
     setUrlInput(imageUrl || '');
     setHasImgError(false);
-  }, [entityName, entityType, imageUrl]);
+  }, [entityName, entityType, imageUrl, recommendedSize, aspectRatio, layerLabel, extraKeywords]);
 
   const handleOpenGoogleImages = () => {
-    const q = searchQuery.trim() || getDefaultQuery(entityName, entityType);
-    const googleUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
+    const q = getDefaultQuery(entityName, entityType) || searchQuery.trim() || String(entityType || 'Image');
+    const isBanner = String(entityType || '').toLowerCase() === 'banner';
+    const tbsParam = isBanner
+      ? `&tbs=${encodeURIComponent(`isz:l,iar:${isVerticalAspect ? 't' : 'w'}`)}`
+      : '';
+    const googleUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}${tbsParam}`;
     window.open(googleUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleApplyUrl = (val) => {
     setUrlInput(val);
     setHasImgError(false);
+    const trimmed = val.trim();
     if (typeof onChange === 'function') {
-      onChange(val.trim());
+      onChange(trimmed);
+    } else if (typeof onSelectImage === 'function') {
+      onSelectImage(trimmed);
     }
   };
 
@@ -69,7 +94,12 @@ export default function InlineImageSection({
     setIsUploading(true);
     setHasImgError(false);
     try {
-      if (typeof uploadImage === 'function') {
+      if (typeof onUploadFile === 'function') {
+        const uploadedUrl = await onUploadFile(file);
+        if (uploadedUrl) {
+          handleApplyUrl(uploadedUrl);
+        }
+      } else if (typeof uploadImage === 'function') {
         const uploadedUrl = await uploadImage(file, { folder, filenamePrefix });
         if (uploadedUrl) {
           handleApplyUrl(uploadedUrl);
@@ -193,6 +223,11 @@ export default function InlineImageSection({
         <label className="text-[11px] font-black text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
           <ImageIcon size={13} className="text-[#D81B60]" />
           <span>{entityType} Image</span>
+          {recommendedSize && (
+            <span className="px-1.5 py-0.5 rounded-md bg-pink-50 border border-pink-200 text-[9.5px] font-bold text-[#D81B60] normal-case tracking-normal">
+              {recommendedSize}
+            </span>
+          )}
         </label>
         
         <div className="flex items-center gap-1.5">
@@ -200,7 +235,7 @@ export default function InlineImageSection({
             type="button"
             onClick={handleOpenGoogleImages}
             className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 shadow-2xs transition-all active:scale-95 cursor-pointer"
-            title={`Search Google Images for "${entityName || 'Category'}"`}
+            title={`Search Google Images for "${searchQuery || entityName || entityType}"`}
           >
             <Globe size={11} />
             <span>Search Google Images ↗</span>

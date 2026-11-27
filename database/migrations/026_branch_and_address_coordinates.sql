@@ -11,6 +11,14 @@ DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'addresses'
+  ) THEN
+    ALTER TABLE public.addresses
+      ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+      ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
     WHERE table_schema = 'public' AND table_name = 'customer_addresses'
   ) THEN
     ALTER TABLE public.customer_addresses

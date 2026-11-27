@@ -97,6 +97,54 @@ export default function MainCategoriesManager({
   const [ptStatusFilter, setPtStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
   const [ptMobileFilter, setPtMobileFilter] = useState('all'); // 'all' | 'visible' | 'hidden'
 
+  // All Category Circle Image (Home Screen "All" tab)
+  const [allCategoryImage, setAllCategoryImage] = useState('');
+  const [isSavingAllImage, setIsSavingAllImage] = useState(false);
+
+  useEffect(() => {
+    const loadAllCatImg = async () => {
+      try {
+        const client = supabaseAdmin || supabase;
+        const { data } = await client
+          .from('brands')
+          .select('logo')
+          .eq('id', 'app_all_category_image')
+          .maybeSingle();
+        if (data?.logo !== undefined && data?.logo !== null) {
+          setAllCategoryImage(String(data.logo || ''));
+        }
+      } catch (_) { }
+    };
+    loadAllCatImg();
+  }, []);
+
+  const handleSaveAllCategoryImage = async (newUrl) => {
+    const cleanUrl = String(newUrl || '').trim();
+    setAllCategoryImage(cleanUrl);
+    if (!isAdmin) return;
+    setIsSavingAllImage(true);
+    try {
+      const client = supabaseAdmin || supabase;
+      const { error } = await client.from('brands').upsert({
+        id: 'app_all_category_image',
+        name: 'All Category Image',
+        logo: cleanUrl,
+        enabled: false,
+        sort_order: 9995,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'id' });
+      if (error) {
+        showNotice('Failed to save "All" category image: ' + error.message, 'error');
+      } else {
+        showNotice(cleanUrl ? '"All" category image updated & synced to mobile app!' : '"All" category image cleared.');
+      }
+    } catch (err) {
+      showNotice('Error saving "All" category image: ' + (err.message || String(err)), 'error');
+    } finally {
+      setIsSavingAllImage(false);
+    }
+  };
+
   // Drag and Drop State for ordering
   const [dragItemIndex, setDragItemIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
@@ -2397,6 +2445,34 @@ export default function MainCategoriesManager({
                 </select>
               </div>
             </div>
+          </div>
+
+          {/* "All" Category Circle Image Option (Home Screen) */}
+          <div className="bg-white p-4 rounded-2xl border border-pink-100/90 shadow-2xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-[#D81B60]" />
+                  <span>"All" Category Image (Mobile App Home Tab)</span>
+                </h3>
+                <p className="text-[11px] text-gray-500">
+                  Set or replace the circular image shown for the "All" tab in the customer app Shop by Category bar.
+                </p>
+              </div>
+              {isSavingAllImage && (
+                <span className="text-[11px] font-bold text-[#D81B60] flex items-center gap-1">
+                  <Loader2 size={12} className="animate-spin" /> Saving...
+                </span>
+              )}
+            </div>
+            <InlineImageSection
+              imageUrl={allCategoryImage}
+              onChange={(url) => handleSaveAllCategoryImage(url)}
+              entityName="All"
+              entityType="All Category"
+              folder="categories"
+              filenamePrefix="all_category"
+            />
           </div>
 
           {/* Categories Bulk Selection Action Bar */}
