@@ -83,6 +83,7 @@ import {
 import { generateProductDescription } from '../../utils/productDescriptionGenerator';
 import SearchableSelect from '../common/SearchableSelect';
 import DynamicVariantBuilder from './DynamicVariantBuilder';
+import PurchaseOptionsBuilder from './PurchaseOptionsBuilder';
 import { generateProductSku, generateVariantInternalSku } from '../../services/skuService.js';
 import { useHardwareBarcodeScanner } from '../../utils/useHardwareBarcodeScanner';
 import { Table, FileSpreadsheet } from 'lucide-react';
@@ -194,7 +195,9 @@ export default function AddNewProductPage({
     additionalInfo: {},
     seoTitle: '',
     metaDescription: '',
-    urlSlug: ''
+    urlSlug: '',
+    channelVisibility: editingProduct ? (editingProduct.channelVisibility || editingProduct.channel_visibility || 'both') : 'both',
+    purchaseOptions: editingProduct && Array.isArray(editingProduct.purchaseOptions) ? editingProduct.purchaseOptions : []
   });
 
   // Active Brands list for dropdown: includes active brands plus current selection
@@ -1397,6 +1400,10 @@ export default function AddNewProductPage({
       publishedAt: formData.publishedAt || (asDraft ? null : new Date().toISOString()),
       showInNewArrivals: formData.showInNewArrivals !== false,
       isParentProduct: Boolean(isParentProduct || childProducts.length > 0),
+      channelVisibility: formData.channelVisibility || 'both',
+      b2bEnabled: (formData.channelVisibility || 'both') !== 'b2c',
+      b2cEnabled: (formData.channelVisibility || 'both') !== 'b2b',
+      purchaseOptions: Array.isArray(formData.purchaseOptions) ? formData.purchaseOptions : [],
       shades: sanitizedShades,
       size: formData.size ? formData.size.trim() : undefined,
       gst: Number(formData.gstPercent) || 18,
@@ -2270,8 +2277,18 @@ export default function AddNewProductPage({
               category={formData.category}
               subcategory={formData.subcategory}
               sku={formData.sku || 'prod'}
-              disabled={isSaving}
+              disabled={isSubmitting}
               showVariantSection={true}
+            />
+
+            {/* CARD 4.5: CHANNEL VISIBILITY & FLEXIBLE PURCHASE OPTIONS */}
+            <PurchaseOptionsBuilder
+              channelVisibility={formData.channelVisibility}
+              onChangeChannelVisibility={(val) => setFormData(prev => ({ ...prev, channelVisibility: val }))}
+              purchaseOptions={formData.purchaseOptions}
+              onChangePurchaseOptions={(opts) => setFormData(prev => ({ ...prev, purchaseOptions: opts }))}
+              defaultB2cPrice={formData.generalPrice || formData.mrp || 0}
+              defaultB2bPrice={formData.salonPrice || formData.generalPrice || formData.mrp || 0}
             />
 
             {/* CARD 5: DYNAMIC PRODUCT VARIANTS (SCHEMA-DRIVEN BUILDER) */}

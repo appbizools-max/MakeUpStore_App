@@ -33,6 +33,7 @@ import { SelectShadeBottomSheet } from './src/components/SelectShadeBottomSheet'
 import { StaffLoginScreen } from './src/features/staff/StaffLoginScreen';
 import { DeliveryPartnerDashboard } from './src/features/staff/DeliveryPartnerDashboard';
 import { CustomerUpiPaymentStatusScreen } from './src/features/cart/CustomerUpiPaymentStatusScreen';
+import { BogoOffersScreen } from './src/features/offers/BogoOffersScreen';
 import { FloatingCenterTabBar } from './src/components/navigation/FloatingCenterTabBar';
 import { NetworkStatusBanner } from './src/components/common/NetworkStatusBanner';
 import { requestFCMToken } from './src/utils/fcmService';
@@ -49,6 +50,7 @@ try {
   Text.defaultProps.style = [{ fontFamily: defaultFont }, Text.defaultProps.style];
   if (TextInput.defaultProps == null) TextInput.defaultProps = {};
   TextInput.defaultProps.style = [{ fontFamily: defaultFont }, TextInput.defaultProps.style];
+  TextInput.defaultProps.autoCapitalize = 'characters';
 } catch (_) { }
 
 const MainShell = () => {
@@ -230,6 +232,7 @@ const MainShell = () => {
       case 'staff_login': screenComponent = <StaffLoginScreen />; break;
       case 'delivery_dashboard': screenComponent = <DeliveryPartnerDashboard />; break;
       case 'upi_payment_status': screenComponent = <CustomerUpiPaymentStatusScreen />; break;
+      case 'bogo_offers': screenComponent = <BogoOffersScreen />; break;
       case 'home':
       case 'category':
       case 'search':

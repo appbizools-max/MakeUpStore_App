@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { AdminErrorBoundary } from './components/common/ErrorBoundary';
 import LandingPage from './components/public/LandingPage';
-import AnalyticsDashboard from './components/analytics/AnalyticsDashboard';
-import ExpenseManager from './components/analytics/ExpenseManager';
 import ReportsManager from './components/analytics/ReportsManager';
 import GeneralDashboardSettings from './components/dashboard/GeneralDashboardSettings';
 import NetworkStatusBanner from './components/common/NetworkStatusBanner';
@@ -379,8 +377,6 @@ const AdminDashboard = () => {
       }
       const validTabs = [
         'dashboard',
-        'analytics',
-        'expenses',
         'reports',
         'home_banners',
         'categories',
@@ -563,8 +559,6 @@ const AdminDashboard = () => {
         }
         const validTabs = [
           'dashboard',
-          'analytics',
-          'expenses',
           'reports',
           'home_banners',
           'categories',
@@ -701,16 +695,6 @@ const AdminDashboard = () => {
           id: 'dashboard',
           label: 'Dashboard',
           icon: LayoutGrid,
-        },
-        {
-          id: 'analytics',
-          label: 'Analytics Dashboard',
-          icon: TrendingUp,
-        },
-        {
-          id: 'expenses',
-          label: 'Expense Manager',
-          icon: DollarSign,
         },
         {
           id: 'reports',
@@ -3298,9 +3282,7 @@ const AdminDashboard = () => {
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
                   {activeTab === 'dashboard' && 'Dashboard Overview'}
-                  {activeTab === 'analytics' && 'Business Analytics & Financial Dashboard'}
-                  {activeTab === 'expenses' && 'Business Expense Management'}
-                  {activeTab === 'reports' && 'Business Intelligence Reports & Exports'}
+                  {activeTab === 'reports' && 'Reports & Exports'}
                   {activeTab === 'home_banners' && 'Home Screen Banners Manager'}
                   {activeTab === 'categories' && 'Category & Subcategory Image Manager'}
                   {activeTab === 'order_updated' && 'Order Management'}
@@ -3426,37 +3408,20 @@ const AdminDashboard = () => {
           ) : (
             <>
 
-          {/* BUSINESS INTELLIGENCE ANALYTICS DASHBOARD */}
-          {activeTab === 'analytics' && canAccessTab('analytics', currentAuthUser) && (
-            <AnalyticsDashboard
-              orders={orders}
-              products={products}
-              users={users}
-              onNavigateTab={(tab) => {
-                setActiveTab(tab);
-                if (typeof window !== 'undefined' && window.history && window.history.pushState) {
-                  window.history.pushState({ tab }, '', `/admin/${tab}`);
-                }
-              }}
-            />
-          )}
-
-          {/* EXPENSE MANAGER */}
-          {activeTab === 'expenses' && canAccessTab('expenses', currentAuthUser) && (
-            <ExpenseManager
-              currentAuthUser={currentAuthUser}
-              onExpenseUpdated={() => {
-                if (refreshData) refreshData();
-              }}
-            />
-          )}
-
           {/* REPORTS & EXPORTS MANAGER */}
           {activeTab === 'reports' && canAccessTab('reports', currentAuthUser) && (
             <ReportsManager
               orders={orders}
               products={products}
               users={users}
+              employees={employees}
+              categories={categories}
+              brands={brands}
+              currentAuthUser={currentAuthUser}
+              onOpenOrderInvoice={(order) => {
+                setSelectedInvoiceOrder(order);
+                setIsInvoiceModalOpen(true);
+              }}
             />
           )}
 
@@ -4155,7 +4120,11 @@ const AdminDashboard = () => {
           {/* CENTRALIZED BANNER MANAGEMENT MODULE */}
           {activeTab === 'home_banners' && (
             <React.Suspense fallback={<PageLoadingFallback />}>
-              <CentralBannerManagementPage categories={categories} />
+              <CentralBannerManagementPage
+                categories={categories}
+                brands={brands}
+                products={products}
+              />
             </React.Suspense>
           )}
 
@@ -7554,8 +7523,9 @@ const AdminDashboard = () => {
 
           {/* View Invoice Modal */}
           {isInvoiceModalOpen && selectedInvoiceOrder && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="receipt-print-overlay fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
+              <div className="receipt-print-overlay bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+                <div className="print:hidden">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-full bg-[#D81B60] text-white flex items-center justify-center font-bold">
@@ -7725,8 +7695,115 @@ const AdminDashboard = () => {
                     onClick={() => window.print()}
                     className="w-2/3 bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white py-2.5 rounded-xl font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer text-xs"
                   >
-                    <Printer size={15} /> Print Official Invoice
+                    <Printer size={15} /> Print 80mm Receipt
                   </button>
+                </div>
+                </div>
+
+                {/* Dedicated 80mm x 297mm Thermal Receipt Print Layout */}
+                <div id="printable-receipt-80mm" className="hidden print:block font-mono text-black bg-white">
+                  <div className="text-center pb-2 mb-2 border-b border-dashed border-black">
+                    <div className="text-base font-extrabold tracking-wide uppercase">SALBEAU COSMETICS</div>
+                    <div className="text-[10px]">Pure Order Based Beauty Store</div>
+                    {selectedInvoiceOrder.branch && (
+                      <div className="text-[10px]">{selectedInvoiceOrder.branch}</div>
+                    )}
+                  </div>
+
+                  <div className="text-[10px] space-y-0.5 pb-2 mb-2 border-b border-dashed border-black">
+                    <div className="flex justify-between">
+                      <span>Order ID:</span>
+                      <span className="font-bold">{selectedInvoiceOrder.id}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Date:</span>
+                      <span>{selectedInvoiceOrder.placedAt || 'N/A'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Customer:</span>
+                      <span className="font-bold text-right">{selectedInvoiceOrder.userName} ({selectedInvoiceOrder.userRole})</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Phone:</span>
+                      <span>{selectedInvoiceOrder.phone || 'N/A'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Type:</span>
+                      <span>{selectedInvoiceOrder.deliveryType === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Payment:</span>
+                      <span className="uppercase">{selectedInvoiceOrder.paymentStatus || selectedInvoiceOrder.internalStatus || 'COD'}</span>
+                    </div>
+                    {selectedInvoiceOrder.deliveryType === 'delivery' && selectedInvoiceOrder.deliveryAddress && (
+                      <div className="pt-1">
+                        <span className="font-bold">Address: </span>
+                        <span>{selectedInvoiceOrder.deliveryAddress}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-[10px] font-bold flex justify-between pb-1 mb-1 border-b border-black">
+                    <span>ITEM / SHADE</span>
+                    <span>AMOUNT</span>
+                  </div>
+
+                  <div className="space-y-1.5 pb-2 mb-2 border-b border-dashed border-black text-[10px]">
+                    {selectedInvoiceOrder.items && selectedInvoiceOrder.items.length > 0 ? (
+                      selectedInvoiceOrder.items.map((item, idx) => {
+                        const shade = item.shadeName || item.variantName || item.selectedShade;
+                        const sku = item.sku || item.product?.sku;
+                        const qty = Number(item.quantity) || 1;
+                        const price = Number(item.unitPrice) || 0;
+                        return (
+                          <div key={idx} className="leading-tight">
+                            <div className="font-bold">{idx + 1}. {item.product?.name || 'Cosmetics Item'}</div>
+                            {(shade || sku) && (
+                              <div className="pl-2 text-[9px]">
+                                {shade ? `Shade: ${shade}` : ''}{shade && sku ? ' | ' : ''}{sku ? `SKU: ${sku}` : ''}
+                              </div>
+                            )}
+                            <div className="flex justify-between pl-2">
+                              <span>{qty} x ₹{price}</span>
+                              <span className="font-bold">₹{qty * price}</span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="leading-tight">
+                        <div className="font-bold">1. {selectedInvoiceOrder.itemDescription || 'Cosmetics Package'}</div>
+                        <div className="flex justify-between pl-2">
+                          <span>1 x ₹{selectedInvoiceOrder.totalAmount}</span>
+                          <span className="font-bold">₹{selectedInvoiceOrder.totalAmount}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-[10px] space-y-0.5 pb-2 mb-2 border-b border-dashed border-black">
+                    <div className="flex justify-between">
+                      <span>Subtotal</span>
+                      <span>₹{selectedInvoiceOrder.totalAmount}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>GST / Tax (Included)</span>
+                      <span>₹0.00</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Delivery / Handling</span>
+                      <span>FREE</span>
+                    </div>
+                    <div className="flex justify-between text-xs font-extrabold pt-1 mt-1 border-t border-black">
+                      <span>TOTAL PAYABLE</span>
+                      <span>₹{selectedInvoiceOrder.totalAmount}</span>
+                    </div>
+                  </div>
+
+                  <div className="text-center text-[9px] space-y-1 pt-1">
+                    <div>* Opened or used cosmetics are non-returnable.</div>
+                    <div className="font-bold">Thank you for shopping with Salbeau!</div>
+                  </div>
                 </div>
               </div>
             </div>

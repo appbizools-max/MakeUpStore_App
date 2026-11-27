@@ -12,6 +12,7 @@
  */
 
 import * as XLSX from 'xlsx';
+import { formatSizeWeight } from './sizeWeightUtils.js';
 import { REQUIRED_HEADERS } from '../services/excelHeaderValidator.js';
 
 export const CANONICAL_TEMPLATE_COLUMNS = [...REQUIRED_HEADERS];
@@ -38,12 +39,16 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       '#D4A373',                                                                 // 9. HEX & SWATCH
       '9 g',                                                                     // 10. SIZE_OR_WEIGHT
       485,                                                                       // 11. MRP
-      485,                                                                       // 12. GENERAL_USER_PRICE
-      339.5,                                                                     // 13. SALON_PRICE
-      315.25,                                                                    // 14. MAKEUP_ARTIST_PRICE
-      329.8,                                                                     // 15. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 16. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 17. STATUS
+      0,                                                                         // 12. GENERAL_DISCOUNT_%
+      485,                                                                       // 13. GENERAL_USER_PRICE
+      30,                                                                        // 14. SALON_DISCOUNT_%
+      339.5,                                                                     // 15. SALON_PRICE
+      35,                                                                        // 16. MAKEUP_ARTIST_DISCOUNT_%
+      315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
+      32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
+      329.8,                                                                     // 19. BEAUTICIAN_PRICE
+      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 21. STATUS
     ],
     // Sample 2: FACES Compact Powder Variant 2 (Natural)
     [
@@ -58,12 +63,16 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       '#E8C39E',                                                                 // 9. HEX & SWATCH
       '9 g',                                                                     // 10. SIZE_OR_WEIGHT
       485,                                                                       // 11. MRP
-      485,                                                                       // 12. GENERAL_USER_PRICE
-      339.5,                                                                     // 13. SALON_PRICE
-      315.25,                                                                    // 14. MAKEUP_ARTIST_PRICE
-      329.8,                                                                     // 15. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 16. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 17. STATUS
+      0,                                                                         // 12. GENERAL_DISCOUNT_%
+      485,                                                                       // 13. GENERAL_USER_PRICE
+      30,                                                                        // 14. SALON_DISCOUNT_%
+      339.5,                                                                     // 15. SALON_PRICE
+      35,                                                                        // 16. MAKEUP_ARTIST_DISCOUNT_%
+      315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
+      32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
+      329.8,                                                                     // 19. BEAUTICIAN_PRICE
+      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 21. STATUS
     ],
     // Sample 3: FACES Compact Powder Variant 3 (Tan)
     [
@@ -78,12 +87,16 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       '#A66B49',                                                                 // 9. HEX & SWATCH
       '9 g',                                                                     // 10. SIZE_OR_WEIGHT
       485,                                                                       // 11. MRP
-      485,                                                                       // 12. GENERAL_USER_PRICE
-      339.5,                                                                     // 13. SALON_PRICE
-      315.25,                                                                    // 14. MAKEUP_ARTIST_PRICE
-      329.8,                                                                     // 15. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 16. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 17. STATUS
+      0,                                                                         // 12. GENERAL_DISCOUNT_%
+      485,                                                                       // 13. GENERAL_USER_PRICE
+      30,                                                                        // 14. SALON_DISCOUNT_%
+      339.5,                                                                     // 15. SALON_PRICE
+      35,                                                                        // 16. MAKEUP_ARTIST_DISCOUNT_%
+      315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
+      32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
+      329.8,                                                                     // 19. BEAUTICIAN_PRICE
+      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 21. STATUS
     ],
     // Sample 4: Parent-Child Variant Row 1 (Lakmé Liquid Lipstick - Shade 01 Red Carpet)
     [
@@ -98,12 +111,16 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       '#C71585',                                                                 // 9. HEX & SWATCH
       '5.6 ml',                                                                  // 10. SIZE_OR_WEIGHT
       399,                                                                       // 11. MRP
-      349,                                                                       // 12. GENERAL_USER_PRICE
-      280,                                                                       // 13. SALON_PRICE
-      260,                                                                       // 14. MAKEUP_ARTIST_PRICE
-      245,                                                                       // 15. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 16. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 17. STATUS
+      12.53,                                                                     // 12. GENERAL_DISCOUNT_%
+      349,                                                                       // 13. GENERAL_USER_PRICE
+      29.82,                                                                     // 14. SALON_DISCOUNT_%
+      280,                                                                       // 15. SALON_PRICE
+      34.84,                                                                     // 16. MAKEUP_ARTIST_DISCOUNT_%
+      260,                                                                       // 17. MAKEUP_ARTIST_PRICE
+      38.6,                                                                      // 18. BEAUTICIAN_DISCOUNT_%
+      245,                                                                       // 19. BEAUTICIAN_PRICE
+      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 21. STATUS
     ],
     // Sample 5: Standalone Single Product (Face Serum without shades)
     [
@@ -118,17 +135,21 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       '',                                                                        // 9. HEX & SWATCH
       '30 ml',                                                                   // 10. SIZE_OR_WEIGHT
       999,                                                                       // 11. MRP
-      899,                                                                       // 12. GENERAL_USER_PRICE
-      720,                                                                       // 13. SALON_PRICE
-      680,                                                                       // 14. MAKEUP_ARTIST_PRICE
-      640,                                                                       // 15. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 16. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 17. STATUS
+      10,                                                                        // 12. GENERAL_DISCOUNT_%
+      899,                                                                       // 13. GENERAL_USER_PRICE
+      27.93,                                                                     // 14. SALON_DISCOUNT_%
+      720,                                                                       // 15. SALON_PRICE
+      31.93,                                                                     // 16. MAKEUP_ARTIST_DISCOUNT_%
+      680,                                                                       // 17. MAKEUP_ARTIST_PRICE
+      35.94,                                                                     // 18. BEAUTICIAN_DISCOUNT_%
+      640,                                                                       // 19. BEAUTICIAN_PRICE
+      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 21. STATUS
     ]
   ];
 
   // ---------------------------------------------------------------------------
-  // SHEET 1: Bulk Product Upload (Strict 18 Headers)
+  // SHEET 1: Bulk Product Upload (Exact 21 Columns matching Bulk Entry Table)
   // ---------------------------------------------------------------------------
   const wsTemplateData = [headers, ...sampleRows];
   const wsTemplate = XLSX.utils.aoa_to_sheet(wsTemplateData);
@@ -145,20 +166,24 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     { wch: 16 }, // 9. HEX & SWATCH
     { wch: 16 }, // 10. SIZE_OR_WEIGHT
     { wch: 12 }, // 11. MRP
-    { wch: 20 }, // 12. GENERAL_USER_PRICE
-    { wch: 16 }, // 13. SALON_PRICE
-    { wch: 22 }, // 14. MAKEUP_ARTIST_PRICE
-    { wch: 18 }, // 15. BEAUTICIAN_PRICE
-    { wch: 16 }, // 16. PRODUCT_ACTIVE
-    { wch: 14 }  // 17. STATUS
+    { wch: 18 }, // 12. GENERAL_DISCOUNT_%
+    { wch: 20 }, // 13. GENERAL_USER_PRICE
+    { wch: 18 }, // 14. SALON_DISCOUNT_%
+    { wch: 16 }, // 15. SALON_PRICE
+    { wch: 24 }, // 16. MAKEUP_ARTIST_DISCOUNT_%
+    { wch: 22 }, // 17. MAKEUP_ARTIST_PRICE
+    { wch: 22 }, // 18. BEAUTICIAN_DISCOUNT_%
+    { wch: 18 }, // 19. BEAUTICIAN_PRICE
+    { wch: 16 }, // 20. PRODUCT_ACTIVE
+    { wch: 14 }  // 21. STATUS
   ];
 
   // Freeze top header row
   wsTemplate['!views'] = [{ state: 'frozen', ySplit: 1 }];
   wsTemplate['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft', state: 'frozen' };
 
-  // Auto-filter across all 17 headers
-  wsTemplate['!autofilter'] = { ref: `A1:Q${sampleRows.length + 1}` };
+  // Auto-filter across all 21 headers
+  wsTemplate['!autofilter'] = { ref: `A1:U${sampleRows.length + 1}` };
 
   // ---------------------------------------------------------------------------
   // SHEET 2: Field Guide (Notes & Formatting Rules - Ignored during import)
@@ -168,7 +193,7 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     ['NOTE: This sheet is a reference guide only and is completely ignored by the import engine.'],
     ['All product data must be placed in the "Bulk Product Upload" sheet.'],
     [''],
-    ['17 FIXED REQUIRED COLUMNS REFERENCE (IN EXACT SEQUENCE):'],
+    ['21 FIXED REQUIRED COLUMNS REFERENCE (IN EXACT SEQUENCE):'],
     ['Column Header', 'Required?', 'Sample Value', 'Description & Rules'],
     ['BARCODE', 'Optional', '8901030383811', 'EAN-13, UPC, or custom barcode for scanner checkout. Format as text.'],
     ['BRAND', 'REQUIRED', 'Lakmé', 'Brand name matching your catalog (Brand placed before Image).'],
@@ -179,12 +204,16 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     ['SUBCATEGORY', 'Optional', 'Lips', 'Subcategory under category (e.g. Lips, Eyes, Face).'],
     ['SHADE_NAME', 'Optional / Variant', '01 Red Carpet', 'Variant shade or color name (e.g. 01 Red Carpet, Passionate Pink, Ivory Beige).'],
     ['HEX & SWATCH', 'Optional / Variant', '#C71585', 'Hex color code (#RRGGBB) or shade name for swatch circle (e.g. #C71585, #DE98AB, #FFF1E6).'],
-    ['SIZE_OR_WEIGHT', 'Optional', '5.6 ml', 'Volume or net weight (e.g. 5.6 ml, 30 ml, 50 g).'],
+    ['SIZE_OR_WEIGHT', 'Optional', '5.6 ml', 'Volume or net weight (e.g. 5.6 ml, 30 ml, 50 g, 1 kg, 2 pcs).'],
     ['MRP', 'REQUIRED', '399', 'Maximum Retail Price in rupees (must be > 0).'],
-    ['GENERAL_USER_PRICE', 'Optional', '349', 'Selling price for retail shoppers. If left empty, defaults to MRP.'],
-    ['SALON_PRICE', 'Optional', '280', 'Selling price for verified salon owners. If left empty, auto-calculated at 30% discount.'],
-    ['MAKEUP_ARTIST_PRICE', 'Optional', '260', 'Selling price for verified makeup artists. If left empty, auto-calculated at 35% discount.'],
-    ['BEAUTICIAN_PRICE', 'Optional', '245', 'Selling price for verified beauticians. If left empty, auto-calculated at 32% discount.'],
+    ['GENERAL_DISCOUNT_%', 'Optional', '10', 'Discount % for retail shoppers (leave blank if entering GENERAL_USER_PRICE directly).'],
+    ['GENERAL_USER_PRICE', 'Optional', '349', 'Selling price for retail shoppers (auto-calculated if GENERAL_DISCOUNT_% is given).'],
+    ['SALON_DISCOUNT_%', 'Optional', '30', 'Discount % for verified salon owners (leave blank if entering SALON_PRICE directly).'],
+    ['SALON_PRICE', 'Optional', '280', 'Selling price for verified salon owners (auto-calculated if SALON_DISCOUNT_% is given).'],
+    ['MAKEUP_ARTIST_DISCOUNT_%', 'Optional', '35', 'Discount % for verified makeup artists (leave blank if entering MAKEUP_ARTIST_PRICE directly).'],
+    ['MAKEUP_ARTIST_PRICE', 'Optional', '260', 'Selling price for verified makeup artists (auto-calculated if MAKEUP_ARTIST_DISCOUNT_% is given).'],
+    ['BEAUTICIAN_DISCOUNT_%', 'Optional', '32', 'Discount % for verified beauticians (leave blank if entering BEAUTICIAN_PRICE directly).'],
+    ['BEAUTICIAN_PRICE', 'Optional', '245', 'Selling price for verified beauticians (auto-calculated if BEAUTICIAN_DISCOUNT_% is given).'],
     ['PRODUCT_ACTIVE', 'Optional', 'TRUE', 'TRUE or FALSE. Controls product catalog visibility.'],
     ['STATUS', 'Optional', 'ACTIVE', 'ACTIVE, PUBLISHED, or DRAFT.']
   ];
@@ -200,16 +229,19 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
   // ---------------------------------------------------------------------------
   // SHEET 3: Dropdown_Values (Dynamic Store Master Data Reference)
   // ---------------------------------------------------------------------------
-  const liveCategories = categories.length > 0
-    ? categories.map(c => c.name || c)
+  const safeCategories = Array.isArray(categories) ? categories : [];
+  const safeBrands = Array.isArray(brands) ? brands : [];
+
+  const liveCategories = safeCategories.length > 0
+    ? safeCategories.map(c => c.name || c)
     : ['Makeup', 'Skincare', 'Hair Care', 'Fragrance', 'Bath & Body', 'Tools & Accessories'];
 
-  const liveSubcategories = categories.length > 0 && categories.some(c => Array.isArray(c.subcategories))
-    ? Array.from(new Set(categories.flatMap(c => (c.subcategories || []).map(s => s.name || s))))
+  const liveSubcategories = safeCategories.length > 0 && safeCategories.some(c => Array.isArray(c.subcategories))
+    ? Array.from(new Set(safeCategories.flatMap(c => (c.subcategories || []).map(s => s.name || s))))
     : ['Lips', 'Eyes', 'Face', 'Nails', 'Face Serums', 'Moisturizers', 'Cleansers', 'Sunscreen', 'Shampoo', 'Conditioner'];
 
-  const liveBrands = brands.length > 0
-    ? brands.map(b => b.name || b)
+  const liveBrands = safeBrands.length > 0
+    ? safeBrands.map(b => b.name || b)
     : ['Lakmé', 'L\'Oréal Paris', 'M.A.C', 'Maybelline New York', 'Colorbar', 'Sugar Cosmetics', 'Huda Beauty', 'Faces Canada', 'Kay Beauty', 'Nykaa'];
 
   const productTypes = [
@@ -325,11 +357,15 @@ export const exportStagedProductsToExcel = (stagedRows = [], options = {}) => {
           'SUBCATEGORY': r.subcategory || '',
           'SHADE_NAME': s.name || s.title || s.shade || s.color_name || '',
           'HEX & SWATCH': s.hexColor || s.hex_color || '',
-          'SIZE_OR_WEIGHT': s.size || s.sizeOrWeight || r.size || r.sizeOrWeight || '',
+          'SIZE_OR_WEIGHT': formatSizeWeight(s.size || s.size_value ? s : r),
           'MRP': numMrp,
+          'GENERAL_DISCOUNT_%': numMrp > 0 && genP <= numMrp ? Math.round(((numMrp - genP) / numMrp) * 10000) / 100 : 0,
           'GENERAL_USER_PRICE': genP,
+          'SALON_DISCOUNT_%': numMrp > 0 && salonP <= numMrp ? Math.round(((numMrp - salonP) / numMrp) * 10000) / 100 : 0,
           'SALON_PRICE': salonP,
+          'MAKEUP_ARTIST_DISCOUNT_%': numMrp > 0 && artistP <= numMrp ? Math.round(((numMrp - artistP) / numMrp) * 10000) / 100 : 0,
           'MAKEUP_ARTIST_PRICE': artistP,
+          'BEAUTICIAN_DISCOUNT_%': numMrp > 0 && beauticianP <= numMrp ? Math.round(((numMrp - beauticianP) / numMrp) * 10000) / 100 : 0,
           'BEAUTICIAN_PRICE': beauticianP,
           'PRODUCT_ACTIVE': (r.status !== 'draft' && r.productActive !== false) ? 'TRUE' : 'FALSE',
           'STATUS': (r.status || 'ACTIVE').toUpperCase()
@@ -368,11 +404,15 @@ export const exportStagedProductsToExcel = (stagedRows = [], options = {}) => {
         'SUBCATEGORY': r.subcategory || '',
         'SHADE_NAME': r.shade || r.variantName || r.shadeName || '',
         'HEX & SWATCH': r.hexColor || '',
-        'SIZE_OR_WEIGHT': r.size || r.sizeOrWeight || '',
+        'SIZE_OR_WEIGHT': formatSizeWeight(r),
         'MRP': numMrp,
+        'GENERAL_DISCOUNT_%': r.generalDiscount !== '' && r.generalDiscount !== undefined ? Number(r.generalDiscount) : (numMrp > 0 && genP <= numMrp ? Math.round(((numMrp - genP) / numMrp) * 10000) / 100 : 0),
         'GENERAL_USER_PRICE': genP,
+        'SALON_DISCOUNT_%': r.salonDiscount !== '' && r.salonDiscount !== undefined ? Number(r.salonDiscount) : (numMrp > 0 && salonP <= numMrp ? Math.round(((numMrp - salonP) / numMrp) * 10000) / 100 : 0),
         'SALON_PRICE': salonP,
+        'MAKEUP_ARTIST_DISCOUNT_%': r.artistDiscount !== '' && r.artistDiscount !== undefined ? Number(r.artistDiscount) : (numMrp > 0 && artistP <= numMrp ? Math.round(((numMrp - artistP) / numMrp) * 10000) / 100 : 0),
         'MAKEUP_ARTIST_PRICE': artistP,
+        'BEAUTICIAN_DISCOUNT_%': r.beauticianDiscount !== '' && r.beauticianDiscount !== undefined ? Number(r.beauticianDiscount) : (numMrp > 0 && beauticianP <= numMrp ? Math.round(((numMrp - beauticianP) / numMrp) * 10000) / 100 : 0),
         'BEAUTICIAN_PRICE': beauticianP,
         'PRODUCT_ACTIVE': (r.status !== 'draft' && r.productActive !== false) ? 'TRUE' : 'FALSE',
         'STATUS': (r.status || 'ACTIVE').toUpperCase()

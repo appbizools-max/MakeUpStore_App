@@ -14,15 +14,15 @@ import { Platform, NativeModules, DeviceEventEmitter, PermissionsAndroid, Intera
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 
-// Firebase Web Config for browser fallback
+// Firebase Web Config for browser fallback (reads EXPO_PUBLIC_FIREBASE_* env vars first)
 const firebaseConfig = {
-  apiKey: "AIzaSyCZAW--ewEn7Re30ZkP6Qh7oYbj-FBBofI",
-  authDomain: "salbeauapp.firebaseapp.com",
-  projectId: "salbeauapp",
-  storageBucket: "salbeauapp.firebasestorage.app",
-  messagingSenderId: "286964052282",
-  appId: "1:286964052282:web:ae1160781f170e9c62a003",
-  measurementId: "G-PRT3QNX4MN"
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "AIzaSyCVA0tumqqN97dodRZ2E97Jh3oOkz0cY9A",
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || "salbeauapp.firebaseapp.com",
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "salbeauapp",
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || "salbeauapp.firebasestorage.app",
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "286964052282",
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || "1:286964052282:web:ae1160781f170e9c62a003",
+  measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-PRT3QNX4MN"
 };
 
 let webMessagingInstance = null;

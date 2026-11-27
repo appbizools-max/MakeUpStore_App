@@ -72,6 +72,15 @@ export const STATUS_CONFIG = {
     description: 'Delivery partner / rider is en route to customer',
     icon: Truck
   },
+  delayed: {
+    id: 'delayed',
+    label: 'Delayed',
+    step: 6,
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100/70',
+    dotColor: 'bg-amber-600',
+    description: 'Delivery delayed; revised expected date communicated to customer',
+    icon: AlertTriangle
+  },
   delivered: {
     id: 'delivered',
     label: 'Delivered',

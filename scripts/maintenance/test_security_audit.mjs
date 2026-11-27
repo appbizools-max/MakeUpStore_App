@@ -60,7 +60,9 @@ function verifyRolePricingAuthorization(userRole, attemptedTier) {
 function scanForSecretLeaks(rootDir) {
   const dangerousPatterns = [
     /service_role_key\s*[:=]\s*["'][a-zA-Z0-9_\-]{20,}["']/i,
+    /const\s+SERVICE_ROLE_KEY\s*=\s*["'][^"']+["']/i,
     /SUPABASE_SERVICE_ROLE_KEY\s*=\s*["'][^"']+["']/i,
+    /"role"\s*:\s*"service_role"/i,
     /aws_secret_access_key\s*[:=]/i,
     /-----BEGIN PRIVATE KEY-----/
   ];
@@ -70,11 +72,12 @@ function scanForSecretLeaks(rootDir) {
   function traverse(dir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const ent of entries) {
-      if (['node_modules', '.git', '.gradle', 'dist', 'build', '.expo'].includes(ent.name)) continue;
+      if (['node_modules', '.git', '.gradle', 'dist', 'build', '.expo', 'package-lock.json'].includes(ent.name)) continue;
       const fullPath = path.join(dir, ent.name);
       if (ent.isDirectory()) {
         traverse(fullPath);
       } else if (/\.(js|jsx|ts|tsx|json|env|sql|md)$/i.test(ent.name)) {
+        if (ent.name === 'test_security_audit.mjs') continue;
         try {
           const content = fs.readFileSync(fullPath, 'utf8');
           for (const pattern of dangerousPatterns) {

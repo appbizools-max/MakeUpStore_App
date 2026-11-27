@@ -160,6 +160,7 @@ export const StaffLoginScreen = () => {
               }}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
+              autoCapitalize="none"
               className="flex-1 text-sm font-bold text-[#3A2430] p-0"
               placeholder="Enter password assigned by admin"
               placeholderTextColor="#8C7078"

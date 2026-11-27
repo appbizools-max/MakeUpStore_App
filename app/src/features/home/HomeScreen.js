@@ -9,7 +9,8 @@ import {
   RefreshControl,
   Dimensions,
   StatusBar,
-  Animated
+  Animated,
+  Linking
 } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { useApp, DEFAULT_HOME_BANNERS } from '../../context/AppContext';
@@ -536,6 +537,7 @@ export const HomeScreen = () => {
     productSalesCounts = {},
     homeBanners = [],
     activeBanners = [],
+    bannersByLayer = { hero: [], promotional: [], category: [], small_promo: [], featured: [] },
     openShadeSheet,
     homeSectionVisibility = {},
     storeSettings
@@ -637,14 +639,42 @@ export const HomeScreen = () => {
       setCurrentScreen('search');
       return;
     }
-    if (banner.destinationType === 'CATEGORY' && banner.destinationId) {
-      if (setSelectedCategory) setSelectedCategory(banner.destinationId);
+    const destType = String(banner.destinationType || 'CATEGORY').toUpperCase();
+    const destId = banner.destinationId || banner.categoryId || banner.categoryName || '';
+
+    if (destType === 'CATEGORY' && destId) {
+      if (setSelectedCategory) setSelectedCategory(destId);
       setCurrentScreen('category');
+    } else if (destType === 'SUBCATEGORY' && destId) {
+      if (setGlobalSearchQuery) setGlobalSearchQuery(destId);
+      setCurrentScreen('search');
+    } else if (destType === 'BRAND' && destId) {
+      if (setSelectedBrand) setSelectedBrand(destId);
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
+      setCurrentScreen('search');
+    } else if (destType === 'PRODUCT' && destId) {
+      const targetProd = (products || []).find(p => String(p.id) === String(destId));
+      if (targetProd && setSelectedProduct) {
+        setSelectedProduct(targetProd);
+        setCurrentScreen('product_detail');
+      } else {
+        if (setGlobalSearchQuery) setGlobalSearchQuery(banner.title || '');
+        setCurrentScreen('search');
+      }
+    } else if (destType === 'BOGO' || destType === 'SPECIAL_OFFER') {
+      setCurrentScreen('bogo_offers');
+    } else if (destType === 'INTERNAL_PAGE' && destId) {
+      setCurrentScreen(destId);
+    } else if (destType === 'CUSTOM_URL' && (banner.customUrl || destId)) {
+      const targetUrl = banner.customUrl || destId;
+      if (/^https?:\/\//i.test(targetUrl)) {
+        Linking.openURL(targetUrl).catch(() => {});
+      }
     } else {
-      if (setGlobalSearchQuery) setGlobalSearchQuery(banner.destinationId || banner.title || '');
+      if (setGlobalSearchQuery) setGlobalSearchQuery(destId || banner.title || '');
       setCurrentScreen('search');
     }
-  }, [setSelectedCategory, setGlobalSearchQuery, setCurrentScreen]);
+  }, [products, setSelectedCategory, setSelectedBrand, setSelectedProduct, setGlobalSearchQuery, setCurrentScreen]);
 
   // 1. Shop by Category — precompute FA5 icons once here, never inside render
   const displayCategories = useMemo(() => {
@@ -1676,6 +1706,106 @@ export const HomeScreen = () => {
                 ))}
               </View>
             )}
+          </View>
+        )}
+
+        {/* LAYER 2: PROMOTIONAL BANNERS CAROUSEL */}
+        {bannersByLayer?.promotional?.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+              {bannersByLayer.promotional.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `promo_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: SCREEN_WIDTH * 0.78,
+                    aspectRatio: 1.66,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#F8BBD0',
+                    backgroundColor: '#FFFFFF'
+                  }}
+                >
+                  <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* LAYER 3: CATEGORY SPOTLIGHT BANNERS (0.78:1 VERTICAL CARDS) */}
+        {bannersByLayer?.category?.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+              {bannersByLayer.category.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `catb_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: 132,
+                    aspectRatio: 0.78,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#FCE4EC',
+                    backgroundColor: '#FFFFFF'
+                  }}
+                >
+                  <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* LAYER 4: SMALL PROMOTIONAL BANNERS (2-COLUMN COMPACT GRID) */}
+        {bannersByLayer?.small_promo?.length > 0 && (
+          <View style={{ paddingHorizontal: 16, marginBottom: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {bannersByLayer.small_promo.map((b, i) => (
+              <TouchableOpacity
+                key={b.id || `sm_${i}`}
+                activeOpacity={0.9}
+                onPress={() => handleBannerClick(b)}
+                style={{
+                  width: (SCREEN_WIDTH - 42) / 2,
+                  aspectRatio: 2.4,
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: '#FCE4EC',
+                  backgroundColor: '#FFFFFF'
+                }}
+              >
+                <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* LAYER 5: FEATURED CAMPAIGN BANNER */}
+        {bannersByLayer?.featured?.length > 0 && (
+          <View style={{ paddingHorizontal: 16, marginBottom: 18, gap: 12 }}>
+            {bannersByLayer.featured.map((b, i) => (
+              <TouchableOpacity
+                key={b.id || `feat_${i}`}
+                activeOpacity={0.92}
+                onPress={() => handleBannerClick(b)}
+                style={{
+                  width: '100%',
+                  aspectRatio: 1.35,
+                  borderRadius: 18,
+                  overflow: 'hidden',
+                  borderWidth: 1.2,
+                  borderColor: '#F8BBD0',
+                  backgroundColor: '#FFFFFF'
+                }}
+              >
+                <Image source={{ uri: b.imageUrl || b.mobileImageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              </TouchableOpacity>
+            ))}
           </View>
         )}
 

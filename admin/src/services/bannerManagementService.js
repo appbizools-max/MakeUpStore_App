@@ -1,7 +1,74 @@
 import { supabase, supabaseAdmin } from '../config/supabase.js';
 
-export const BANNER_TYPES = [
-  { id: 'home', label: 'Home Page Banner', description: 'Hero carousel banner on main store page', recommendedSize: '1200 × 510 px (2.35:1)' }
+export const BANNER_LAYERS = [
+  {
+    id: 'hero',
+    label: 'Layer 1 — Hero Banner',
+    shortLabel: 'Hero',
+    recommendedSize: '1080 × 500 px',
+    aspectRatio: '2.16:1',
+    description: 'Large full-width hero carousel at the top of the homepage'
+  },
+  {
+    id: 'promotional',
+    label: 'Layer 2 — Promotional Banner',
+    shortLabel: 'Promotional',
+    recommendedSize: '1080 × 650 px',
+    aspectRatio: '1.66:1',
+    description: 'Medium promotional carousel & campaign highlight cards'
+  },
+  {
+    id: 'category',
+    label: 'Layer 3 — Category Banner',
+    shortLabel: 'Category',
+    recommendedSize: '700 × 900 px',
+    aspectRatio: '0.78:1',
+    description: 'Vertical category spotlight cards in horizontal scroll'
+  },
+  {
+    id: 'small_promo',
+    label: 'Layer 4 — Small Promotional Banner',
+    shortLabel: 'Small Promo',
+    recommendedSize: '1080 × 450 px',
+    aspectRatio: '2.4:1',
+    description: 'Compact two-column promotional strip'
+  },
+  {
+    id: 'featured',
+    label: 'Layer 5 — Featured Campaign Banner',
+    shortLabel: 'Featured',
+    recommendedSize: '1080 × 800 px',
+    aspectRatio: '1.35:1',
+    description: 'Featured collection & high-impact campaign spotlight'
+  }
+];
+
+export const BANNER_TYPES = BANNER_LAYERS;
+
+export const AUDIENCE_OPTIONS = [
+  { id: 'both', label: 'Both (B2B & B2C)' },
+  { id: 'b2b', label: 'B2B Only (Salons, Artists, Beauticians)' },
+  { id: 'b2c', label: 'B2C Only (Retail Customers)' }
+];
+
+export const DESTINATION_TYPES = [
+  { id: 'CATEGORY', label: 'Category' },
+  { id: 'SUBCATEGORY', label: 'Subcategory' },
+  { id: 'BRAND', label: 'Brand' },
+  { id: 'PRODUCT', label: 'Product' },
+  { id: 'COLLECTION', label: 'Product Collection' },
+  { id: 'SPECIAL_OFFER', label: 'Special Offer' },
+  { id: 'BOGO', label: 'Buy 1 Get 1 (BOGO)' },
+  { id: 'INTERNAL_PAGE', label: 'Internal App Page' },
+  { id: 'CUSTOM_URL', label: 'Custom URL' }
+];
+
+export const OFFER_TYPES = [
+  { id: 'bogo', label: 'Buy 1 Get 1 Free (BOGO)', buyQty: 1, getQty: 1 },
+  { id: 'buy_2_get_1', label: 'Buy 2 Get 1 Free', buyQty: 2, getQty: 1 },
+  { id: 'percent_discount', label: 'Percentage Discount (%)', buyQty: 1, getQty: 0 },
+  { id: 'flat_discount', label: 'Flat Discount (₹)', buyQty: 1, getQty: 0 },
+  { id: 'other', label: 'Other Promotional Campaign', buyQty: 1, getQty: 0 }
 ];
 
 const LOCAL_STORAGE_KEY = 'salbeau_central_banners';
@@ -9,17 +76,17 @@ const DB_CONFIG_ID = 'app_central_banners_master';
 const DB_HOME_CONFIG_ID = 'app_home_banners';
 const DB_BACKUP_ID = 'app_banners_backup_snapshot';
 
-// Default home banners aligned 100% with Mobile App HomeScreen
 export const DEFAULT_CENTRAL_BANNERS = [
   {
     id: 'banner_2',
     name: 'Healthy Skin, Happier You',
     title: 'Healthy Skin, Happier You',
     subtitle: 'Salon-grade skincare for everyday radiant results',
-    bannerType: 'home',
-    type: 'home',
+    layer: 'hero',
+    bannerType: 'hero',
+    audience: 'both',
+    status: 'published',
     ctaText: 'Shop Skincare →',
-    ctaLabel: 'Shop Skincare →',
     destinationType: 'CATEGORY',
     destinationId: 'Skin Care',
     categoryId: 'Skin Care',
@@ -27,6 +94,9 @@ export const DEFAULT_CENTRAL_BANNERS = [
     imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
     mobileImageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_2.jpg',
     displayOrder: 1,
+    autoplay: true,
+    autoplayDuration: 3600,
+    showPagination: true,
     isActive: true
   },
   {
@@ -34,66 +104,107 @@ export const DEFAULT_CENTRAL_BANNERS = [
     name: 'Bold Looks, Brighter Days',
     title: 'Bold Looks, Brighter Days',
     subtitle: 'Premium makeup for salon-perfect finish',
-    bannerType: 'home',
-    type: 'home',
+    layer: 'hero',
+    bannerType: 'hero',
+    audience: 'b2c',
+    status: 'published',
     ctaText: 'Explore Makeup →',
-    ctaLabel: 'Explore Makeup →',
     destinationType: 'CATEGORY',
     destinationId: 'Makeup',
     categoryId: 'Makeup',
     categoryName: 'Makeup',
     imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
     mobileImageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_3.jpg',
-    displayOrder: 3,
-    isActive: true
-  },
-  {
-    id: 'banner_4',
-    name: 'Stronger Hair, Healthier You',
-    title: 'Stronger Hair, Healthier You',
-    subtitle: 'Nourishment, repair & salon care for every hair type',
-    bannerType: 'home',
-    type: 'home',
-    ctaText: 'Shop Hair Care →',
-    ctaLabel: 'Shop Hair Care →',
-    destinationType: 'CATEGORY',
-    destinationId: 'Hair Care',
-    categoryId: 'Hair Care',
-    categoryName: 'Hair Care',
-    imageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_4.jpg',
-    mobileImageUrl: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_4.jpg',
-    displayOrder: 4,
+    displayOrder: 2,
+    autoplay: true,
+    autoplayDuration: 3600,
+    showPagination: true,
     isActive: true
   },
   {
     id: 'banner_5',
-    name: 'Autumn Glamour & Glass Glow',
+    name: 'Pro Wholesale Rates',
     title: 'Autumn Glamour & Glass Glow',
     subtitle: 'Up to 35% wholesale pricing for verified salon pros & artists',
-    bannerType: 'home',
-    type: 'home',
+    layer: 'hero',
+    bannerType: 'hero',
+    audience: 'b2b',
+    status: 'published',
     ctaText: 'Explore Pro Rates →',
-    ctaLabel: 'Explore Pro Rates →',
     destinationType: 'CATEGORY',
     destinationId: 'Makeup',
     categoryId: 'Makeup',
     categoryName: 'Makeup',
     imageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=1200&auto=format&fit=crop&q=80',
     mobileImageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=1200&auto=format&fit=crop&q=80',
-    displayOrder: 5,
+    displayOrder: 3,
+    autoplay: true,
+    autoplayDuration: 3600,
+    showPagination: true,
     isActive: true
   }
 ];
 
 /**
- * Fetch all central banners from Supabase
+ * Computes live schedule status: 'active' | 'scheduled' | 'expired' | 'inactive' | 'draft'
  */
+export function computeBannerLifecycleStatus(banner, nowMs = Date.now()) {
+  if (!banner) return 'inactive';
+  if (banner.status === 'draft') return 'draft';
+  if (banner.isActive === false) return 'inactive';
+
+  if (banner.startDate) {
+    const startISO = `${banner.startDate}T${banner.startTime || '00:00'}:00`;
+    const startMs = new Date(startISO).getTime();
+    if (!isNaN(startMs) && nowMs < startMs) return 'scheduled';
+  }
+
+  if (banner.endDate) {
+    const endISO = `${banner.endDate}T${banner.endTime || '23:59'}:59`;
+    const endMs = new Date(endISO).getTime();
+    if (!isNaN(endMs) && nowMs > endMs) return 'expired';
+  }
+
+  return 'active';
+}
+
+export function isBannerVisibleForAudience(banner, userRole = 'general', nowMs = Date.now()) {
+  if (computeBannerLifecycleStatus(banner, nowMs) !== 'active') return false;
+  const aud = String(banner.audience || 'both').toLowerCase();
+  if (aud === 'both' || aud === 'all') return true;
+  const isB2B = ['salon', 'makeup_artist', 'beautician'].includes(String(userRole || 'general').toLowerCase());
+  return isB2B ? aud === 'b2b' : aud === 'b2c';
+}
+
+export function normalizeBannerRecord(b, idx = 0) {
+  const layer = b.layer || (b.bannerType && b.bannerType !== 'home' ? b.bannerType : 'hero');
+  return {
+    ...b,
+    id: b.id || `banner_${Date.now()}_${idx}`,
+    name: b.name || b.title || 'Untitled Banner',
+    title: b.title || b.name || '',
+    subtitle: b.subtitle || '',
+    description: b.description || '',
+    layer,
+    bannerType: layer,
+    audience: b.audience || 'both',
+    status: b.status || 'published',
+    isActive: b.isActive !== false,
+    displayOrder: Number(b.displayOrder ?? idx + 1),
+    autoplay: b.autoplay !== false,
+    autoplayDuration: Number(b.autoplayDuration ?? 3600),
+    showPagination: b.showPagination !== false,
+    destinationType: b.destinationType || 'CATEGORY',
+    destinationId: b.destinationId || b.categoryId || b.categoryName || '',
+    offerConfig: b.offerConfig || null
+  };
+}
+
 export async function fetchAllCentralBanners() {
   const client = supabaseAdmin || supabase;
   let banners = null;
 
   try {
-    // 1. Fetch from centralized config row in brands table
     const { data: brandConfig } = await client
       .from('brands')
       .select('logo')
@@ -101,252 +212,130 @@ export async function fetchAllCentralBanners() {
       .maybeSingle();
 
     if (brandConfig?.logo) {
-      try {
-        const parsed = JSON.parse(brandConfig.logo);
-        if (Array.isArray(parsed)) {
-          banners = parsed;
-        }
-      } catch (_) {}
+      const parsed = JSON.parse(brandConfig.logo);
+      if (Array.isArray(parsed)) banners = parsed;
     }
 
-    // 2. Fetch from legacy app_home_banners if banners still null
     if (banners === null) {
       const { data: legacyRow } = await client
         .from('brands')
         .select('logo')
         .eq('id', DB_HOME_CONFIG_ID)
         .maybeSingle();
-
       if (legacyRow?.logo) {
-        try {
-          const legacy = JSON.parse(legacyRow.logo);
-          if (Array.isArray(legacy)) {
-            banners = legacy.map(b => ({
-              ...b,
-              bannerType: b.bannerType || b.destinationType || 'home',
-              type: b.bannerType || b.destinationType || 'home',
-              name: b.name || b.title || 'Home Banner',
-              ctaText: b.ctaText || b.ctaLabel || 'Shop Now →'
-            }));
-          }
-        } catch (_) {}
+        const parsedLegacy = JSON.parse(legacyRow.logo);
+        if (Array.isArray(parsedLegacy)) banners = parsedLegacy;
       }
     }
-
-    // 3. Fetch from home_banners table if present
-    if (banners === null) {
-      try {
-        const { data: tableData } = await client
-          .from('home_banners')
-          .select('*')
-          .order('display_order', { ascending: true });
-
-        if (tableData && tableData.length > 0) {
-          banners = tableData.map(b => ({
-            id: b.id,
-            name: b.title || b.name || 'Banner',
-            title: b.title || '',
-            subtitle: b.subtitle || '',
-            bannerType: b.banner_type || b.destination_type || 'home',
-            type: b.banner_type || b.destination_type || 'home',
-            imageUrl: b.image_url || '',
-            mobileImageUrl: b.mobile_image_url || b.image_url || '',
-            categoryId: b.category_id || '',
-            categoryName: b.category_name || '',
-            subcategoryId: b.subcategory_id || '',
-            subcategoryName: b.subcategory_name || '',
-            selectionId: b.destination_id || '',
-            selectionName: b.destination_id || '',
-            ctaText: b.cta_label || b.ctaText || 'Shop Now →',
-            ctaLabel: b.cta_label || b.ctaText || 'Shop Now →',
-            displayOrder: Number(b.display_order || 1),
-            isActive: b.is_active !== false,
-            createdAt: b.created_at || new Date().toISOString(),
-            updatedAt: b.updated_at || new Date().toISOString()
-          }));
-        }
-      } catch (_) {}
-    }
-
-    // 4. If row was never created in DB, initialize with default banners
-    if (banners === null) {
-      banners = [...DEFAULT_CENTRAL_BANNERS];
-      saveCentralBannersMaster(banners).catch(e => console.warn('Banner seed notice:', e));
-    }
-
-    // Keep ONLY home banners across the entire system
-    const homeBannersOnly = (banners || [])
-      .filter(b => !b.bannerType || b.bannerType === 'home' || b.type === 'home')
-      .map(b => ({
-        ...b,
-        bannerType: 'home',
-        type: 'home'
-      }));
-
-    // Update local cache
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(homeBannersOnly));
-        localStorage.setItem('salbeau_home_banners', JSON.stringify(homeBannersOnly));
-      } catch (_) {}
-    }
-
-    return homeBannersOnly.sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
   } catch (err) {
-    console.error('Error in fetchAllCentralBanners:', err);
-    return [...DEFAULT_CENTRAL_BANNERS];
+    console.warn('Error fetching central banners:', err);
   }
+
+  if (banners === null && typeof localStorage !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (cached) {
+        const parsedCache = JSON.parse(cached);
+        if (Array.isArray(parsedCache)) banners = parsedCache;
+      }
+    } catch (_) { }
+  }
+
+  const finalList = (banners !== null ? banners : DEFAULT_CENTRAL_BANNERS)
+    .map((b, i) => normalizeBannerRecord(b, i))
+    .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
+
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(finalList)); } catch (_) { }
+  }
+
+  return finalList;
 }
 
-/**
- * Permanently save central banners to Supabase with automatic backup snapshot
- */
-export async function saveCentralBannersMaster(bannersList) {
-  const client = supabaseAdmin || supabase;
-  const rawList = Array.isArray(bannersList) ? bannersList : [];
-  const cleanList = rawList
-    .filter(b => !b.bannerType || b.bannerType === 'home' || b.type === 'home')
-    .map(b => ({
-      ...b,
-      bannerType: 'home',
-      type: 'home'
-    }));
+export async function saveCentralBannersMaster(bannersArray) {
+  const normalized = (bannersArray || [])
+    .map((b, i) => normalizeBannerRecord(b, i))
+    .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
 
-  // 1. Create a safety backup in Supabase before overwriting
-  try {
-    const { data: currentMaster } = await client
-      .from('brands')
-      .select('logo')
-      .eq('id', DB_CONFIG_ID)
-      .maybeSingle();
-
-    if (currentMaster?.logo) {
-      await client.from('brands').upsert({
-        id: DB_BACKUP_ID,
-        name: 'Banners Backup Snapshot',
-        category: 'SystemConfig',
-        enabled: true,
-        logo: currentMaster.logo,
-        updated_at: new Date().toISOString()
-      });
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem('salbeau_banners_backup', currentMaster.logo);
-      }
-    }
-  } catch (backupErr) {
-    console.warn('Backup snapshot notice:', backupErr);
-  }
-
-  // Update local storage
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cleanList));
-      const homeOnly = cleanList.filter(b => b.bannerType === 'home' || !b.bannerType);
-      localStorage.setItem('salbeau_home_banners', JSON.stringify(homeOnly));
-    } catch (_) {}
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(normalized));
+    } catch (_) { }
   }
 
-  // 2. Persist master list to brands row app_central_banners_master
-  const masterPayload = {
+  const client = supabaseAdmin || supabase;
+  const serialized = JSON.stringify(normalized);
+  const nowISO = new Date().toISOString();
+
+  // 1. Primary central master record (triggers Supabase Realtime in Mobile App)
+  const { error } = await client.from('brands').upsert({
     id: DB_CONFIG_ID,
-    name: 'Central Banners Master Configuration',
-    category: 'SystemConfig',
-    enabled: true,
-    logo: JSON.stringify(cleanList),
-    updated_at: new Date().toISOString()
-  };
+    name: 'Salbeau Central Banners Master',
+    logo: serialized,
+    enabled: false,
+    sort_order: 9999,
+    updated_at: nowISO
+  }, { onConflict: 'id' });
+
+  // 2. Mirror active banners to app_home_banners for full backward compatibility
+  const activeHome = normalized.filter(b => computeBannerLifecycleStatus(b) === 'active');
   try {
-    await client.from('brands').upsert(masterPayload);
-  } catch (mErr) {
-    console.warn('Master banners config upsert warning:', mErr);
-  }
+    await client.from('brands').upsert({
+      id: DB_HOME_CONFIG_ID,
+      name: 'App Home Banners',
+      logo: JSON.stringify(activeHome),
+      enabled: false,
+      sort_order: 9998,
+      updated_at: nowISO
+    }, { onConflict: 'id' });
 
-  // 3. Synchronize app_home_banners row for mobile app
-  const homeOnly = cleanList
-    .filter(b => b.bannerType === 'home' || !b.bannerType)
-    .map(b => ({
-      ...b,
-      ctaLabel: b.ctaText || b.ctaLabel || 'Shop Now →',
-      destinationType: b.bannerType === 'home' ? (b.destinationType || 'CATEGORY') : (b.destinationType || 'CATEGORY'),
-      destinationId: b.destinationId || b.selectionId || b.categoryId || 'Makeup'
-    }));
+    await client.from('brands').upsert({
+      id: DB_BACKUP_ID,
+      name: 'App Banners Backup Snapshot',
+      logo: serialized,
+      enabled: false,
+      sort_order: 9997,
+      updated_at: nowISO
+    }, { onConflict: 'id' });
+  } catch (_) { }
 
-  const homePayload = {
-    id: DB_HOME_CONFIG_ID,
-    name: 'Home Banners Configuration',
-    category: 'SystemConfig',
-    enabled: true,
-    logo: JSON.stringify(homeOnly),
-    updated_at: new Date().toISOString()
-  };
+  // 3. Sync BOGO / Special Offer rules to public.bogo_offers table
   try {
-    await client.from('brands').upsert(homePayload);
-  } catch (hErr) {
-    console.warn('Home banners config upsert warning:', hErr);
-  }
-
-  // 4. Upsert to home_banners table if present
-  try {
-    const tableRows = cleanList.map(b => ({
-      id: b.id,
-      title: b.title || b.name || '',
-      subtitle: b.subtitle || '',
-      badge: b.badge || b.theme || '',
-      image_url: b.imageUrl || '',
-      mobile_image_url: b.mobileImageUrl || b.imageUrl || '',
-      cta_label: b.ctaText || b.ctaLabel || 'Shop Now →',
-      destination_type: b.bannerType || 'home',
-      destination_id: b.selectionId || b.subcategoryId || b.categoryId || '',
-      display_order: Number(b.displayOrder || 1),
-      is_active: b.isActive !== false,
-      updated_at: new Date().toISOString()
-    }));
-
-    if (tableRows.length > 0) {
-      await client.from('home_banners').upsert(tableRows);
+    const offerRows = normalized
+      .filter(b => (b.destinationType === 'BOGO' || b.destinationType === 'SPECIAL_OFFER') && b.offerConfig)
+      .map(b => ({
+        id: `offer_${b.id}`,
+        banner_id: b.id,
+        title: b.offerConfig.offerTitle || b.title || b.name,
+        offer_type: b.offerConfig.offerType || 'bogo',
+        buy_qty: Number(b.offerConfig.buyQty || 1),
+        get_qty: Number(b.offerConfig.getQty || 1),
+        discount_percent: Number(b.offerConfig.discountPercent || 0),
+        discount_flat: Number(b.offerConfig.discountFlat || 0),
+        audience: b.audience || 'both',
+        applicable_product_ids: b.offerConfig.productIds || [],
+        applicable_category_ids: b.offerConfig.categoryIds || [],
+        applicable_brand_ids: b.offerConfig.brandIds || [],
+        terms: b.offerConfig.terms || '',
+        start_date: b.offerConfig.startDate || b.startDate || null,
+        end_date: b.offerConfig.endDate || b.endDate || null,
+        is_active: computeBannerLifecycleStatus(b) === 'active',
+        updated_at: nowISO
+      }));
+    if (offerRows.length > 0) {
+      await client.from('bogo_offers').upsert(offerRows, { onConflict: 'id' });
     }
-  } catch (tErr) {
-    console.warn('home_banners table upsert warning:', tErr);
-  }
+  } catch (_) { }
 
-  return cleanList;
+  return { success: !error, error, banners: normalized };
 }
 
-/**
- * Permanent Delete Banner: Removes from Supabase tables, config, and deletes storage file
- */
-export async function deleteBannerPermanent(bannerId, imageUrl = '', existingBanners = null) {
-  const client = supabaseAdmin || supabase;
-
-  // 1. Delete from home_banners table
+export async function deleteBannerPermanent(bannerId, currentBanners = []) {
+  const remaining = (currentBanners || []).filter(b => b.id !== bannerId);
+  const res = await saveCentralBannersMaster(remaining);
   try {
-    await client.from('home_banners').delete().eq('id', bannerId);
-  } catch (_) {}
-
-  // 2. Delete storage file if hosted in Supabase
-  if (imageUrl && typeof imageUrl === 'string' && imageUrl.includes('supabase.co/storage/v1/object/public/')) {
-    try {
-      const parts = imageUrl.split('supabase.co/storage/v1/object/public/')[1];
-      if (parts) {
-        const bucket = parts.split('/')[0];
-        const filePath = parts.substring(bucket.length + 1).split('?')[0];
-        if (bucket && filePath) {
-          await client.storage.from(bucket).remove([filePath]);
-        }
-      }
-    } catch (storageErr) {
-      console.warn('Notice: Storage file cleanup warning:', storageErr);
-    }
-  }
-
-  // 3. Mutate master list directly from provided active list or DB
-  let currentList = existingBanners;
-  if (!Array.isArray(currentList)) {
-    currentList = await fetchAllCentralBanners();
-  }
-
-  const updatedList = currentList.filter(b => b.id !== bannerId);
-  await saveCentralBannersMaster(updatedList);
-
-  return updatedList;
+    const client = supabaseAdmin || supabase;
+    await client.from('bogo_offers').delete().eq('banner_id', bannerId);
+  } catch (_) { }
+  return { ...res, remaining };
 }

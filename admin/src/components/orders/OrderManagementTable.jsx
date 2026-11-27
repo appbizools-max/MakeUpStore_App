@@ -53,6 +53,7 @@ const CreditCardIcon = (props) => {
 };
 import * as XLSX from 'xlsx';
 import FulfillmentStatusSelector from './FulfillmentStatusSelector';
+import OrderDeliveryModal from './OrderDeliveryModal';
 import { useAdmin } from '../../context/AdminContext';
 
 export const isTestOrder = (o) => {
@@ -119,6 +120,8 @@ export const OrderManagementTable = ({
   const generalSettings = adminCtx.generalSettings;
   const updateGeneralSettings = adminCtx.updateGeneralSettings;
   const quickUpdateUpiQr = adminCtx.quickUpdateUpiQr;
+  const submitOrderDeliveryAction = adminCtx.submitOrderDeliveryAction;
+  const [deliveryModalOrder, setDeliveryModalOrder] = useState(null);
 
   // Live Store UPI & Rider Payment QR Code Management Modal
   // Live Store UPI & Rider Payment Credentials Modal
@@ -787,13 +790,15 @@ export const OrderManagementTable = ({
                 className="appearance-none pl-3 pr-7 py-2 text-xs font-bold rounded-xl border border-pink-100 bg-white text-gray-700 outline-none hover:border-[#D81B60] cursor-pointer"
               >
                 <option value="all">Order Status</option>
-                <option value="placed">Placed</option>
-                <option value="confirmed">Confirmed</option>
+                <option value="placed">New Orders</option>
+                <option value="confirmed">Confirmed Orders</option>
                 <option value="processing">Processing</option>
+                <option value="ready_to_dispatch">Ready for Delivery</option>
                 <option value="out_for_delivery">Out for Delivery</option>
-                <option value="delivered">Completed / Delivered</option>
+                <option value="partially_delivered">Partially Delivered</option>
+                <option value="delivered">Delivered</option>
+                <option value="delayed">Delayed</option>
                 <option value="cancelled">Cancelled</option>
-                <option value="rejected">Rejected</option>
               </select>
               <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
@@ -1269,6 +1274,29 @@ export const OrderManagementTable = ({
                       {/* 11. ACTIONS */}
                       <td className="py-4 px-4 align-top text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          {/* Simplified Delivery Action Button */}
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryModalOrder(o)}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold shadow-2xs cursor-pointer transition-all flex items-center gap-1 ${
+                              o.status === 'partially_delivered'
+                                ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
+                                : (o.status === 'delivered' || o.status === 'completed')
+                                ? 'bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100'
+                                : 'bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white hover:opacity-95'
+                            }`}
+                            title="Update Delivery Status & History"
+                          >
+                            <Truck size={12} />
+                            <span>
+                              {o.status === 'partially_delivered'
+                                ? 'Deliver Remaining'
+                                : (o.status === 'delivered' || o.status === 'completed')
+                                ? 'History'
+                                : 'Update Delivery'}
+                            </span>
+                          </button>
+
                           {/* View Invoice / Eye Icon */}
                           <button
                             type="button"
@@ -1740,6 +1768,17 @@ export const OrderManagementTable = ({
           </div>
         </div>
       )}
+
+      <OrderDeliveryModal
+        isOpen={Boolean(deliveryModalOrder)}
+        onClose={() => setDeliveryModalOrder(null)}
+        order={orders.find(ord => ord.id === deliveryModalOrder?.id) || deliveryModalOrder}
+        currentAuthUser={currentAuthUser}
+        onSubmitDeliveryAction={submitOrderDeliveryAction}
+        onConfirmOrder={async (orderId) => {
+          if (updateOrderStatus) await updateOrderStatus(orderId, 'confirmed');
+        }}
+      />
     </div>
   );
 };

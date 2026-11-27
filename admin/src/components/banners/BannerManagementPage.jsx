@@ -7,233 +7,284 @@ import {
   Eye,
   EyeOff,
   Search,
-  Filter,
   CheckCircle,
   AlertCircle,
-  AlertTriangle,
-  RotateCcw,
   Layers,
-  Tag,
-  ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Sparkles,
-  ExternalLink,
   X,
   Upload,
-  RefreshCw,
-  FolderPlus,
-  Store,
-  Check
+  Copy,
+  Smartphone,
+  Gift,
+  Calendar,
+  ExternalLink,
+  Save,
+  Send
 } from 'lucide-react';
 import {
-  BANNER_TYPES,
+  BANNER_LAYERS,
+  AUDIENCE_OPTIONS,
+  DESTINATION_TYPES,
+  OFFER_TYPES,
   fetchAllCentralBanners,
   saveCentralBannersMaster,
-  deleteBannerPermanent
+  deleteBannerPermanent,
+  computeBannerLifecycleStatus,
+  isBannerVisibleForAudience
 } from '../../services/bannerManagementService';
 import { supabase, supabaseAdmin } from '../../config/supabase';
 import { uploadOptimizedImage } from '../../services/imageStorageService';
-import { useAdmin } from '../../context/AdminContext';
 import InlineImageSection from '../media/InlineImageSection';
+
+const EMPTY_FORM = {
+  name: '',
+  title: '',
+  subtitle: '',
+  description: '',
+  layer: 'hero',
+  imageUrl: '',
+  mobileImageUrl: '',
+  audience: 'both',
+  destinationType: 'CATEGORY',
+  destinationId: '',
+  categoryId: '',
+  categoryName: '',
+  subcategoryId: '',
+  brandId: '',
+  productId: '',
+  customUrl: '',
+  ctaText: 'Shop Now →',
+  displayOrder: 1,
+  startDate: '',
+  startTime: '00:00',
+  endDate: '',
+  endTime: '23:59',
+  autoplay: true,
+  autoplayDuration: 3600,
+  showPagination: true,
+  status: 'published',
+  isActive: true,
+  offerConfig: {
+    offerType: 'bogo',
+    offerTitle: '',
+    buyQty: 1,
+    getQty: 1,
+    discountPercent: 0,
+    discountFlat: 0,
+    productIds: [],
+    categoryIds: [],
+    brandIds: [],
+    terms: ''
+  }
+};
 
 export default function BannerManagementPage({
   categories: propCategories = [],
   subcategories: propSubcategories = [],
-  productTypes: propProductTypes = []
+  brands: propBrands = [],
+  products: propProducts = []
 }) {
   const [categories, setCategories] = useState(propCategories);
   const [subcategories, setSubcategories] = useState(propSubcategories);
-  const [productTypes, setProductTypes] = useState(propProductTypes);
+  const [brands, setBrands] = useState(propBrands);
+  const [products, setProducts] = useState(propProducts);
 
-  // Sync prop changes or fetch directly from Store Database
-  useEffect(() => {
-    if (propCategories.length > 0) setCategories(propCategories);
-    if (propSubcategories.length > 0) setSubcategories(propSubcategories);
-    if (propProductTypes.length > 0) setProductTypes(propProductTypes);
-
-    if (propCategories.length === 0 || propSubcategories.length === 0) {
-      const fetchHierarchy = async () => {
-        try {
-          const client = supabaseAdmin || supabase;
-          const [catRes, subRes, ptRes] = await Promise.all([
-            client.from('categories').select('*').order('name'),
-            client.from('subcategories').select('*').order('name'),
-            client.from('product_types').select('*').order('name')
-          ]);
-          if (catRes.data && catRes.data.length > 0) setCategories(catRes.data);
-          if (subRes.data && subRes.data.length > 0) setSubcategories(subRes.data);
-          if (ptRes.data && ptRes.data.length > 0) setProductTypes(ptRes.data);
-        } catch (e) {
-          console.warn('Hierarchy fetch note for banners:', e);
-        }
-      };
-      fetchHierarchy();
-    }
-  }, [propCategories, propSubcategories, propProductTypes]);
   const [banners, setBanners] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+
+  // Filters
+  const [audienceTab, setAudienceTab] = useState('all'); // all | b2b | b2c | both
+  const [layerFilter, setLayerFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
 
-  // Drawer / Form State
+  // Drawer / Form
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [editingBanner, setEditingBanner] = useState(null); // null = add new
-  const [drawerFormData, setDrawerFormData] = useState({
-    title: '',
-    subtitle: '',
-    bannerType: 'home',
-    imageUrl: '',
-    mobileImageUrl: '',
-    destinationType: 'BEST_SELLERS', // 'BEST_SELLERS' | 'CATEGORY'
-    destinationId: 'best_sellers',
-    categoryId: '',
-    categoryName: '',
-    ctaText: 'Shop Now →',
-    ctaLink: '',
-    displayOrder: 1,
-    isActive: true
-  });
+  const [editingBanner, setEditingBanner] = useState(null);
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState({});
   const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [customUrlInput, setCustomUrlInput] = useState('');
-  const fileInputRef = React.useRef(null);
-  const adminCtx = useAdmin ? useAdmin() : {};
+  const [productSearch, setProductSearch] = useState('');
 
-  // Delete Confirmation Drawer State
-  const [deleteTargetBanner, setDeleteTargetBanner] = useState(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  // Preview Modal ('b2b' | 'b2c' | null)
+  const [previewAudience, setPreviewAudience] = useState(null);
 
-  // Show Toast helper
-  const showToast = useCallback((msg, type = 'success') => {
-    setToastMessage({ msg, type });
+  const showToast = useCallback((type, text) => {
+    setToastMessage({ type, text });
     setTimeout(() => setToastMessage(null), 3500);
   }, []);
 
-  // Load initial banner records
-  const loadBanners = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await fetchAllCentralBanners();
-      setBanners(data);
-    } catch (err) {
-      console.error('Error loading central banners:', err);
-      showToast('Failed to load banners from database.', 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [showToast]);
+  useEffect(() => {
+    if (propCategories.length > 0) setCategories(propCategories);
+    if (propSubcategories.length > 0) setSubcategories(propSubcategories);
+    if (propBrands.length > 0) setBrands(propBrands);
+    if (propProducts.length > 0) setProducts(propProducts);
+  }, [propCategories, propSubcategories, propBrands, propProducts]);
 
   useEffect(() => {
-    loadBanners();
-  }, [loadBanners]);
-
-  // Filtered Banners (Strictly Home Screen Banners)
-  const filteredBanners = useMemo(() => {
-    return banners.filter(b => {
-      if (statusFilter === 'active' && b.isActive === false) return false;
-      if (statusFilter === 'inactive' && b.isActive !== false) return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchTitle = (b.title || '').toLowerCase().includes(q);
-        const matchSubtitle = (b.subtitle || '').toLowerCase().includes(q);
-        const matchCat = (b.categoryName || '').toLowerCase().includes(q);
-        if (!matchTitle && !matchSubtitle && !matchCat) return false;
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        const list = await fetchAllCentralBanners();
+        setBanners(list);
+      } finally {
+        setIsLoading(false);
       }
+    };
+    load();
+  }, []);
 
+  useEffect(() => {
+    if (categories.length > 0 && brands.length > 0) return;
+    const fetchMeta = async () => {
+      try {
+        const client = supabaseAdmin || supabase;
+        const [catRes, subRes, brRes] = await Promise.all([
+          categories.length === 0 ? client.from('categories').select('*').order('name') : Promise.resolve({}),
+          subcategories.length === 0 ? client.from('subcategories').select('*').order('name') : Promise.resolve({}),
+          brands.length === 0 ? client.from('brands').select('*').eq('enabled', true).order('name') : Promise.resolve({})
+        ]);
+        if (catRes.data?.length) setCategories(catRes.data);
+        if (subRes.data?.length) setSubcategories(subRes.data);
+        if (brRes.data?.length) setBrands(brRes.data.filter(b => !b.id?.startsWith('app_')));
+      } catch (_) {}
+    };
+    fetchMeta();
+  }, []);
+
+  const stats = useMemo(() => {
+    let active = 0, scheduled = 0, inactive = 0, expired = 0;
+    banners.forEach(b => {
+      const st = computeBannerLifecycleStatus(b);
+      if (st === 'active') active++;
+      else if (st === 'scheduled') scheduled++;
+      else if (st === 'expired') expired++;
+      else inactive++;
+    });
+    return { total: banners.length, active, scheduled, inactive, expired };
+  }, [banners]);
+
+  const filteredBanners = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return banners.filter(b => {
+      if (audienceTab !== 'all' && (b.audience || 'both') !== audienceTab) return false;
+      if (layerFilter !== 'all' && (b.layer || 'hero') !== layerFilter) return false;
+      const lifecycle = computeBannerLifecycleStatus(b);
+      if (statusFilter !== 'all' && lifecycle !== statusFilter) return false;
+      if (q) {
+        const hit =
+          (b.name || '').toLowerCase().includes(q) ||
+          (b.title || '').toLowerCase().includes(q) ||
+          (b.destinationId || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
       return true;
-    }).sort((a, b) => (Number(a.displayOrder) || 1) - (Number(b.displayOrder) || 1));
-  }, [banners, statusFilter, searchQuery]);
+    });
+  }, [banners, audienceTab, layerFilter, statusFilter, searchQuery]);
 
-  // Open Add Drawer
-  const handleOpenAdd = () => {
-    const nextOrder = banners.length > 0
-      ? Math.max(...banners.map(b => Number(b.displayOrder) || 1)) + 1
-      : 1;
+  const activeLayerMeta = useMemo(() => {
+    return BANNER_LAYERS.find(l => l.id === formData.layer) || BANNER_LAYERS[0];
+  }, [formData.layer]);
 
+  const openAddDrawer = () => {
     setEditingBanner(null);
-    setDrawerFormData({
-      title: '',
-      subtitle: '',
-      bannerType: 'home',
-      imageUrl: '',
-      mobileImageUrl: '',
-      destinationType: 'BEST_SELLERS',
-      destinationId: 'best_sellers',
-      categoryId: '',
-      categoryName: '',
-      ctaText: 'Shop Now →',
-      ctaLink: '',
-      displayOrder: nextOrder,
-      isActive: true
-    });
     setFormErrors({});
+    setFormData({
+      ...EMPTY_FORM,
+      displayOrder: banners.length + 1
+    });
     setIsDrawerOpen(true);
   };
 
-  // Open Edit Drawer
-  const handleOpenEdit = (banner) => {
+  const openEditDrawer = (banner) => {
     setEditingBanner(banner);
-    setDrawerFormData({
-      title: banner.title || banner.name || '',
-      subtitle: banner.subtitle || '',
-      bannerType: 'home',
-      imageUrl: banner.imageUrl || '',
-      mobileImageUrl: banner.mobileImageUrl || banner.imageUrl || '',
-      destinationType: banner.destinationType || (banner.categoryId || banner.categoryName ? 'CATEGORY' : 'BEST_SELLERS'),
-      destinationId: banner.destinationId || banner.categoryName || 'best_sellers',
-      categoryId: banner.categoryId || '',
-      categoryName: banner.categoryName || '',
-      ctaText: banner.ctaText || banner.ctaLabel || 'Shop Now →',
-      ctaLink: banner.ctaLink || '',
-      displayOrder: Number(banner.displayOrder) || 1,
-      isActive: banner.isActive !== false
-    });
     setFormErrors({});
+    setFormData({
+      ...EMPTY_FORM,
+      ...banner,
+      layer: banner.layer || banner.bannerType || 'hero',
+      audience: banner.audience || 'both',
+      offerConfig: { ...EMPTY_FORM.offerConfig, ...(banner.offerConfig || {}) }
+    });
     setIsDrawerOpen(true);
   };
 
-  // Direct Image File Upload to Supabase Storage
-  const handleDirectImageUpload = async (file) => {
+  const handleDuplicate = async (banner) => {
+    const copy = {
+      ...banner,
+      id: `banner_${Date.now()}`,
+      name: `${banner.name || banner.title} (Copy)`,
+      title: `${banner.title || banner.name} (Copy)`,
+      displayOrder: banners.length + 1,
+      status: 'draft',
+      isActive: false
+    };
+    const next = [...banners, copy];
+    setBanners(next);
+    await saveCentralBannersMaster(next);
+    showToast('success', 'Banner duplicated as Draft.');
+  };
+
+  const handleToggleActive = async (banner) => {
+    const next = banners.map(b =>
+      b.id === banner.id
+        ? { ...b, isActive: b.isActive === false, status: 'published' }
+        : b
+    );
+    setBanners(next);
+    await saveCentralBannersMaster(next);
+    showToast('success', `Banner ${banner.isActive === false ? 'activated' : 'deactivated'} & synced.`);
+  };
+
+  const handleReorder = async (index, direction) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= banners.length) return;
+    const copy = [...banners];
+    const temp = copy[index];
+    copy[index] = copy[targetIdx];
+    copy[targetIdx] = temp;
+    const reindexed = copy.map((b, i) => ({ ...b, displayOrder: i + 1 }));
+    setBanners(reindexed);
+    await saveCentralBannersMaster(reindexed);
+    showToast('success', 'Display order updated & synced.');
+  };
+
+  const handleDelete = async (banner) => {
+    if (!window.confirm(`Delete banner "${banner.name || banner.title}" permanently?`)) return;
+    const res = await deleteBannerPermanent(banner.id, banners);
+    setBanners(res.remaining);
+    showToast('success', 'Banner deleted & removed from B2B/B2C homepages.');
+  };
+
+  const handleLocalImageUpload = async (file) => {
     if (!file) return;
     setIsUploadingImage(true);
     try {
-      const res = await uploadOptimizedImage(file, 'CATEGORY', {
-        folder: 'home-banners',
-        filenamePrefix: 'banner'
+      const res = await uploadOptimizedImage(file, 'banner', {
+        filenamePrefix: `banner_${formData.layer}`
       });
-      if (res?.url) {
-        setDrawerFormData(prev => ({ ...prev, imageUrl: res.url, mobileImageUrl: res.url }));
-        if (formErrors.imageUrl) setFormErrors(prev => ({ ...prev, imageUrl: null }));
-        showToast('Image uploaded and staged successfully!');
+      if (res?.publicUrl) {
+        setFormData(prev => ({
+          ...prev,
+          imageUrl: res.publicUrl,
+          mobileImageUrl: res.publicUrl
+        }));
+        showToast('success', 'Banner image optimized & uploaded.');
       }
-    } catch (err) {
-      console.error('Image upload notice:', err);
-      // Fallback: create object URL or stage file
-      const localUrl = URL.createObjectURL(file);
-      setDrawerFormData(prev => ({ ...prev, imageUrl: localUrl, mobileImageUrl: localUrl }));
-      showToast('Image staged from local file.');
+    } catch (e) {
+      showToast('error', 'Failed to upload image. Please check file format (JPG, PNG, WebP).');
     } finally {
       setIsUploadingImage(false);
     }
   };
 
-  // Save Banner (Add or Update)
-  const handleFormSubmit = async (e) => {
-    e.preventDefault();
-
+  const handleSaveBanner = async (publishMode = 'published') => {
     const errors = {};
-    const titleVal = drawerFormData.title.trim() || 'Home Store Banner';
-
-    if (!drawerFormData.imageUrl.trim()) {
-      errors.imageUrl = 'Banner image is required';
-      showToast('Please select, drop, or enter a banner image URL before publishing.', 'error');
-    }
-
+    if (!String(formData.name || formData.title).trim()) errors.name = 'Banner name is required.';
+    if (!String(formData.imageUrl).trim()) errors.imageUrl = 'Banner image is required.';
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
@@ -241,807 +292,672 @@ export default function BannerManagementPage({
 
     setIsSaving(true);
     try {
-      const destinationType = drawerFormData.destinationType === 'CATEGORY' && drawerFormData.categoryId ? 'CATEGORY' : 'BEST_SELLERS';
-      const destinationId = destinationType === 'CATEGORY' ? (drawerFormData.categoryName || drawerFormData.categoryId) : 'best_sellers';
-
-      const bannerPayload = {
-        id: editingBanner?.id || `banner_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        name: titleVal,
-        title: titleVal,
-        subtitle: drawerFormData.subtitle.trim(),
-        bannerType: 'home',
-        type: 'home',
-        imageUrl: drawerFormData.imageUrl.trim(),
-        mobileImageUrl: (drawerFormData.mobileImageUrl || drawerFormData.imageUrl).trim(),
-        destinationType,
-        destinationId,
-        categoryId: drawerFormData.categoryId || '',
-        categoryName: drawerFormData.categoryName || '',
-        ctaText: drawerFormData.ctaText.trim() || 'Shop Now →',
-        ctaLabel: drawerFormData.ctaText.trim() || 'Shop Now →',
-        ctaLink: drawerFormData.ctaLink.trim(),
-        displayOrder: Number(drawerFormData.displayOrder) || 1,
-        isActive: drawerFormData.isActive,
-        updatedAt: new Date().toISOString()
+      const record = {
+        ...formData,
+        id: editingBanner ? editingBanner.id : `banner_${Date.now()}`,
+        title: formData.title || formData.name,
+        bannerType: formData.layer,
+        mobileImageUrl: formData.mobileImageUrl || formData.imageUrl,
+        status: publishMode,
+        isActive: publishMode === 'published'
       };
 
-      if (!editingBanner) {
-        bannerPayload.createdAt = new Date().toISOString();
-      }
+      const nextList = editingBanner
+        ? banners.map(b => (b.id === editingBanner.id ? record : b))
+        : [...banners, record];
 
-      let updatedList;
-      if (editingBanner) {
-        updatedList = banners.map(b => b.id === editingBanner.id ? { ...b, ...bannerPayload } : b);
-      } else {
-        updatedList = [...banners, bannerPayload];
-      }
-
-      await saveCentralBannersMaster(updatedList);
-      setBanners(updatedList);
-
-      if (adminCtx?.setHomeBanners) {
-        const homeOnly = updatedList.filter(b => b.bannerType === 'home' || !b.bannerType);
-        adminCtx.setHomeBanners(homeOnly);
-      }
-
+      const res = await saveCentralBannersMaster(nextList);
+      setBanners(res.banners);
       setIsDrawerOpen(false);
-      showToast(editingBanner ? 'Banner updated successfully in database!' : 'New banner published successfully and live in app!');
-    } catch (err) {
-      console.error('Error saving banner:', err);
-      showToast('Failed to save banner to database: ' + (err.message || String(err)), 'error');
+      showToast(
+        'success',
+        publishMode === 'published'
+          ? 'Banner published & synced to B2B/B2C homepages!'
+          : 'Banner saved as Draft.'
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Toggle Active Status
-  const handleToggleStatus = async (banner) => {
-    const updated = banners.map(b => b.id === banner.id ? { ...b, isActive: !b.isActive } : b);
-    setBanners(updated);
-    try {
-      await saveCentralBannersMaster(updated);
-      showToast(`Banner "${banner.title || 'Untitled'}" is now ${!banner.isActive ? 'Active' : 'Inactive'}.`);
-    } catch (err) {
-      console.error('Toggle status error:', err);
-      // Revert on error
-      setBanners(banners);
-      showToast('Failed to update banner status.', 'error');
-    }
-  };
-
-  // Permanent Delete (Atomic Supabase + Storage + Backup Snapshot)
-  const handleConfirmPermanentDelete = async () => {
-    if (!deleteTargetBanner) return;
-    setIsDeleting(true);
-    try {
-      const targetId = deleteTargetBanner.id;
-      const targetImg = deleteTargetBanner.imageUrl;
-
-      // Call service with existing banners so it removes accurately
-      const remaining = await deleteBannerPermanent(targetId, targetImg, banners);
-      setBanners(remaining);
-
-      // Sync AdminContext
-      if (adminCtx?.setHomeBanners) {
-        adminCtx.setHomeBanners(remaining.filter(b => b.bannerType === 'home' || !b.bannerType));
-      }
-
-      setDeleteTargetBanner(null);
-      showToast(`Banner "${deleteTargetBanner.title || 'Untitled'}" permanently deleted from database & cloud storage!`);
-    } catch (err) {
-      console.error('Delete error:', err);
-      showToast('Failed to delete banner: ' + (err.message || String(err)), 'error');
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  // Quick reorder up/down
-  const handleReorder = async (banner, direction) => {
-    const sorted = [...banners].sort((a, b) => (Number(a.displayOrder) || 1) - (Number(b.displayOrder) || 1));
-    const idx = sorted.findIndex(b => b.id === banner.id);
-    if (idx === -1) return;
-    if (direction === 'up' && idx === 0) return;
-    if (direction === 'down' && idx === sorted.length - 1) return;
-
-    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-    const temp = sorted[idx];
-    sorted[idx] = sorted[targetIdx];
-    sorted[targetIdx] = temp;
-
-    // Renumber display orders sequentially
-    const reordered = sorted.map((b, i) => ({ ...b, displayOrder: i + 1 }));
-    setBanners(reordered);
-    try {
-      await saveCentralBannersMaster(reordered);
-    } catch (err) {
-      console.error('Reorder error:', err);
-      showToast('Failed to update display order in database.', 'error');
-      setBanners(banners);
-    }
-  };
-
-  // Subcategories available for selected category
-  const availableSubcategories = useMemo(() => {
-    if (!drawerFormData.categoryId) return subcategories;
-    return subcategories.filter(s => String(s.category_id) === String(drawerFormData.categoryId));
-  }, [subcategories, drawerFormData.categoryId]);
-
-  // Select Categories available for selected subcategory
-  const availableProductTypes = useMemo(() => {
-    if (!drawerFormData.subcategoryId) return productTypes;
-    return productTypes.filter(pt => String(pt.subcategory_id) === String(drawerFormData.subcategoryId));
-  }, [productTypes, drawerFormData.subcategoryId]);
+  const isOfferDest = formData.destinationType === 'BOGO' || formData.destinationType === 'SPECIAL_OFFER';
 
   return (
-    <div className={`space-y-6 pb-20 animate-fade-in text-gray-900 transition-transform duration-300 ease-out origin-left ${isDrawerOpen ? 'scale-[0.985] -translate-x-3 sm:-translate-x-8' : ''}`}>
-      {/* Toast Notification */}
+    <div className="space-y-5">
       {toastMessage && (
-        <div className={`fixed bottom-6 right-6 z-50 animate-fade-in px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-xs font-bold ${
-          toastMessage.type === 'error'
-            ? 'bg-rose-900/95 text-rose-100 border-rose-500/50 backdrop-blur-md'
-            : 'bg-gray-900/95 text-white border-pink-500/50 backdrop-blur-md'
+        <div className={`px-4 py-3 rounded-2xl border text-xs font-bold flex items-center gap-2 shadow-sm ${
+          toastMessage.type === 'success'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
-          {toastMessage.type === 'error' ? (
-            <AlertCircle size={18} className="text-rose-400 shrink-0" />
-          ) : (
-            <CheckCircle size={18} className="text-emerald-400 shrink-0" />
-          )}
-          <span>{toastMessage.msg}</span>
+          {toastMessage.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
+          {toastMessage.text}
         </div>
       )}
 
-      {/* Header Section */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border border-pink-100/80 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-[#D81B60] bg-white px-2.5 py-0.5 rounded-full border border-pink-100">
-              Marketing & Visual Merchandising
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-            Home Banner Management
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-medium">
-            Manage the hero carousel banners displayed on the customer mobile app home screen with instant real-time synchronization.
+      {/* Header */}
+      <div className="bg-white rounded-2xl border border-pink-100/90 p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-gray-900">Banner Management</h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Centralized 5-layer promotional banners, audience targeting (B2B / B2C), scheduling &amp; BOGO campaigns.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={loadBanners}
-            disabled={isLoading}
-            className="h-10 px-4 rounded-xl bg-white border border-pink-200 text-gray-700 hover:text-[#D81B60] hover:bg-pink-50 font-bold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
+            onClick={() => setPreviewAudience('salon')}
+            className="px-3.5 py-2 rounded-xl border border-pink-200 bg-[#FFF5F8] hover:bg-pink-100/60 text-[#D81B60] text-xs font-bold cursor-pointer flex items-center gap-1.5"
           >
-            <RefreshCw size={15} className={`text-[#D81B60] ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <Smartphone size={14} /> Preview B2B Homepage
           </button>
-
           <button
             type="button"
-            onClick={handleOpenAdd}
-            className="h-10 px-5 rounded-xl bg-[#D81B60] hover:bg-[#b83760] text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+            onClick={() => setPreviewAudience('general')}
+            className="px-3.5 py-2 rounded-xl border border-pink-200 bg-[#FFF5F8] hover:bg-pink-100/60 text-[#D81B60] text-xs font-bold cursor-pointer flex items-center gap-1.5"
           >
-            <PlusCircle size={16} />
-            <span>+ Create Home Banner</span>
+            <Smartphone size={14} /> Preview B2C Homepage
+          </button>
+          <button
+            type="button"
+            onClick={openAddDrawer}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer flex items-center gap-1.5"
+          >
+            <PlusCircle size={15} /> Add Banner
           </button>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-pink-100/80 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Banner Counter Badge */}
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-pink-50 border border-pink-200 text-[#D81B60] text-xs font-black">
-            <ImageIcon size={14} />
-            <span>Home Carousel Banners ({banners.length})</span>
+      {/* Simple Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {[
+          { label: 'Total Banners', val: stats.total, cls: 'text-gray-900' },
+          { label: 'Active', val: stats.active, cls: 'text-emerald-700' },
+          { label: 'Scheduled', val: stats.scheduled, cls: 'text-sky-700' },
+          { label: 'Inactive / Draft', val: stats.inactive, cls: 'text-gray-600' },
+          { label: 'Expired', val: stats.expired, cls: 'text-rose-700' }
+        ].map((s, i) => (
+          <div key={i} className="bg-white rounded-xl border border-pink-100 p-3">
+            <div className="text-[11px] font-semibold text-gray-500">{s.label}</div>
+            <div className={`text-lg font-extrabold mt-0.5 ${s.cls}`}>{s.val}</div>
           </div>
+        ))}
+      </div>
 
-          {/* Active / Inactive filter */}
-          <div className="flex items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-pink-100 bg-white text-xs font-bold text-gray-700 outline-none cursor-pointer"
+      {/* Organization & Filters */}
+      <div className="bg-white rounded-2xl border border-pink-100 p-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="inline-flex bg-[#FFF5F8] p-1 rounded-xl border border-pink-100 gap-1">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'b2b', label: 'B2B Only' },
+            { id: 'b2c', label: 'B2C Only' },
+            { id: 'both', label: 'Shared (Both)' }
+          ].map(t => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setAudienceTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                audienceTab === t.id
+                  ? 'bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white shadow-2xs'
+                  : 'text-gray-600 hover:text-[#D81B60]'
+              }`}
             >
-              <option value="all">All Statuses</option>
-              <option value="active">Active Only</option>
-              <option value="inactive">Inactive Only</option>
-            </select>
-          </div>
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {/* Search Input */}
-        <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100">
-          <Search size={16} className="text-[#D81B60] shrink-0" />
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search home banners by title or category..."
+            placeholder="Search banners..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-transparent text-xs sm:text-sm outline-none text-gray-900 placeholder-gray-400 font-medium w-full"
+            className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none focus:border-[#D81B60]"
           />
-          {searchQuery && (
-            <button type="button" onClick={() => setSearchQuery('')} className="text-gray-400 hover:text-gray-600 p-0.5">
-              <X size={14} />
-            </button>
-          )}
+        </div>
+
+        <select
+          value={layerFilter}
+          onChange={(e) => setLayerFilter(e.target.value)}
+          className="border border-pink-100 rounded-xl px-3 py-2 bg-white font-semibold"
+        >
+          <option value="all">All 5 Layers</option>
+          {BANNER_LAYERS.map(l => <option key={l.id} value={l.id}>{l.shortLabel}</option>)}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="border border-pink-100 rounded-xl px-3 py-2 bg-white font-semibold"
+        >
+          <option value="all">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="inactive">Inactive</option>
+          <option value="draft">Draft</option>
+          <option value="expired">Expired</option>
+        </select>
+      </div>
+
+      {/* Banner Listing Table */}
+      <div className="bg-white rounded-2xl border border-pink-100 overflow-hidden shadow-2xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#FFF5F8] text-[#3A2430] font-bold border-b border-pink-100">
+              <tr>
+                <th className="py-3 px-3">Preview</th>
+                <th className="py-3 px-3">Banner Name</th>
+                <th className="py-3 px-3">Layer</th>
+                <th className="py-3 px-3">Audience</th>
+                <th className="py-3 px-3">Destination</th>
+                <th className="py-3 px-3 text-center">Order</th>
+                <th className="py-3 px-3">Schedule</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-pink-100/60">
+              {isLoading ? (
+                <tr><td colSpan={9} className="py-10 text-center text-gray-400">Loading banners...</td></tr>
+              ) : filteredBanners.length === 0 ? (
+                <tr><td colSpan={9} className="py-10 text-center text-gray-400">No banners match your filters. Click "Add Banner" to create one.</td></tr>
+              ) : filteredBanners.map((b, idx) => {
+                const lifecycle = computeBannerLifecycleStatus(b);
+                const layerObj = BANNER_LAYERS.find(l => l.id === (b.layer || 'hero')) || BANNER_LAYERS[0];
+                const badgeCls =
+                  lifecycle === 'active'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : lifecycle === 'scheduled'
+                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                    : lifecycle === 'expired'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-gray-100 text-gray-600 border-gray-200';
+                return (
+                  <tr key={b.id} className="hover:bg-pink-50/30 transition-colors">
+                    <td className="py-2.5 px-3">
+                      <img
+                        src={b.imageUrl || b.mobileImageUrl}
+                        alt={b.name}
+                        className="w-20 h-11 object-cover rounded-lg border border-pink-100 bg-gray-50"
+                      />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-bold text-gray-900">{b.name || b.title}</div>
+                      {b.subtitle && <div className="text-[11px] text-gray-500 line-clamp-1">{b.subtitle}</div>}
+                    </td>
+                    <td className="py-2.5 px-3 font-semibold text-gray-700">{layerObj.shortLabel}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded-md bg-[#FFF5F8] border border-pink-200 text-[#D81B60] font-bold uppercase text-[10px]">
+                        {b.audience === 'both' ? 'B2B + B2C' : b.audience}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-gray-800">{b.destinationType}</div>
+                      <div className="text-[10px] text-gray-500">{b.destinationId || '—'}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <div className="inline-flex items-center gap-1">
+                        <button type="button" onClick={() => handleReorder(idx, -1)} className="p-1 rounded hover:bg-pink-50 cursor-pointer"><ArrowUp size={12} /></button>
+                        <span className="font-bold">{b.displayOrder}</span>
+                        <button type="button" onClick={() => handleReorder(idx, 1)} className="p-1 rounded hover:bg-pink-50 cursor-pointer"><ArrowDown size={12} /></button>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-[11px] text-gray-600">
+                      {b.startDate || b.endDate ? `${b.startDate || 'Now'} → ${b.endDate || 'Always'}` : 'Always Active'}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeCls}`}>
+                        {lifecycle}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" onClick={() => setPreviewAudience(b.audience === 'b2b' ? 'salon' : 'general')} className="p-1.5 rounded-lg border border-pink-100 hover:bg-pink-50 text-gray-600 cursor-pointer" title="Preview">
+                          <Eye size={13} />
+                        </button>
+                        <button type="button" onClick={() => openEditDrawer(b)} className="p-1.5 rounded-lg border border-pink-100 hover:bg-pink-50 text-[#D81B60] cursor-pointer" title="Edit">
+                          <Edit size={13} />
+                        </button>
+                        <button type="button" onClick={() => handleDuplicate(b)} className="p-1.5 rounded-lg border border-pink-100 hover:bg-pink-50 text-gray-600 cursor-pointer" title="Duplicate">
+                          <Copy size={13} />
+                        </button>
+                        <button type="button" onClick={() => handleToggleActive(b)} className="p-1.5 rounded-lg border border-pink-100 hover:bg-pink-50 text-gray-700 cursor-pointer" title={b.isActive ? 'Deactivate' : 'Activate'}>
+                          {b.isActive ? <EyeOff size={13} /> : <CheckCircle size={13} />}
+                        </button>
+                        <button type="button" onClick={() => handleDelete(b)} className="p-1.5 rounded-lg border border-pink-100 hover:bg-rose-50 text-rose-600 cursor-pointer" title="Delete">
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Banner Cards Grid */}
-      {isLoading ? (
-        <div className="bg-white rounded-3xl p-16 border border-pink-100 text-center space-y-3">
-          <RefreshCw size={28} className="animate-spin text-[#D81B60] mx-auto" />
-          <p className="text-xs font-bold text-gray-600">Loading banner records...</p>
-        </div>
-      ) : filteredBanners.length === 0 ? (
-        <div className="bg-white rounded-3xl p-16 border border-pink-100 text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-white text-[#D81B60] flex items-center justify-center mx-auto border border-pink-100">
-            <ImageIcon size={32} />
-          </div>
-          <div>
-            <h3 className="text-base font-black text-gray-900">No Banners Found</h3>
-            <p className="text-xs text-gray-500 max-w-md mx-auto mt-1">
-              {searchQuery || statusFilter !== 'all'
-                ? 'No banners match your current search or filter criteria. Try resetting filters.'
-                : 'No home carousel banners have been configured yet. Click "+ Create Home Banner" to add your first hero banner!'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="px-5 py-2.5 rounded-xl bg-[#D81B60] text-white font-extrabold text-xs shadow-xs hover:bg-[#b83760] transition-all cursor-pointer inline-flex items-center gap-2"
-          >
-            <PlusCircle size={15} />
-            <span>Create First Home Banner</span>
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredBanners.map((banner, index) => {
-            return (
-              <div
-                key={banner.id}
-                className="bg-white rounded-3xl border border-pink-100 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col group"
-              >
-                {/* Banner Image Preview Container */}
-                <div className="relative aspect-[16/7] w-full bg-slate-100 overflow-hidden border-b border-pink-100/70">
-                  {banner.imageUrl ? (
-                    <img
-                      src={banner.imageUrl}
-                      alt={banner.title || 'Banner'}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-gray-400 bg-gray-50">
-                      <ImageIcon size={32} />
-                    </div>
-                  )}
-
-                  {/* Type Badge & Active Pill Overlays */}
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/75 text-white backdrop-blur-xs shadow-xs">
-                      Home Hero
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider backdrop-blur-xs shadow-xs ${
-                      banner.isActive !== false
-                        ? 'bg-emerald-500/90 text-white'
-                        : 'bg-gray-700/90 text-gray-200'
-                    }`}>
-                      {banner.isActive !== false ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-
-                  {/* Display Order Badge */}
-                  <div className="absolute top-3 right-3 flex items-center gap-1 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-xl shadow-xs border border-white/80">
-                    <span className="text-[10px] font-black text-gray-700">#{banner.displayOrder || index + 1}</span>
-                    <div className="flex flex-col ml-1">
-                      <button
-                        type="button"
-                        onClick={() => handleReorder(banner, 'up')}
-                        title="Move Up"
-                        disabled={index === 0}
-                        className="text-gray-400 hover:text-[#D81B60] disabled:opacity-30 cursor-pointer p-0.5"
-                      >
-                        <ArrowUp size={10} strokeWidth={3} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleReorder(banner, 'down')}
-                        title="Move Down"
-                        disabled={index === filteredBanners.length - 1}
-                        className="text-gray-400 hover:text-[#D81B60] disabled:opacity-30 cursor-pointer p-0.5"
-                      >
-                        <ArrowDown size={10} strokeWidth={3} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Banner Details Body */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <h3 className="font-extrabold text-sm sm:text-base text-gray-900 line-clamp-1">
-                      {banner.title || 'Untitled Banner'}
-                    </h3>
-                    {banner.subtitle && (
-                      <p className="text-xs text-gray-500 font-medium line-clamp-1 mt-0.5">
-                        {banner.subtitle}
-                      </p>
-                    )}
-
-                    {/* Routing Assignment Badges */}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      {banner.categoryName && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white text-[#D81B60] border border-pink-100">
-                          <FolderPlus size={11} />
-                          <span>{banner.categoryName}</span>
-                        </span>
-                      )}
-                      {banner.subcategoryName && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-purple-50 text-purple-700 border border-purple-100">
-                          <Layers size={11} />
-                          <span>{banner.subcategoryName}</span>
-                        </span>
-                      )}
-                      {banner.selectionName && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
-                          <Tag size={11} />
-                          <span>{banner.selectionName}</span>
-                        </span>
-                      )}
-                      {!banner.categoryName && !banner.subcategoryName && !banner.selectionName && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-gray-50 text-gray-500 border border-gray-200">
-                          Global / Storewide
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions Footer */}
-                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStatus(banner)}
-                      className={`text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                        banner.isActive !== false ? 'text-emerald-600 hover:text-emerald-700' : 'text-gray-400 hover:text-gray-600'
-                      }`}
-                    >
-                      {banner.isActive !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-                      <span>{banner.isActive !== false ? 'Active' : 'Hidden'}</span>
-                    </button>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(banner)}
-                        className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-pink-50 text-gray-600 hover:text-[#D81B60] border border-gray-200 hover:border-pink-200 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                        title="Edit Banner"
-                      >
-                        <Edit size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTargetBanner(banner)}
-                        className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-rose-50 text-gray-600 hover:text-rose-600 border border-gray-200 hover:border-rose-200 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                        title="Delete Banner Permanently"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* RIGHT-SIDE SLIDE-IN DRAWER: ADD / EDIT BANNER                   */}
-      {/* ════════════════════════════════════════════════════════════════ */}
+      {/* CREATE / EDIT BANNER DRAWER */}
       {isDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px] transition-all"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !isSaving) setIsDrawerOpen(false);
-          }}
-        >
-          <div
-            className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-pink-200 animate-slide-left relative overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Compact Drawer Header */}
-            <div className="p-4 px-5 bg-gradient-to-r from-white via-[#FFF9FB] to-white border-b border-pink-100 flex items-center justify-between shrink-0 sticky top-0 z-20">
-              <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                <div className="w-9 h-9 rounded-xl bg-[#D81B60] text-white flex items-center justify-center shadow-xs shrink-0">
-                  <ImageIcon size={18} />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-extrabold text-gray-900 truncate">
-                    {editingBanner ? 'Edit Banner Record' : 'Create New Promotional Banner'}
-                  </h2>
-                  <p className="text-[11px] text-gray-400 font-medium truncate">
-                    Permanent Cloud Database and Storage Integration
-                  </p>
-                </div>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end">
+          <div className="bg-white w-full max-w-2xl h-full flex flex-col shadow-2xl border-l border-pink-100">
+            <div className="px-6 py-4 border-b border-pink-100 bg-[#FFF5F8]/70 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-gray-900">
+                  {editingBanner ? 'Edit Banner' : 'Create New Banner'}
+                </h3>
+                <p className="text-xs text-gray-500">Configure layer, image, audience, destination &amp; offers</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(false)}
-                disabled={isSaving}
-                className="w-8 h-8 rounded-xl bg-white hover:bg-rose-50 text-gray-500 hover:text-rose-600 border border-pink-200 shadow-xs flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0"
-                title="Close"
-              >
+              <button type="button" onClick={() => setIsDrawerOpen(false)} className="p-2 rounded-full bg-white border border-pink-100 hover:bg-pink-50 text-gray-600 cursor-pointer">
                 <X size={16} />
               </button>
             </div>
 
-            {/* Compact Form Body (No massive empty gaps) */}
-            <form onSubmit={handleFormSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 custom-scrollbar">
-                {/* Banner Title & Subtitle */}
+            <div className="p-6 overflow-y-auto space-y-6 text-xs flex-1">
+              {/* Step 1: Basic Info */}
+              <div className="space-y-3">
+                <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider">1. Basic Information &amp; Layer</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Banner Title / Headline <span className="text-rose-500">*</span></label>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Banner Name *</label>
                     <input
                       type="text"
-                      placeholder="e.g. Glowing Skin Festival"
-                      value={drawerFormData.title}
-                      onChange={(e) => {
-                        setDrawerFormData(prev => ({ ...prev, title: e.target.value }));
-                        if (formErrors.title) setFormErrors(prev => ({ ...prev, title: null }));
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs font-bold text-gray-800 bg-white outline-none focus:border-[#D81B60]"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      placeholder="e.g., Diwali Salon Sale"
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
                     />
+                    {formErrors.name && <span className="text-rose-600 text-[11px]">{formErrors.name}</span>}
                   </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Subtitle (Optional)</label>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Display Title</label>
                     <input
                       type="text"
-                      placeholder="e.g. Up to 40% Off"
-                      value={drawerFormData.subtitle}
-                      onChange={(e) => setDrawerFormData(prev => ({ ...prev, subtitle: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs font-medium text-gray-800 bg-white outline-none focus:border-[#D81B60]"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      placeholder="Headline shown on banner"
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
                     />
                   </div>
-                </div>
-
-                {/* Banner Tap Destination */}
-                <div className="p-3 rounded-xl bg-white border border-pink-100 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#D81B60]">
-                    <Layers size={13} />
-                    <span>Tap Action / Destination (Where users go when tapping)</span>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Subtitle</label>
+                    <input
+                      type="text"
+                      value={formData.subtitle}
+                      onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
+                    />
                   </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-gray-700">Destination</label>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Banner Layer</label>
                     <select
-                      value={drawerFormData.categoryId || ''}
-                      onChange={(e) => {
-                        const catId = e.target.value;
-                        const catObj = categories.find(c => String(c.id) === String(catId));
-                        setDrawerFormData(prev => ({
-                          ...prev,
-                          categoryId: catId,
-                          categoryName: catObj?.name || '',
-                          destinationType: catId ? 'CATEGORY' : 'BEST_SELLERS',
-                          destinationId: catObj?.name || 'best_sellers'
-                        }));
-                      }}
-                      className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60] cursor-pointer"
+                      value={formData.layer}
+                      onChange={(e) => setFormData({ ...formData, layer: e.target.value })}
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white font-semibold"
                     >
-                      <option value="">Storewide / Best Sellers</option>
-                      {categories.map(c => (
-                        <option key={c.id} value={c.id}>Category: {c.name}</option>
-                      ))}
+                      {BANNER_LAYERS.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
                     </select>
                   </div>
                 </div>
-
-                {/* Compact Banner Image Section */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                      <ImageIcon size={14} className="text-[#D81B60]" />
-                      <span>Banner Image <span className="text-rose-500">*</span></span>
-                    </label>
-                    <span className="text-[10px] text-gray-400 font-semibold">
-                      JPG, PNG, WebP
-                    </span>
-                  </div>
-
-                  {drawerFormData.imageUrl ? (
-                    <div className="relative rounded-xl overflow-hidden border border-pink-200 bg-white shadow-2xs group">
-                      <img
-                        src={drawerFormData.imageUrl}
-                        alt="Banner preview"
-                        className="w-full h-32 object-cover"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = 'https://placehold.co/1200x510?text=Banner+Image';
-                        }}
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDrawerFormData(prev => ({ ...prev, imageUrl: '', mobileImageUrl: '' }))}
-                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-extrabold text-xs shadow-xs hover:bg-rose-700 transition-colors flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 size={12} />
-                          <span>Remove Image</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {/* Compact Drag, Drop & Browse Box */}
-                      <div
-                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                        onDragLeave={() => setIsDragging(false)}
-                        onDrop={async (e) => {
-                          e.preventDefault();
-                          setIsDragging(false);
-                          const files = e.dataTransfer?.files;
-                          if (files && files[0] && files[0].type.startsWith('image/')) {
-                            await handleDirectImageUpload(files[0]);
-                          } else {
-                            const html = e.dataTransfer?.getData('text/html');
-                            const match = html && html.match(/src=["'](.*?)["']/);
-                            if (match && match[1]) {
-                              setDrawerFormData(prev => ({ ...prev, imageUrl: match[1], mobileImageUrl: match[1] }));
-                            }
-                          }
-                        }}
-                        onPaste={async (e) => {
-                          const clipboardData = e.clipboardData;
-                          if (!clipboardData) return;
-                          const items = clipboardData.items;
-                          if (items) {
-                            for (let i = 0; i < items.length; i++) {
-                              if (items[i].type.indexOf('image') !== -1) {
-                                const file = items[i].getAsFile();
-                                if (file) {
-                                  e.preventDefault();
-                                  await handleDirectImageUpload(file);
-                                  return;
-                                }
-                              }
-                            }
-                          }
-                          const text = clipboardData.getData('text');
-                          if (text && (text.startsWith('http://') || text.startsWith('https://') || text.startsWith('data:image'))) {
-                            e.preventDefault();
-                            setDrawerFormData(prev => ({ ...prev, imageUrl: text.trim(), mobileImageUrl: text.trim() }));
-                          }
-                        }}
-                        tabIndex={0}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`p-3.5 rounded-xl border-2 border-dashed text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1 outline-none select-none ${
-                          isDragging
-                            ? 'border-[#D81B60] bg-pink-100/70 scale-[0.99] ring-2 ring-pink-200'
-                            : 'border-pink-200 bg-white hover:bg-[#FFF5F8] hover:border-[#D81B60]'
-                        }`}
-                      >
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            if (e.target.files && e.target.files[0]) {
-                              await handleDirectImageUpload(e.target.files[0]);
-                            }
-                          }}
-                        />
-                        <div className="w-7 h-7 rounded-lg bg-white border border-pink-100 shadow-2xs flex items-center justify-center text-[#D81B60]">
-                          {isUploadingImage ? <RefreshCw size={14} className="animate-spin" /> : <Upload size={14} />}
-                        </div>
-                        <span className="font-extrabold text-xs text-gray-800">
-                          {isUploadingImage ? 'Uploading to storage...' : 'Click to Browse Image or Drag & Drop'}
-                        </span>
-                        <span className="text-[10px] text-gray-400">
-                          Supports local files or drag from Google Images
-                        </span>
-                      </div>
-
-                      {/* Direct URL input + Google Images search button */}
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          placeholder="Or paste direct image URL (https://...)"
-                          value={customUrlInput}
-                          onChange={(e) => setCustomUrlInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              if (customUrlInput.trim()) {
-                                setDrawerFormData(prev => ({ ...prev, imageUrl: customUrlInput.trim(), mobileImageUrl: customUrlInput.trim() }));
-                                setCustomUrlInput('');
-                              }
-                            }
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded-xl border border-pink-200 text-xs outline-none focus:border-[#D81B60] bg-white font-medium"
-                        />
-                        {customUrlInput.trim() && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDrawerFormData(prev => ({ ...prev, imageUrl: customUrlInput.trim(), mobileImageUrl: customUrlInput.trim() }));
-                              setCustomUrlInput('');
-                            }}
-                            className="px-2.5 py-1.5 rounded-xl bg-[#D81B60] text-white text-xs font-bold hover:bg-[#b83760] transition-colors cursor-pointer"
-                          >
-                            Apply
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const query = drawerFormData.title.trim() || drawerFormData.categoryName || 'beauty cosmetics banner';
-                            window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query + ' banner')}`, '_blank', 'noopener,noreferrer');
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 flex items-center gap-1 shadow-2xs"
-                          title="Search on Google Images in new tab"
-                        >
-                          <Search size={12} />
-                          <span>Google Images ↗</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {formErrors.imageUrl && (
-                    <p className="text-rose-500 text-[11px] font-semibold flex items-center gap-1">
-                      <AlertCircle size={12} />
-                      <span>{formErrors.imageUrl}</span>
-                    </p>
-                  )}
-                </div>
-
-                {/* Button CTA & Display Order */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Button CTA Text</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Shop Now →"
-                      value={drawerFormData.ctaText}
-                      onChange={(e) => setDrawerFormData(prev => ({ ...prev, ctaText: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs font-bold text-gray-800 bg-white outline-none focus:border-[#D81B60]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Display Order</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={drawerFormData.displayOrder}
-                      onChange={(e) => setDrawerFormData(prev => ({ ...prev, displayOrder: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs font-bold text-gray-800 bg-white outline-none focus:border-[#D81B60]"
-                    />
-                  </div>
-                </div>
-
-                {/* Active Toggle */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200/80">
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900">Active in Mobile & Web App</h4>
-                    <p className="text-[10px] text-gray-500 font-medium">When disabled, this banner is hidden from customer view.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDrawerFormData(prev => ({ ...prev, isActive: !prev.isActive }))}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      drawerFormData.isActive ? 'bg-emerald-500' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                      drawerFormData.isActive ? 'translate-x-5' : 'translate-x-0'
-                    }`} />
-                  </button>
-                </div>
-                {/* Action Bar Directly Below Inputs (Zero Empty Space) */}
-                <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-pink-100">
-                  <button
-                    type="button"
-                    onClick={() => setIsDrawerOpen(false)}
-                    disabled={isSaving}
-                    className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs cursor-pointer transition-colors shadow-2xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="px-6 py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#b83760] text-white font-extrabold text-xs shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
-                  >
-                    {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />}
-                    <span>{editingBanner ? 'Save Changes' : 'Publish Banner'}</span>
-                  </button>
+                <div className="px-3 py-2 rounded-xl bg-[#FFF5F8] border border-pink-100 text-[11px] text-gray-700 flex items-center justify-between">
+                  <span>{activeLayerMeta.description}</span>
+                  <span className="font-bold text-[#D81B60]">
+                    Recommended: {activeLayerMeta.recommendedSize} ({activeLayerMeta.aspectRatio})
+                  </span>
                 </div>
               </div>
-            </form>
+
+              {/* Step 2: Banner Image */}
+              <div className="space-y-3">
+                <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider">2. Banner Image (JPG, PNG, WebP)</h4>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-3.5 py-2 rounded-xl bg-[#FFF5F8] border border-pink-200 text-[#D81B60] font-bold cursor-pointer hover:bg-pink-100/60 flex items-center gap-1.5">
+                    <Upload size={14} /> {isUploadingImage ? 'Uploading...' : 'Local Upload'}
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp"
+                      className="hidden"
+                      onChange={(e) => handleLocalImageUpload(e.target.files?.[0])}
+                    />
+                  </label>
+                  <input
+                    type="url"
+                    value={formData.imageUrl}
+                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value, mobileImageUrl: e.target.value })}
+                    placeholder="Or paste public image URL..."
+                    className="flex-1 min-w-[200px] border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                {formErrors.imageUrl && <span className="text-rose-600 text-[11px]">{formErrors.imageUrl}</span>}
+                {formData.imageUrl && (
+                  <img
+                    src={formData.imageUrl}
+                    alt="Preview"
+                    className="w-full max-h-44 object-cover rounded-2xl border border-pink-100"
+                  />
+                )}
+                <InlineImageSection
+                  onSelectImage={(url) => setFormData(prev => ({ ...prev, imageUrl: url, mobileImageUrl: url }))}
+                />
+              </div>
+
+              {/* Step 3: Target Audience */}
+              <div className="space-y-2">
+                <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider">3. Target Audience</h4>
+                <div className="grid grid-cols-3 gap-2">
+                  {AUDIENCE_OPTIONS.map(a => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, audience: a.id })}
+                      className={`p-2.5 rounded-xl border text-center font-bold cursor-pointer ${
+                        formData.audience === a.id
+                          ? 'bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white border-transparent shadow-sm'
+                          : 'bg-white border-pink-100 text-gray-700 hover:bg-pink-50/40'
+                      }`}
+                    >
+                      {a.label.split(' (')[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Step 4: Destination */}
+              <div className="space-y-3">
+                <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider">4. Banner Destination</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Destination Type</label>
+                    <select
+                      value={formData.destinationType}
+                      onChange={(e) => setFormData({ ...formData, destinationType: e.target.value, destinationId: '' })}
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white font-semibold"
+                    >
+                      {DESTINATION_TYPES.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
+                    </select>
+                  </div>
+
+                  {formData.destinationType === 'CATEGORY' && (
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Select Category</label>
+                      <select
+                        value={formData.destinationId}
+                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, categoryId: e.target.value, categoryName: e.target.value })}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      >
+                        <option value="">Choose Category...</option>
+                        {categories.filter(c => !c.id?.startsWith('app_')).map(c => (
+                          <option key={c.id} value={c.name}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {formData.destinationType === 'SUBCATEGORY' && (
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Select Subcategory</label>
+                      <select
+                        value={formData.destinationId}
+                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, subcategoryId: e.target.value })}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      >
+                        <option value="">Choose Subcategory...</option>
+                        {subcategories.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+
+                  {formData.destinationType === 'BRAND' && (
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Select Brand</label>
+                      <select
+                        value={formData.destinationId}
+                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, brandId: e.target.value })}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      >
+                        <option value="">Choose Brand...</option>
+                        {brands.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+
+                  {formData.destinationType === 'PRODUCT' && (
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Search &amp; Select Product</label>
+                      <input
+                        type="text"
+                        placeholder="Type product name..."
+                        value={productSearch}
+                        onChange={(e) => setProductSearch(e.target.value)}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-1.5 mb-1"
+                      />
+                      <select
+                        value={formData.destinationId}
+                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, productId: e.target.value })}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      >
+                        <option value="">Choose Product...</option>
+                        {products
+                          .filter(p => !productSearch || (p.name || '').toLowerCase().includes(productSearch.toLowerCase()))
+                          .slice(0, 60)
+                          .map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+
+                  {['COLLECTION', 'INTERNAL_PAGE', 'CUSTOM_URL'].includes(formData.destinationType) && (
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">
+                        {formData.destinationType === 'CUSTOM_URL' ? 'Target URL (https://...)' : 'Target Slug / Screen'}
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.destinationId}
+                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, customUrl: e.target.value })}
+                        placeholder={formData.destinationType === 'CUSTOM_URL' ? 'https://...' : 'e.g., best_sellers or wishlist'}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Step 5: Special Offer / BOGO Config */}
+              {isOfferDest && (
+                <div className="p-4 rounded-2xl bg-[#FFF5F8]/70 border border-pink-200 space-y-3">
+                  <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider flex items-center gap-1.5">
+                    <Gift size={14} /> 5. Special Offer / Buy 1 Get 1 Configuration
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Offer Type</label>
+                      <select
+                        value={formData.offerConfig.offerType}
+                        onChange={(e) => {
+                          const found = OFFER_TYPES.find(o => o.id === e.target.value);
+                          setFormData({
+                            ...formData,
+                            offerConfig: {
+                              ...formData.offerConfig,
+                              offerType: e.target.value,
+                              buyQty: found?.buyQty ?? 1,
+                              getQty: found?.getQty ?? 1
+                            }
+                          });
+                        }}
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      >
+                        {OFFER_TYPES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Offer Headline</label>
+                      <input
+                        type="text"
+                        value={formData.offerConfig.offerTitle}
+                        onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, offerTitle: e.target.value } })}
+                        placeholder="e.g., Buy 1 Lipstick, Get 1 Free"
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      />
+                    </div>
+                    {formData.offerConfig.offerType === 'percent_discount' && (
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Discount %</label>
+                        <input
+                          type="number"
+                          value={formData.offerConfig.discountPercent}
+                          onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, discountPercent: e.target.value } })}
+                          className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                        />
+                      </div>
+                    )}
+                    {formData.offerConfig.offerType === 'flat_discount' && (
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Flat Discount (₹)</label>
+                        <input
+                          type="number"
+                          value={formData.offerConfig.discountFlat}
+                          onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, discountFlat: e.target.value } })}
+                          className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                        />
+                      </div>
+                    )}
+                    <div className="sm:col-span-2">
+                      <label className="block font-bold text-gray-700 mb-1">Terms &amp; Conditions</label>
+                      <input
+                        type="text"
+                        value={formData.offerConfig.terms}
+                        onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, terms: e.target.value } })}
+                        placeholder="e.g., Valid on selected lipsticks. Free item equal or lesser value."
+                        className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 6 & 7: Scheduling & Display Config */}
+              <div className="space-y-3">
+                <h4 className="font-extrabold text-[#D81B60] uppercase tracking-wider">6. Scheduling &amp; Display Settings</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Start Date</label>
+                    <input type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} className="w-full border border-pink-100 rounded-xl px-2 py-1.5" />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Start Time</label>
+                    <input type="time" value={formData.startTime} onChange={(e) => setFormData({ ...formData, startTime: e.target.value })} className="w-full border border-pink-100 rounded-xl px-2 py-1.5" />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">End Date</label>
+                    <input type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} className="w-full border border-pink-100 rounded-xl px-2 py-1.5" />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">End Time</label>
+                    <input type="time" value={formData.endTime} onChange={(e) => setFormData({ ...formData, endTime: e.target.value })} className="w-full border border-pink-100 rounded-xl px-2 py-1.5" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 items-center pt-1">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Display Order</label>
+                    <input type="number" min={1} value={formData.displayOrder} onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) || 1 })} className="w-full border border-pink-100 rounded-xl px-3 py-1.5" />
+                  </div>
+                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-4 cursor-pointer">
+                    <input type="checkbox" checked={formData.autoplay} onChange={(e) => setFormData({ ...formData, autoplay: e.target.checked })} />
+                    Autoplay Carousel
+                  </label>
+                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-4 cursor-pointer">
+                    <input type="checkbox" checked={formData.showPagination} onChange={(e) => setFormData({ ...formData, showPagination: e.target.checked })} />
+                    Show Pagination
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer: Save Draft -> Preview -> Publish */}
+            <div className="px-6 py-4 border-t border-pink-100 bg-[#FFF5F8]/60 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewAudience(formData.audience === 'b2b' ? 'salon' : 'general')}
+                className="px-3.5 py-2 rounded-xl border border-pink-200 bg-white text-[#D81B60] text-xs font-bold cursor-pointer flex items-center gap-1.5"
+              >
+                <Smartphone size={14} /> Preview
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleSaveBanner('draft')}
+                  className="px-4 py-2 rounded-xl border border-pink-200 bg-white text-gray-700 text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                >
+                  <Save size={14} /> Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleSaveBanner('published')}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer flex items-center gap-1.5"
+                >
+                  <Send size={14} /> {isSaving ? 'Publishing...' : 'Publish Banner'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* RIGHT-SIDE SLIDE-IN DRAWER: PERMANENT DELETE CONFIRMATION       */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {deleteTargetBanner && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs transition-all p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !isDeleting) setDeleteTargetBanner(null);
-          }}
-        >
-          <div
-            className="bg-white w-full max-w-md rounded-3xl shadow-2xl flex flex-col border border-rose-200 animate-scale-up relative overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 px-5 border-b border-rose-100 flex items-center justify-between bg-rose-50/60 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                  <Trash2 size={18} />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm text-gray-900">Delete Banner Permanently</h3>
-                  <span className="text-[10px] text-gray-400 font-medium">100% Database & Storage Purge</span>
-                </div>
+      {/* B2B / B2C MOBILE HOMEPAGE PREVIEW MODAL */}
+      {previewAudience && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-pink-100 bg-[#FFF5F8] flex items-center justify-between">
+              <div className="text-xs font-extrabold text-gray-900">
+                Mobile Preview — {previewAudience === 'salon' ? 'B2B Wholesale Homepage' : 'B2C Retail Homepage'}
               </div>
-              <button
-                type="button"
-                onClick={() => setDeleteTargetBanner(null)}
-                disabled={isDeleting}
-                className="w-7 h-7 rounded-full bg-white hover:bg-gray-100 text-gray-400 hover:text-gray-700 flex items-center justify-center cursor-pointer border border-gray-200"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3 text-xs text-gray-600 leading-relaxed">
-              <p className="font-medium text-gray-800">
-                Are you sure you want to permanently delete the banner: <strong className="text-gray-900 font-black">"{deleteTargetBanner.title || 'Untitled'}"</strong>?
-              </p>
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 space-y-1">
-                <p className="font-bold text-[11px] flex items-center gap-1">
-                  <span>⚠️</span>
-                  <span>Irreversible Action</span>
-                </p>
-                <p className="text-[11px] leading-relaxed">
-                  This banner record will be removed from database tables and its image asset will be purged from cloud storage. It will immediately cease appearing in customer apps.
-                </p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold flex items-center gap-1.5">
-                <CheckCircle size={13} className="text-emerald-600 shrink-0" />
-                <span>Safety backup snapshot will be preserved in cloud storage before deletion.</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewAudience(previewAudience === 'salon' ? 'general' : 'salon')}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-pink-200 text-[#D81B60] text-[11px] font-bold cursor-pointer"
+                >
+                  Switch to {previewAudience === 'salon' ? 'B2C' : 'B2B'}
+                </button>
+                <button type="button" onClick={() => setPreviewAudience(null)} className="p-1.5 rounded-full hover:bg-pink-100 text-gray-600 cursor-pointer">
+                  <X size={15} />
+                </button>
               </div>
             </div>
 
-            <div className="p-3.5 px-5 bg-gray-50/70 border-t border-gray-100 flex items-center justify-end gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setDeleteTargetBanner(null)}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 font-bold text-xs cursor-pointer shadow-2xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmPermanentDelete}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                {isDeleting ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                <span>Confirm Permanent Delete</span>
-              </button>
+            <div className="p-4 overflow-y-auto bg-[#FFF8FA] space-y-4">
+              {BANNER_LAYERS.map(layer => {
+                const layerBanners = banners.filter(
+                  b => (b.layer || 'hero') === layer.id && isBannerVisibleForAudience(b, previewAudience)
+                );
+                if (layerBanners.length === 0) return null;
+                return (
+                  <div key={layer.id} className="space-y-1.5">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#D81B60]">
+                      {layer.shortLabel} ({layerBanners.length})
+                    </div>
+                    <div className={layer.id === 'small_promo' ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
+                      {layerBanners.map(b => (
+                        <div key={b.id} className="rounded-xl overflow-hidden border border-pink-200 bg-white shadow-2xs">
+                          <img src={b.imageUrl || b.mobileImageUrl} alt={b.name} className="w-full h-28 object-cover" />
+                          <div className="p-2 flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-gray-900 truncate">{b.title || b.name}</span>
+                            <span className="text-[#D81B60] font-bold shrink-0">{b.destinationType}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

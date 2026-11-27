@@ -41,6 +41,21 @@ import {
   Globe
 } from 'lucide-react';
 import { ColumnManagerModal } from './ColumnManagerModal';
+import BulkDraftManagerModal from './BulkDraftManagerModal';
+import {
+  saveDraftLocally,
+  syncDraftToServer,
+  listDraftSessions,
+  loadDraftSession,
+  deleteDraftSession,
+  getActiveDraftId
+} from '../../services/bulkDraftPersistenceService';
+import {
+  parseFlexibleExcelRows,
+  fetchMissingImagesForRows
+} from '../../services/flexibleBulkImportService';
+import SizeWeightInput from './SizeWeightInput';
+import { parseSizeWeight } from '../../utils/sizeWeightUtils';
 import { buildBrandLookupMap, matchBrandMaster, normalizeBrandKey, normalizeBrandName } from '../../utils/brandUtils';
 import { APPROVED_BRAND_MASTER } from '../../utils/brandMasterApprovedData';
 import { lookupBarcodeData, detectBarcodeFormat } from '../../services/barcodeLookupService';
@@ -921,6 +936,9 @@ export const createBlankProductRow = (customId = null, parent = null) => ({
   hexColor: '',
   rgb: '',
   size: '',
+  size_value: '',
+  size_unit: '',
+  custom_size_unit: '',
   variantBarcode: '',
   gst: '',
   netQty: '',
@@ -1106,24 +1124,91 @@ export const BulkProductEntryModal = ({
     } catch (e) {}
   };
 
-  // Draft Recovery State on initial workbench mount
+  // Multi-Layer Auto-Save & Draft Session Management
   const [draftInfo, setDraftInfo] = useState(null);
+  const [activeDraftMeta, setActiveDraftMeta] = useState(() => ({
+    id: `draft_${Date.now()}`,
+    name: `Bulk Session ${new Date().toLocaleDateString('en-IN')}`,
+    source: 'direct',
+    file_name: null,
+    created_at: new Date().toISOString()
+  }));
+  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved_local' | 'syncing' | 'saved_server' | 'offline' | 'error'
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
+  const [draftSessions, setDraftSessions] = useState([]);
+  const [isDraftManagerOpen, setIsDraftManagerOpen] = useState(false);
+  const [isFetchingImages, setIsFetchingImages] = useState(false);
+  const pendingChunksRef = useRef(null);
+
+  const refreshDraftSessionsList = useCallback(async () => {
+    const list = await listDraftSessions();
+    setDraftSessions(list);
+    return list;
+  }, []);
+
+  // Online / Offline listeners + auto-flush pending sync on reconnect
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('salbeau_bulk_draft_rows_v11');
-      const savedAt = localStorage.getItem('salbeau_bulk_draft_saved_at');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+    const handleOnline = async () => {
+      setIsOnline(true);
+      if (pendingChunksRef.current) {
+        setSaveStatus('syncing');
+        const res = await syncDraftToServer(pendingChunksRef.current.meta, pendingChunksRef.current.chunks);
+        setSaveStatus(res.synced ? 'saved_server' : 'error');
+        if (res.synced) pendingChunksRef.current = null;
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setSaveStatus(prev => (prev === 'idle' ? 'idle' : 'offline'));
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Initial Draft Recovery Check (IndexedDB + Server + Legacy LocalStorage)
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const list = await refreshDraftSessionsList();
+      if (!mounted) return;
+      const lastActiveId = getActiveDraftId();
+      const targetDraft = (lastActiveId && list.find(d => d.id === lastActiveId)) || list[0];
+      if (targetDraft && targetDraft.row_count > 0) {
+        const loaded = await loadDraftSession(targetDraft.id);
+        if (mounted && loaded && loaded.rows?.length > 0) {
           setDraftInfo({
-            count: parsed.length,
-            savedAt: savedAt ? new Date(savedAt).toLocaleString('en-IN') : 'Saved Session',
-            data: parsed
+            id: loaded.meta.id,
+            name: loaded.meta.name,
+            count: loaded.rows.length,
+            savedAt: new Date(loaded.meta.updated_at).toLocaleString('en-IN'),
+            meta: loaded.meta,
+            data: loaded.rows
           });
+          return;
         }
       }
-    } catch (e) {}
-  }, []);
+      // Legacy fallback
+      try {
+        const saved = localStorage.getItem('salbeau_bulk_draft_rows_v11');
+        const savedAt = localStorage.getItem('salbeau_bulk_draft_saved_at');
+        if (saved && mounted) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDraftInfo({
+              count: parsed.length,
+              savedAt: savedAt ? new Date(savedAt).toLocaleString('en-IN') : 'Saved Session',
+              data: parsed
+            });
+          }
+        }
+      } catch (_) {}
+    })();
+    return () => { mounted = false; };
+  }, [refreshDraftSessionsList]);
 
   // Strict Excel Header Validation Error Dialog State
   const [headerErrorModal, setHeaderErrorModal] = useState({
@@ -1408,6 +1493,41 @@ export const BulkProductEntryModal = ({
 
   // Bulk Product Entry starts in clean import/upload workbench mode
   const [rows, setRows] = useState(() => []);
+
+  // Automatic Debounced Multi-Layer Auto-Save on every row change
+  useEffect(() => {
+    if (!rows || rows.length === 0) return;
+    setSaveStatus('saving');
+
+    const localTimer = setTimeout(async () => {
+      try {
+        const saved = await saveDraftLocally(activeDraftMeta, rows);
+        pendingChunksRef.current = saved;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setSaveStatus('offline');
+          return;
+        }
+        setSaveStatus('saved_local');
+
+        // Layer 2: Background Server Sync
+        setSaveStatus('syncing');
+        const syncRes = await syncDraftToServer(saved.meta, saved.chunks);
+        if (syncRes.synced) {
+          pendingChunksRef.current = null;
+          setSaveStatus('saved_server');
+          refreshDraftSessionsList();
+        } else if (syncRes.offline) {
+          setSaveStatus('offline');
+        } else {
+          setSaveStatus('saved_local');
+        }
+      } catch (_) {
+        setSaveStatus('error');
+      }
+    }, 450);
+
+    return () => clearTimeout(localTimer);
+  }, [rows, activeDraftMeta, refreshDraftSessionsList]);
 
   // Global Keyboard shortcuts: F8 for barcode, Ctrl+F for table search
   useEffect(() => {
@@ -2253,6 +2373,21 @@ export const BulkProductEntryModal = ({
     }));
   };
 
+  const handleSizeStructuredChange = (rowId, structured) => {
+    setRows(prev => prev.map(row => {
+      if (row._id !== rowId) return row;
+      let updated = {
+        ...row,
+        size: structured.size || '',
+        size_value: structured.size_value || '',
+        size_unit: structured.size_unit || '',
+        custom_size_unit: structured.custom_size_unit || ''
+      };
+      updated = autoEnrichRowWithDescriptionAndHighlights(updated);
+      return updated;
+    }));
+  };
+
   // Barcode Lookup for a specific row (Task 1, 2, 3, 4, 5)
   const handleLookupRowBarcode = async (rowId, barcodeValue) => {
     const clean = (barcodeValue || '').trim();
@@ -2312,7 +2447,7 @@ export const BulkProductEntryModal = ({
             brand: apiBrand || r.brand,
             category: apiCat || r.category,
             subcategory: apiSub || r.subcategory,
-            size: apiSize || r.size,
+            ...(apiSize ? parseSizeWeight(apiSize) : { size: r.size, size_value: r.size_value || '', size_unit: r.size_unit || '', custom_size_unit: r.custom_size_unit || '' }),
             mrp: apiMrp || r.mrp,
             description: autoDesc || r.description,
             highlights: autoHighlights,
@@ -3000,55 +3135,40 @@ export const BulkProductEntryModal = ({
         const worksheet = sheetResult.worksheet;
         const currentSheetName = sheetResult.sheetName;
 
-        // 2. Strict Header Validation runs FIRST before reading any data rows
-        const validation = validateExcelHeaders(worksheet, currentSheetName);
-        const isValidationPassed = Boolean(validation.valid ?? validation.isValid);
-
-        console.log('[Bulk Import Excel Upload]', {
-          sheetName: currentSheetName,
-          headersFound: validation.headersFound,
-          headersExpected: REQUIRED_HEADERS,
-          missing: validation.missing,
-          extra: validation.extra,
-          duplicates: validation.duplicates,
-          failedCheck: validation.failedCheck,
-          isValid: isValidationPassed
-        });
-
-        if (!isValidationPassed) {
-          // BLOCK the upload completely. Do not load any rows into the table.
-          setHeaderErrorModal({
-            isOpen: true,
-            sheetName: currentSheetName,
-            headersFound: validation.headersFound || [],
-            headersExpected: [...REQUIRED_HEADERS],
-            missing: validation.missing || [],
-            extra: validation.extra || [],
-            duplicates: validation.duplicates || [],
-            hints: validation.hints || [],
-            failedCheck: validation.failedCheck || 'HEADER_VALIDATION_FAILED',
-            errors: validation.errors || []
-          });
-          return;
-        }
-
-        // 3. Validation passed! Continue directly to loading table with NO popup
+        // Flexible Excel Parsing: Does NOT block on missing SKU, Image, or optional fields
         const rawObjects = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
         if (!rawObjects || rawObjects.length === 0) {
           setHeaderErrorModal({
             isOpen: true,
             sheetName: currentSheetName,
-            headersFound: validation.headersFound || [],
+            headersFound: [],
             headersExpected: [...REQUIRED_HEADERS],
             missing: [],
             extra: [],
             duplicates: [],
             hints: [],
             failedCheck: 'NO_DATA_ROWS',
-            errors: ['The selected sheet contains headers but has no product data rows.']
+            errors: ['The selected sheet has no product data rows.']
           });
           return;
         }
+
+        const existingSkus = (existingProducts || []).map(p => p.sku).filter(Boolean);
+        const flexibleRows = parseFlexibleExcelRows(rawObjects, existingSkus);
+
+        setActiveDraftMeta(prev => ({
+          ...prev,
+          id: rows.length === 0 ? `draft_${Date.now()}` : prev.id,
+          name: file.name.replace(/\.[^/.]+$/, '') || prev.name,
+          source: 'excel',
+          file_name: file.name
+        }));
+        setRows(prev => [...prev, ...flexibleRows]);
+        setBulkNotice({
+          type: 'success',
+          text: `Loaded ${flexibleRows.length} product(s) from "${file.name}" into Auto-Save Draft Workspace (SKUs generated automatically).`
+        });
+        return;
 
         const imported = rawObjects.map((item, idx) => {
           const normalized = normalizeStrictImportRow(item, idx);
@@ -3524,8 +3644,60 @@ export const BulkProductEntryModal = ({
             </p>
           </div>
 
-          {/* Right Header: Catalog Link & Search & Close */}
-          <div className="flex items-center gap-3">
+          {/* Right Header: Auto-Save Indicator, Drafts, Catalog Link & Search */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {rows.length > 0 && (
+              <span className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border flex items-center gap-1.5 ${
+                saveStatus === 'saved_server'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : saveStatus === 'offline'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : saveStatus === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : 'bg-[#FFF5F8] border-pink-200 text-[#D81B60]'
+              }`}>
+                {saveStatus === 'saving' && 'Saving...'}
+                {saveStatus === 'saved_local' && 'Saved locally'}
+                {saveStatus === 'syncing' && 'Syncing...'}
+                {saveStatus === 'saved_server' && 'Saved to server'}
+                {saveStatus === 'offline' && 'Offline — Saved locally'}
+                {saveStatus === 'error' && 'Save failed — Retry'}
+                {saveStatus === 'idle' && 'Auto-Save Ready'}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                refreshDraftSessionsList();
+                setIsDraftManagerOpen(true);
+              }}
+              className="px-3.5 py-2 bg-[#FFF5F8] hover:bg-pink-100/60 border border-pink-200 text-[#D81B60] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Layers className="w-4 h-4" />
+              <span>Drafts ({draftSessions.length})</span>
+            </button>
+
+            {rows.length > 0 && (
+              <button
+                type="button"
+                disabled={isFetchingImages}
+                onClick={async () => {
+                  setIsFetchingImages(true);
+                  setBulkNotice({ type: 'info', text: 'Fetching missing product images in background...' });
+                  const res = await fetchMissingImagesForRows(rows, (rowId, imgUrl, imgStatus) => {
+                    setRows(prev => prev.map(r => (r._id === rowId ? { ...r, image: imgUrl, imageUrl: imgUrl, imageStatus: imgStatus } : r)));
+                  });
+                  setIsFetchingImages(false);
+                  setBulkNotice({ type: 'success', text: `Auto-image fetch finished: ${res.fetched} fetched, ${res.pending} pending.` });
+                }}
+                className="px-3.5 py-2 bg-white border border-pink-200 hover:bg-pink-50 text-[#D81B60] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{isFetchingImages ? 'Fetching Images...' : 'Auto-Fetch Images'}</span>
+              </button>
+            )}
+
             {onNavigateToProducts && (
               <button
                 type="button"
@@ -3575,7 +3747,7 @@ export const BulkProductEntryModal = ({
               <Save className="w-5 h-5 text-indigo-600 shrink-0" />
               <div>
                 <p className="text-xs font-bold text-indigo-950">
-                  Saved draft detected with {draftInfo.count} staged product(s) ({draftInfo.savedAt}).
+                  You have an unsaved bulk product session ({draftInfo.name || 'Draft'} — {draftInfo.count} products, {draftInfo.savedAt}).
                 </p>
                 <p className="text-[11px] text-indigo-700 font-medium">
                   Would you like to resume your saved session or discard it to start fresh?
@@ -3586,20 +3758,33 @@ export const BulkProductEntryModal = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (draftInfo.meta) setActiveDraftMeta(draftInfo.meta);
                   setRows(draftInfo.data);
                   setDraftInfo(null);
-                  setBulkNotice({ type: 'success', text: `Restored ${draftInfo.count} staged product(s) from saved draft.` });
+                  setBulkNotice({ type: 'success', text: `Resumed ${draftInfo.count} product(s) from saved draft.` });
                 }}
                 className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-2xs transition-colors cursor-pointer"
               >
-                Restore Draft
+                Resume Draft
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  refreshDraftSessionsList();
+                  setIsDraftManagerOpen(true);
+                }}
+                className="px-3 py-1.5 bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              >
+                View Drafts
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (draftInfo.id) await deleteDraftSession(draftInfo.id);
                   localStorage.removeItem('salbeau_bulk_draft_rows_v11');
                   localStorage.removeItem('salbeau_bulk_draft_saved_at');
                   setDraftInfo(null);
+                  refreshDraftSessionsList();
                 }}
                 className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
@@ -4084,7 +4269,7 @@ export const BulkProductEntryModal = ({
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={generateAndDownloadTemplate}
+                  onClick={() => generateAndDownloadTemplate(categories, brands)}
                   className="w-full sm:w-auto px-5 py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
@@ -4241,11 +4426,11 @@ export const BulkProductEntryModal = ({
 
                   {/* Column 11: Size or Weight */}
                   {isColVisible('size') && (
-                    <th className="min-w-[130px] px-2.5 text-left bg-white text-[#831843]">
+                    <th className="min-w-[195px] px-2.5 text-left bg-white text-[#831843]">
                       <div className="flex items-center gap-1.5">
                         <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">SIZE / WEIGHT</span>
                       </div>
-                      <div className="text-[11px] font-bold text-pink-700">e.g. 5.6ml, 30g</div>
+                      <div className="text-[11px] font-bold text-pink-700">Value + Unit</div>
                     </th>
                   )}
 
@@ -4915,15 +5100,15 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 11: Size or Weight */}
                         {isColVisible('size') && (
-                          <td className="min-w-[130px] px-2.5 py-2 bg-white">
-                            <input
+                          <td className="min-w-[195px] px-2.5 py-2 bg-white">
+                            <SizeWeightInput
                               id={`cell_size_${row._id}`}
-                              type="text"
                               value={row.size || ''}
-                              onChange={(e) => handleCellChange(row._id, 'size', e.target.value)}
+                              sizeValue={row.size_value}
+                              sizeUnit={row.size_unit}
+                              customSizeUnit={row.custom_size_unit}
+                              onChangeStructured={(structured) => handleSizeStructuredChange(row._id, structured)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'size')}
-                              placeholder="e.g. 5.6 ml"
-                              className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 shadow-2xs placeholder:text-slate-400 placeholder:font-normal"
                             />
                           </td>
                         )}
@@ -4953,7 +5138,7 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 13: General User Price */}
                         {isColVisible('generalPrice') && (
-                          <td className="min-w-[140px] px-2.5 py-2 text-right bg-[#FAF5FF]">
+                          <td className="min-w-[170px] px-2 py-2 text-right bg-[#FAF5FF]">
                             <div className="flex items-center justify-end gap-1">
                               <input
                                 id={`cell_generalDiscount_${row._id}`}
@@ -4966,11 +5151,23 @@ export const BulkProductEntryModal = ({
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'generalDiscount')}
                                 placeholder="0"
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
-                                title="Discount %"
+                                title="General Discount %"
                               />
                               <span className="text-[11px] font-bold text-slate-400">%</span>
-                              <div className="w-20 font-mono font-black text-xs text-purple-950 text-right pr-1">
-                                ₹{rowPrices.genP}
+                              <div className="relative flex items-center">
+                                <span className="absolute left-1.5 text-[11px] font-bold text-purple-600">₹</span>
+                                <input
+                                  id={`cell_generalPrice_${row._id}`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={row.generalPrice !== '' && row.generalPrice !== undefined ? row.generalPrice : (rowPrices.genP || '')}
+                                  onChange={(e) => handleCellChange(row._id, 'generalPrice', e.target.value === '' ? '' : Number(e.target.value))}
+                                  onKeyDown={(e) => handleCellKeyDown(e, row._id, 'generalPrice')}
+                                  placeholder="0"
+                                  className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
+                                  title="General User Cost / Price (₹)"
+                                />
                               </div>
                             </div>
                           </td>
@@ -4978,7 +5175,7 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 14: Salon Price */}
                         {isColVisible('salonPrice') && (
-                          <td className="min-w-[140px] px-2.5 py-2 text-right bg-[#FAF5FF]">
+                          <td className="min-w-[170px] px-2 py-2 text-right bg-[#FAF5FF]">
                             <div className="flex items-center justify-end gap-1">
                               <input
                                 id={`cell_salonDiscount_${row._id}`}
@@ -4991,11 +5188,23 @@ export const BulkProductEntryModal = ({
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'salonDiscount')}
                                 placeholder="0"
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
-                                title="Discount %"
+                                title="Salon Discount %"
                               />
                               <span className="text-[11px] font-bold text-slate-400">%</span>
-                              <div className="w-20 font-mono font-black text-xs text-purple-950 text-right pr-1">
-                                ₹{rowPrices.salonP}
+                              <div className="relative flex items-center">
+                                <span className="absolute left-1.5 text-[11px] font-bold text-purple-600">₹</span>
+                                <input
+                                  id={`cell_salonPrice_${row._id}`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={row.salonPrice !== '' && row.salonPrice !== undefined ? row.salonPrice : (rowPrices.salonP || '')}
+                                  onChange={(e) => handleCellChange(row._id, 'salonPrice', e.target.value === '' ? '' : Number(e.target.value))}
+                                  onKeyDown={(e) => handleCellKeyDown(e, row._id, 'salonPrice')}
+                                  placeholder="0"
+                                  className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
+                                  title="Salon Cost / Price (₹)"
+                                />
                               </div>
                             </div>
                           </td>
@@ -5003,7 +5212,7 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 15: Makeup Artist Price */}
                         {isColVisible('artistPrice') && (
-                          <td className="min-w-[140px] px-2.5 py-2 text-right bg-[#FAF5FF]">
+                          <td className="min-w-[170px] px-2 py-2 text-right bg-[#FAF5FF]">
                             <div className="flex items-center justify-end gap-1">
                               <input
                                 id={`cell_artistDiscount_${row._id}`}
@@ -5016,11 +5225,23 @@ export const BulkProductEntryModal = ({
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'artistDiscount')}
                                 placeholder="0"
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
-                                title="Discount %"
+                                title="Artist Discount %"
                               />
                               <span className="text-[11px] font-bold text-slate-400">%</span>
-                              <div className="w-20 font-mono font-black text-xs text-purple-950 text-right pr-1">
-                                ₹{rowPrices.artistP}
+                              <div className="relative flex items-center">
+                                <span className="absolute left-1.5 text-[11px] font-bold text-purple-600">₹</span>
+                                <input
+                                  id={`cell_artistPrice_${row._id}`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={row.artistPrice !== '' && row.artistPrice !== undefined ? row.artistPrice : (rowPrices.artistP || '')}
+                                  onChange={(e) => handleCellChange(row._id, 'artistPrice', e.target.value === '' ? '' : Number(e.target.value))}
+                                  onKeyDown={(e) => handleCellKeyDown(e, row._id, 'artistPrice')}
+                                  placeholder="0"
+                                  className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
+                                  title="Makeup Artist Cost / Price (₹)"
+                                />
                               </div>
                             </div>
                           </td>
@@ -5028,7 +5249,7 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 16: Beautician Price */}
                         {isColVisible('beauticianPrice') && (
-                          <td className="min-w-[140px] px-2.5 py-2 text-right bg-[#FAF5FF]">
+                          <td className="min-w-[170px] px-2 py-2 text-right bg-[#FAF5FF]">
                             <div className="flex items-center justify-end gap-1">
                               <input
                                 id={`cell_beauticianDiscount_${row._id}`}
@@ -5041,11 +5262,23 @@ export const BulkProductEntryModal = ({
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'beauticianDiscount')}
                                 placeholder="0"
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
-                                title="Discount %"
+                                title="Beautician Discount %"
                               />
                               <span className="text-[11px] font-bold text-slate-400">%</span>
-                              <div className="w-20 font-mono font-black text-xs text-purple-950 text-right pr-1">
-                                ₹{rowPrices.beauticianP}
+                              <div className="relative flex items-center">
+                                <span className="absolute left-1.5 text-[11px] font-bold text-purple-600">₹</span>
+                                <input
+                                  id={`cell_beauticianPrice_${row._id}`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={row.beauticianPrice !== '' && row.beauticianPrice !== undefined ? row.beauticianPrice : (rowPrices.beauticianP || '')}
+                                  onChange={(e) => handleCellChange(row._id, 'beauticianPrice', e.target.value === '' ? '' : Number(e.target.value))}
+                                  onKeyDown={(e) => handleCellKeyDown(e, row._id, 'beauticianPrice')}
+                                  placeholder="0"
+                                  className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
+                                  title="Beautician Cost / Price (₹)"
+                                />
                               </div>
                             </div>
                           </td>
@@ -6978,6 +7211,24 @@ export const BulkProductEntryModal = ({
           columns={columnConfig}
           onToggleColumn={handleToggleColumn}
           onResetColumns={handleResetColumns}
+        />
+
+        <BulkDraftManagerModal
+          isOpen={isDraftManagerOpen}
+          onClose={() => setIsDraftManagerOpen(false)}
+          drafts={draftSessions}
+          activeDraftId={activeDraftMeta.id}
+          onRefreshDrafts={refreshDraftSessionsList}
+          onResumeDraft={async (draftId) => {
+            const loaded = await loadDraftSession(draftId);
+            if (loaded) {
+              setActiveDraftMeta(loaded.meta);
+              setRows(loaded.rows || []);
+              setDraftInfo(null);
+              setIsDraftManagerOpen(false);
+              setBulkNotice({ type: 'success', text: `Resumed draft "${loaded.meta.name}" (${loaded.rows?.length || 0} rows).` });
+            }
+          }}
         />
 
       </div>

@@ -33,7 +33,7 @@ export const hexToRgbString = (hex) => {
 // Confirm correct GST slab with accountant.
 export const DEFAULT_GST_SLAB = 18;
 
-// Strict 17-column header schema (SELECT_CATEGORY removed per business specification)
+// Exact 21-column header schema matching Bulk Product Entry table (Cost + % for all 4 roles)
 export const REQUIRED_HEADERS = Object.freeze([
   'BARCODE',
   'BRAND',
@@ -46,9 +46,13 @@ export const REQUIRED_HEADERS = Object.freeze([
   'HEX & SWATCH',
   'SIZE_OR_WEIGHT',
   'MRP',
+  'GENERAL_DISCOUNT_%',
   'GENERAL_USER_PRICE',
+  'SALON_DISCOUNT_%',
   'SALON_PRICE',
+  'MAKEUP_ARTIST_DISCOUNT_%',
   'MAKEUP_ARTIST_PRICE',
+  'BEAUTICIAN_DISCOUNT_%',
   'BEAUTICIAN_PRICE',
   'PRODUCT_ACTIVE',
   'STATUS'
@@ -61,7 +65,16 @@ export const OPTIONAL_LEGACY_HEADERS = new Set([
   'PRODUCT_TYPE',
   'PRODUCT TYPE',
   'LEAF_CATEGORY',
-  'ITEM_TYPE'
+  'ITEM_TYPE',
+  'GENERAL_DISCOUNT',
+  'GENERAL_PERCENTAGE',
+  'SALON_DISCOUNT',
+  'SALON_PERCENTAGE',
+  'ARTIST_DISCOUNT',
+  'MAKEUP_ARTIST_DISCOUNT',
+  'MAKEUP_ARTIST_PERCENTAGE',
+  'BEAUTICIAN_DISCOUNT',
+  'BEAUTICIAN_PERCENTAGE'
 ]);
 
 /**

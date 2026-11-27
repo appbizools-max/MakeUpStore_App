@@ -17,6 +17,7 @@ import { getProductTiersForRole } from '../../utils/quantityTiersUtils';
 import { isB2BRole } from '../../utils/b2bVerificationService';
 import { getSafeImageUri, getSafeImageSource } from '../../utils/imageUtils';
 import { getCartKey, getSafeProductShadesList } from '../../utils/cartKeyUtils';
+import { getVisiblePurchaseOptionsForUser } from '../../utils/purchaseOptionsUtils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -142,8 +143,14 @@ export const ProductDetailScreen = () => {
 
   // Active shade state
   const [selectedShade, setSelectedShade] = useState(resolveInitialShade);
+  // Flexible purchase options (Single Piece, Pack, Box, Carton, Bundle, Combo, etc.)
+  const visiblePurchaseOptions = useMemo(() => {
+    const target = effectiveProduct || selectedProduct;
+    return getVisiblePurchaseOptionsForUser(target, userRole);
+  }, [effectiveProduct, selectedProduct, userRole]);
+  const [selectedPurchaseOption, setSelectedPurchaseOption] = useState(() => visiblePurchaseOptions[0] || null);
   // Quantity selector state for multi-product addition
-  const [selectedQty, setSelectedQty] = useState(1);
+  const [selectedQty, setSelectedQty] = useState(() => Math.max(1, visiblePurchaseOptions[0]?.minPurchaseQty || 1));
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const galleryScrollRef = useRef(null);
@@ -155,9 +162,11 @@ export const ProductDetailScreen = () => {
       activeProductIdRef.current = effectiveProduct?.id;
       const initial = resolveInitialShade();
       setSelectedShade(initial);
-      setSelectedQty(1);
+      const firstOpt = visiblePurchaseOptions[0] || null;
+      setSelectedPurchaseOption(firstOpt);
+      setSelectedQty(Math.max(1, firstOpt?.minPurchaseQty || 1));
     }
-  }, [effectiveProduct?.id, resolveInitialShade]);
+  }, [effectiveProduct?.id, resolveInitialShade, visiblePurchaseOptions]);
 
   // Toast auto-dismiss
   useEffect(() => {
@@ -259,16 +268,18 @@ export const ProductDetailScreen = () => {
     );
   }
 
-  // Cart information for the CURRENTLY selected shade
-  const cartItemId = getCartKey(effectiveProduct?.id || selectedProduct?.id, selectedShade);
+  // Cart information for the CURRENTLY selected shade & purchase option
+  const cartItemId = getCartKey(effectiveProduct?.id || selectedProduct?.id, selectedShade, selectedPurchaseOption);
   const cartItem = (cart || []).find(c => c.id === cartItemId);
   const cartQty = cartItem ? cartItem.quantity : 0;
   const cartBadgeCount = (cart || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
 
-  // Dynamic pricing
-  const currentRolePrice = typeof getRolePrice === 'function'
-    ? getRolePrice(selectedProduct, userRole, selectedShade, selectedQty)
-    : (Number(selectedProduct?.generalPrice || selectedProduct?.mrp) || 0);
+  // Dynamic pricing (respects selectedPurchaseOption effectivePrice when present)
+  const currentRolePrice = selectedPurchaseOption && Number(selectedPurchaseOption.effectivePrice) > 0
+    ? Number(selectedPurchaseOption.effectivePrice)
+    : (typeof getRolePrice === 'function'
+      ? getRolePrice(selectedProduct, userRole, selectedShade, selectedQty)
+      : (Number(selectedProduct?.generalPrice || selectedProduct?.mrp) || 0));
   const rawShadeMrp = selectedShade?.mrp ?? selectedShade?.priceOverride ?? selectedShade?.price_override ?? selectedShade?.price ?? selectedProduct?.mrp;
   const displayMrp = (rawShadeMrp && Number(rawShadeMrp) > currentRolePrice)
     ? Number(rawShadeMrp)
@@ -277,15 +288,16 @@ export const ProductDetailScreen = () => {
   const savings = hasDiscount ? displayMrp - currentRolePrice : 0;
   const discountPercent = (hasDiscount && displayMrp > 0) ? Math.round((savings / displayMrp) * 100) : 0;
 
-  // Add to Cart Action: Adds selectedQty units of the active shade
+  // Add to Cart Action: Adds selectedQty units of the active shade and purchase option
   const handleAddToCart = () => {
     if (!selectedProduct) return;
     const targetProd = effectiveProduct || selectedProduct;
     if (addToCart) {
-      addToCart(targetProd, selectedQty, selectedShade);
+      addToCart(targetProd, selectedQty, selectedShade, selectedPurchaseOption);
     }
     const shadeTitle = selectedShade?.name || selectedShade?.title || '';
-    setAddedToastMessage(`Added ${selectedQty}x ${targetProd.name || 'Product'}${shadeTitle ? ` (${shadeTitle})` : ''} to bag! ✨`);
+    const optTitle = selectedPurchaseOption?.optionName ? ` [${selectedPurchaseOption.optionName}]` : '';
+    setAddedToastMessage(`Added ${selectedQty}x ${targetProd.name || 'Product'}${shadeTitle ? ` (${shadeTitle})` : ''}${optTitle} to bag! ✨`);
     if (rememberSelectedShade && targetProd?.id && selectedShade) {
       rememberSelectedShade(targetProd.id, selectedShade);
     }
@@ -530,10 +542,50 @@ export const ProductDetailScreen = () => {
               </Text>
             </View>
 
+            {/* Flexible Purchase Options Selector */}
+            {visiblePurchaseOptions.length > 0 && (
+              <View className="mb-3">
+                <Text className="text-[11px] font-extrabold text-[#1F2937] uppercase tracking-wider mb-1.5">
+                  Select Pack / Purchase Option
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                  {visiblePurchaseOptions.map((opt) => {
+                    const isActive = selectedPurchaseOption?.id === opt.id;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        onPress={() => {
+                          setSelectedPurchaseOption(opt);
+                          setSelectedQty(Math.max(1, opt.minPurchaseQty || 1));
+                        }}
+                        activeOpacity={0.8}
+                        className={`mr-2 px-3 py-2 rounded-xl border ${
+                          isActive
+                            ? 'bg-[#FFF0F5] border-[#D81B60]'
+                            : 'bg-white border-[#E5E7EB]'
+                        }`}
+                      >
+                        <Text className={`text-xs font-extrabold ${isActive ? 'text-[#D81B60]' : 'text-[#1F2937]'}`}>
+                          {opt.optionName}
+                        </Text>
+                        <Text className="text-[10px] text-[#6B7280] mt-0.5">
+                          {opt.quantityIncluded} {opt.unit} • ₹{opt.effectivePrice}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+
             {/* Stepper: [-] Qty [+] */}
             <View className="flex-row items-center bg-white rounded-xl border border-[#F0E3EA] p-1 shadow-2xs">
               <TouchableOpacity
-                onPress={() => setSelectedQty(prev => Math.max(1, prev - 1))}
+                onPress={() => {
+                  const minQ = Math.max(1, selectedPurchaseOption?.minPurchaseQty || 1);
+                  const step = Math.max(1, selectedPurchaseOption?.qtyMultiple || 1);
+                  setSelectedQty(prev => Math.max(minQ, prev - step));
+                }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 activeOpacity={0.7}
                 className="w-7 h-7 rounded-lg bg-[#FFF0F5] items-center justify-center"
@@ -546,7 +598,10 @@ export const ProductDetailScreen = () => {
               </Text>
 
               <TouchableOpacity
-                onPress={() => setSelectedQty(prev => prev + 1)}
+                onPress={() => {
+                  const step = Math.max(1, selectedPurchaseOption?.qtyMultiple || 1);
+                  setSelectedQty(prev => prev + step);
+                }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 activeOpacity={0.7}
                 className="w-7 h-7 rounded-lg bg-[#FFF0F5] items-center justify-center"

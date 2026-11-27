@@ -12,7 +12,13 @@ import {
   DEFAULT_PRICING_RULES
 } from '../utils/quantityTiersUtils';
 import { generateSalbeauOrderId } from '../utils/orderIdUtils';
+import {
+  groupBannersByLayer,
+  extractActiveBogoOffers,
+  calculateBogoCartSavings
+} from '../utils/bannerFilterUtils';
 import { getCartKey } from '../utils/cartKeyUtils';
+import { isProductVisibleInChannel } from '../utils/purchaseOptionsUtils';
 import { flattenToSellableNykaaCatalog } from '../utils/productSearchEngine';
 import {
   isB2BRole,
@@ -146,6 +152,29 @@ export const mapProductFromDb = (p) => {
       try {
         return Boolean(addInfo.quantityDiscountEnabled ?? p.quantity_discount_enabled ?? true);
       } catch { return true; }
+    })(),
+    channelVisibility: (() => {
+      const rawVis = p.channel_visibility || p.channelVisibility || addInfo.channelVisibility;
+      if (rawVis === 'b2b' || rawVis === 'b2c' || rawVis === 'both') return rawVis;
+      const b2b = p.b2b_enabled ?? p.b2bEnabled;
+      const b2c = p.b2c_enabled ?? p.b2cEnabled;
+      if (b2b === false && b2c !== false) return 'b2c';
+      if (b2c === false && b2b !== false) return 'b2b';
+      return 'both';
+    })(),
+    b2bEnabled: (p.b2b_enabled ?? p.b2bEnabled) !== undefined
+      ? Boolean(p.b2b_enabled ?? p.b2bEnabled)
+      : ((p.channel_visibility || p.channelVisibility || addInfo.channelVisibility) !== 'b2c'),
+    b2cEnabled: (p.b2c_enabled ?? p.b2cEnabled) !== undefined
+      ? Boolean(p.b2c_enabled ?? p.b2cEnabled)
+      : ((p.channel_visibility || p.channelVisibility || addInfo.channelVisibility) !== 'b2b'),
+    purchaseOptions: (() => {
+      try {
+        const raw = p.purchase_options ?? p.purchaseOptions ?? addInfo.purchaseOptions;
+        if (Array.isArray(raw)) return raw;
+        if (typeof raw === 'string') return JSON.parse(raw);
+        return [];
+      } catch { return []; }
     })(),
     created_at: p.created_at || null,
     updated_at: p.updated_at || null
@@ -713,11 +742,23 @@ export const AppProvider = ({ children }) => {
     ) || null;
   }, [allBanners]);
 
+  const bannersByLayer = useMemo(() => {
+    const source = (allBanners && allBanners.length > 0) ? allBanners : (homeBanners || []);
+    return groupBannersByLayer(source, userProfile?.role || 'general');
+  }, [allBanners, homeBanners, userProfile?.role]);
+
   const activeBanners = useMemo(() => {
-    return (homeBanners || [])
-      .filter(b => b.isActive !== false)
-      .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
-  }, [homeBanners]);
+    return bannersByLayer.hero || [];
+  }, [bannersByLayer]);
+
+  const activeBogoOffers = useMemo(() => {
+    const source = (allBanners && allBanners.length > 0) ? allBanners : (homeBanners || []);
+    return extractActiveBogoOffers(source, userProfile?.role || 'general');
+  }, [allBanners, homeBanners, userProfile?.role]);
+
+  const bogoDiscountSummary = useMemo(() => {
+    return calculateBogoCartSavings(cart, activeBogoOffers);
+  }, [cart, activeBogoOffers]);
   const [homeSectionVisibility, setHomeSectionVisibility] = useState(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -1225,11 +1266,8 @@ export const AppProvider = ({ children }) => {
               if (Array.isArray(parsedCentral)) {
                 setAllBanners(parsedCentral);
                 setCachedData('salbeau_central_banners', parsedCentral);
-                const homeFromCentral = parsedCentral.filter(b => b.bannerType === 'home' || !b.bannerType);
-                if (homeFromCentral.length > 0) {
-                  setHomeBanners(homeFromCentral);
-                  setCachedData('salbeau_home_banners', homeFromCentral);
-                }
+                setHomeBanners(parsedCentral);
+                setCachedData('salbeau_home_banners', parsedCentral);
               }
             } catch (e) { }
           }
@@ -1636,9 +1674,8 @@ export const AppProvider = ({ children }) => {
               if (Array.isArray(parsedCentral)) {
                 setAllBanners(parsedCentral);
                 storage.setItem('salbeau_central_banners', JSON.stringify(parsedCentral)).catch(() => { });
-                const homeFromCentral = parsedCentral.filter(b => b.bannerType === 'home' || !b.bannerType);
-                setHomeBanners(homeFromCentral);
-                storage.setItem('salbeau_home_banners', JSON.stringify(homeFromCentral)).catch(() => { });
+                setHomeBanners(parsedCentral);
+                storage.setItem('salbeau_home_banners', JSON.stringify(parsedCentral)).catch(() => { });
               }
             } catch (e) { }
             return;
@@ -3017,9 +3054,10 @@ export const AppProvider = ({ children }) => {
       const st = (p.status || p.additionalInfo?.status || '').toLowerCase();
       if (['draft', 'unpublished', 'archived', 'inactive', 'disabled', 'hidden'].includes(st)) return false;
       if (p.brandId && disabledBrandIds.has(p.brandId)) return false;
+      if (!isProductVisibleInChannel(p, userRole || userProfile?.role || 'general')) return false;
       return true;
     });
-  }, [products, brands]);
+  }, [products, brands, userRole, userProfile?.role]);
 
   // Standard unified catalog products (1 card per product with interactive shade chips, Purplle style)
   // Each product has 1 card with shade chips instead of exploding into duplicate cards
@@ -3031,7 +3069,7 @@ export const AppProvider = ({ children }) => {
     return flattenToSellableNykaaCatalog(activeProductFamilies);
   }, [activeProductFamilies]);
 
-  const addToCart = useCallback((product, quantity = 1, shade = null) => {
+  const addToCart = useCallback((product, quantity = 1, shade = null, purchaseOption = null) => {
     const isVarChild = Boolean(product?.isVariantChild);
     const parentProduct = (isVarChild && product.parentProduct) ? product.parentProduct : product;
     const effectiveShade = shade || (isVarChild ? (product.variantData || {
@@ -3049,7 +3087,7 @@ export const AppProvider = ({ children }) => {
       sku: product.sku
     }) : null);
 
-    const cartItemId = getCartKey(parentProduct.id, effectiveShade);
+    const cartItemId = getCartKey(parentProduct.id, effectiveShade, purchaseOption);
 
     setCart(prev => {
       const existing = prev.find(item => item.id === cartItemId);
@@ -3058,7 +3096,18 @@ export const AppProvider = ({ children }) => {
           item.id === cartItemId ? { ...item, quantity: item.quantity + quantity } : item
         );
       }
-      return [...prev, { id: cartItemId, product: parentProduct, quantity, shade: effectiveShade, variantId: effectiveShade?.name || effectiveShade?.id || null }];
+      return [
+        ...prev,
+        {
+          id: cartItemId,
+          product: parentProduct,
+          quantity,
+          shade: effectiveShade,
+          variantId: effectiveShade?.name || effectiveShade?.id || null,
+          purchaseOption: purchaseOption || null,
+          optionPrice: purchaseOption?.effectivePrice ?? null
+        }
+      ];
     });
   }, []);
 
@@ -3613,6 +3662,9 @@ export const AppProvider = ({ children }) => {
     productSalesCounts,
     homeBanners,
     activeBanners,
+    bannersByLayer,
+    activeBogoOffers,
+    bogoDiscountSummary,
     allBanners,
     getCategoryBanner,
     getSubcategoryBanner,
@@ -3715,6 +3767,9 @@ export const AppProvider = ({ children }) => {
     productSalesCounts,
     homeBanners,
     activeBanners,
+    bannersByLayer,
+    activeBogoOffers,
+    bogoDiscountSummary,
     allBanners,
     getCategoryBanner,
     getSubcategoryBanner,

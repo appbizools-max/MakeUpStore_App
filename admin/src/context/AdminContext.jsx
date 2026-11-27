@@ -183,7 +183,14 @@ const mapOrderFromDb = (o) => {
     shipments: parsedShipments,
     assignedEmployeeId: o.assigned_employee_id || parsedShipments.assignedEmployeeId || null,
     assignedEmployeeName: o.assigned_employee_name || parsedShipments.assignedEmployeeName || null,
-    assignedAt: o.assigned_at || parsedShipments.assignedAt || null
+    assignedAt: o.assigned_at || parsedShipments.assignedAt || null,
+    expectedDeliveryDate: o.expected_delivery_date || o.expectedDeliveryDate || parsedShipments.expectedDeliveryDate || null,
+    expectedDeliveryTime: o.expected_delivery_time || o.expectedDeliveryTime || parsedShipments.expectedDeliveryTime || null,
+    originalExpectedDeliveryDate: o.original_expected_delivery_date || o.originalExpectedDeliveryDate || null,
+    delayReason: o.delay_reason || o.delayReason || null,
+    delayNotes: o.delay_notes || o.delayNotes || null,
+    deliveredAt: o.delivered_at || o.deliveredAt || null,
+    deliveryHistory: Array.isArray(o.delivery_history) ? o.delivery_history : (Array.isArray(parsedShipments.deliveryHistory) ? parsedShipments.deliveryHistory : [])
   };
 };
 
@@ -540,6 +547,29 @@ const mapProductFromDb = (p) => ({
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
       return parsed.quantityDiscountEnabled ?? p.quantity_discount_enabled ?? true;
     } catch { return true; }
+  })(),
+  channelVisibility: (() => {
+    const rawVis = p.channel_visibility || p.channelVisibility || p.additional_info?.channelVisibility;
+    if (rawVis === 'b2b' || rawVis === 'b2c' || rawVis === 'both') return rawVis;
+    const b2b = p.b2b_enabled ?? p.b2bEnabled;
+    const b2c = p.b2c_enabled ?? p.b2cEnabled;
+    if (b2b === false && b2c !== false) return 'b2c';
+    if (b2c === false && b2b !== false) return 'b2b';
+    return 'both';
+  })(),
+  b2bEnabled: (p.b2b_enabled ?? p.b2bEnabled) !== undefined
+    ? Boolean(p.b2b_enabled ?? p.b2bEnabled)
+    : ((p.channel_visibility || p.channelVisibility || p.additional_info?.channelVisibility) !== 'b2c'),
+  b2cEnabled: (p.b2c_enabled ?? p.b2cEnabled) !== undefined
+    ? Boolean(p.b2c_enabled ?? p.b2cEnabled)
+    : ((p.channel_visibility || p.channelVisibility || p.additional_info?.channelVisibility) !== 'b2b'),
+  purchaseOptions: (() => {
+    try {
+      const raw = p.purchase_options ?? p.purchaseOptions ?? p.additional_info?.purchaseOptions;
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === 'string') return JSON.parse(raw);
+      return [];
+    } catch { return []; }
   })()
 });
 
@@ -2541,7 +2571,9 @@ export const AdminProvider = ({ children }) => {
       ...(productObj.netQty || productObj.net_qty ? { net_qty: productObj.netQty || productObj.net_qty } : {}),
       ...(productObj.gstPercent !== undefined || productObj.gst !== undefined ? { gst_percent: productObj.gstPercent ?? productObj.gst } : {}),
       ...(productObj.attributes ? { attributes: productObj.attributes } : {}),
-      ...(Array.isArray(productObj.images) && productObj.images.length > 0 ? { images: productObj.images } : {})
+      ...(Array.isArray(productObj.images) && productObj.images.length > 0 ? { images: productObj.images } : {}),
+      channelVisibility: productObj.channelVisibility || 'both',
+      purchaseOptions: Array.isArray(productObj.purchaseOptions) ? productObj.purchaseOptions : []
     };
 
     // Pre-compress and persist images to prevent multi-megabyte DB bloat
@@ -2600,6 +2632,10 @@ export const AdminProvider = ({ children }) => {
       ...(productObj.howToUse || productObj.description ? { how_to_use: productObj.howToUse || productObj.description } : {}),
       ...(productObj.specifications ? { specifications: productObj.specifications } : {}),
       additional_info: mergedAdditionalInfo,
+      channel_visibility: productObj.channelVisibility || 'both',
+      b2b_enabled: productObj.channelVisibility ? productObj.channelVisibility !== 'b2c' : (productObj.b2bEnabled !== false),
+      b2c_enabled: productObj.channelVisibility ? productObj.channelVisibility !== 'b2b' : (productObj.b2cEnabled !== false),
+      purchase_options: Array.isArray(productObj.purchaseOptions) ? productObj.purchaseOptions : [],
       ...(productObj.productType || productObj.variantType ? { product_type: productObj.productType || productObj.variantType } : {}),
       ...(productObj.productFamily ? { product_family: productObj.productFamily } : {}),
       ...(productObj.seoTitle ? { seo_title: productObj.seoTitle } : {}),
@@ -2795,6 +2831,150 @@ export const AdminProvider = ({ children }) => {
 
   const uploadSubcategoryImage = async (file, slug = 'subcat') => {
     return uploadImage(file, 'categories', slug, 'SUBCATEGORY');
+  };
+
+  const submitOrderDeliveryAction = async (orderId, actionResult) => {
+    const targetOrder = orders.find(o => o.id === orderId);
+    if (!targetOrder || !actionResult || !actionResult.valid) return;
+
+    const existingDeliveryHistory = Array.isArray(targetOrder.deliveryHistory)
+      ? targetOrder.deliveryHistory
+      : [];
+    const nextDeliveryHistory = [actionResult.historyEntry, ...existingDeliveryHistory];
+
+    const currentHistory = Array.isArray(targetOrder.statusHistory)
+      ? targetOrder.statusHistory
+      : [];
+    const statusTimelineEntry = {
+      id: actionResult.historyEntry.id,
+      status: actionResult.nextStatus,
+      title: actionResult.historyEntry.title,
+      message: actionResult.historyEntry.notes || actionResult.historyEntry.reason || actionResult.historyEntry.title,
+      timestamp: actionResult.historyEntry.timestamp,
+      updatedBy: actionResult.historyEntry.updatedByName || 'Admin'
+    };
+    const updatedStatusHistory = [...currentHistory, statusTimelineEntry];
+
+    const currentShipments = (typeof targetOrder.shipments === 'object' && !Array.isArray(targetOrder.shipments))
+      ? targetOrder.shipments
+      : {};
+    const updatedShipments = {
+      ...currentShipments,
+      expectedDeliveryDate: actionResult.expectedDeliveryDate ?? targetOrder.expectedDeliveryDate ?? null,
+      expectedDeliveryTime: actionResult.expectedDeliveryTime ?? targetOrder.expectedDeliveryTime ?? null,
+      deliveryHistory: nextDeliveryHistory
+    };
+
+    const updatedItems = actionResult.updatedItems || targetOrder.items || [];
+    const deliveredAt = actionResult.nextStatus === 'delivered' ? actionResult.historyEntry.timestamp : (targetOrder.deliveredAt || null);
+
+    const updatedFields = {
+      status: actionResult.nextStatus,
+      items: updatedItems,
+      expectedDeliveryDate: actionResult.expectedDeliveryDate !== undefined ? actionResult.expectedDeliveryDate : targetOrder.expectedDeliveryDate,
+      expectedDeliveryTime: actionResult.expectedDeliveryTime !== undefined ? actionResult.expectedDeliveryTime : targetOrder.expectedDeliveryTime,
+      originalExpectedDeliveryDate: actionResult.originalExpectedDate || targetOrder.originalExpectedDeliveryDate || null,
+      delayReason: actionResult.delayReason !== undefined ? actionResult.delayReason : targetOrder.delayReason,
+      delayNotes: actionResult.delayNotes !== undefined ? actionResult.delayNotes : targetOrder.delayNotes,
+      deliveredAt,
+      deliveryHistory: nextDeliveryHistory,
+      statusHistory: updatedStatusHistory,
+      shipments: updatedShipments,
+      updated_at: actionResult.historyEntry.timestamp
+    };
+
+    setOrders(prev => prev.map(o => (o.id === orderId ? { ...o, ...updatedFields } : o)));
+
+    try {
+      const client = supabaseAdmin || supabase;
+      const { error } = await client.from('orders').update({
+        status: updatedFields.status,
+        items: updatedItems,
+        expected_delivery_date: updatedFields.expectedDeliveryDate,
+        expected_delivery_time: updatedFields.expectedDeliveryTime,
+        original_expected_delivery_date: updatedFields.originalExpectedDeliveryDate,
+        delay_reason: updatedFields.delayReason,
+        delay_notes: updatedFields.delayNotes,
+        delivered_at: deliveredAt,
+        delivery_history: nextDeliveryHistory,
+        status_history: updatedStatusHistory,
+        shipments: updatedShipments,
+        updated_at: updatedFields.updated_at
+      }).eq('id', orderId);
+
+      if (error) {
+        await client.from('orders').update({
+          status: updatedFields.status,
+          items: updatedItems,
+          status_history: updatedStatusHistory,
+          shipments: updatedShipments
+        }).eq('id', orderId);
+      }
+
+      // Append immutable record to order_delivery_history table
+      try {
+        await client.from('order_delivery_history').insert({
+          id: actionResult.historyEntry.id,
+          order_id: orderId,
+          status: actionResult.historyEntry.status,
+          action_type: actionResult.historyEntry.actionType,
+          delivered_items: actionResult.historyEntry.deliveredItems,
+          total_ordered_qty: actionResult.historyEntry.totalOrderedQty,
+          total_delivered_qty: actionResult.historyEntry.totalDeliveredQty,
+          total_remaining_qty: actionResult.historyEntry.totalRemainingQty,
+          reason: actionResult.historyEntry.reason,
+          notes: actionResult.historyEntry.notes,
+          expected_delivery_date: actionResult.historyEntry.expectedDeliveryDate,
+          expected_delivery_time: actionResult.historyEntry.expectedDeliveryTime,
+          updated_by_id: actionResult.historyEntry.updatedById,
+          updated_by_name: actionResult.historyEntry.updatedByName,
+          notification_sent: true,
+          created_at: actionResult.historyEntry.timestamp
+        });
+      } catch (dlvHistErr) { /* non-fatal if table not yet migrated */ }
+
+      // Record delivery attribution in order_fulfillment_activities for Employee Reports
+      if (['complete_delivery', 'partial_delivery', 'remaining_delivery'].includes(actionResult.historyEntry.actionType)) {
+        try {
+          const empId = targetOrder.assignedEmployeeId || actionResult.historyEntry.updatedById || 'admin';
+          const empName = targetOrder.assignedEmployeeName || actionResult.historyEntry.updatedByName || 'Admin';
+          const actRows = (actionResult.historyEntry.deliveredItems || []).map((di, idx) => ({
+            id: `${actionResult.historyEntry.id}_act_${idx}`,
+            order_id: orderId,
+            employee_id: empId,
+            employee_name: empName,
+            activity_type: 'delivery',
+            product_id: di.productId,
+            product_name: di.productName,
+            customer_id: targetOrder.userId || targetOrder.user_id || targetOrder.phone,
+            customer_name: targetOrder.userName,
+            quantity: di.deliveredNow,
+            status: 'completed',
+            activity_at: actionResult.historyEntry.timestamp
+          }));
+          if (actRows.length > 0) {
+            await client.from('order_fulfillment_activities').insert(actRows);
+          }
+        } catch (actErr) { /* non-fatal */ }
+      }
+
+      // Dispatch exact customer notification
+      try {
+        await dispatchOrderNotification({
+          eventType: actionResult.notificationEvent,
+          orderId: targetOrder.id,
+          orderNumber: targetOrder.orderNumber || (targetOrder.id ? String(targetOrder.id).slice(-6).toUpperCase() : ''),
+          userId: targetOrder.userId || targetOrder.user_id,
+          userPhone: targetOrder.phone || targetOrder.userPhone,
+          meta: actionResult.notificationMeta || {}
+        });
+      } catch (notifErr) {
+        console.warn('dispatchOrderNotification non-fatal notice:', notifErr);
+      }
+    } catch (e) {
+      console.warn('Error submitting order delivery action:', e);
+      throw e;
+    }
   };
 
   const updateOrderStatus = async (orderId, newStatus, rejectionReason = '', customItems = null) => {
@@ -3693,6 +3873,22 @@ export const AdminProvider = ({ children }) => {
         payload.how_to_use = updatedFields.howToUse !== undefined ? updatedFields.howToUse : updatedFields.description;
       }
       if (updatedFields.additionalInfo !== undefined) payload.additional_info = updatedFields.additionalInfo;
+      if (updatedFields.channelVisibility !== undefined) {
+        payload.channel_visibility = updatedFields.channelVisibility;
+        payload.b2b_enabled = updatedFields.channelVisibility !== 'b2c';
+        payload.b2c_enabled = updatedFields.channelVisibility !== 'b2b';
+        payload.additional_info = {
+          ...(payload.additional_info || targetProduct?.additionalInfo || {}),
+          channelVisibility: updatedFields.channelVisibility
+        };
+      }
+      if (updatedFields.purchaseOptions !== undefined) {
+        payload.purchase_options = Array.isArray(updatedFields.purchaseOptions) ? updatedFields.purchaseOptions : [];
+        payload.additional_info = {
+          ...(payload.additional_info || targetProduct?.additionalInfo || {}),
+          purchaseOptions: payload.purchase_options
+        };
+      }
       if (updatedFields.description !== undefined) {
         payload.additional_info = {
           ...(payload.additional_info || targetProduct?.additionalInfo || {}),
@@ -6979,6 +7175,7 @@ export const AdminProvider = ({ children }) => {
         rejectUpiPayment,
         refreshUpiVerifications: fetchData,
         purgeCompleteDatabaseAndCaches,
+        submitOrderDeliveryAction,
       }}
     >
       {children}

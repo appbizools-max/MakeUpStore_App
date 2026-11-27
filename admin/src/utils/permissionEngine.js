@@ -11,29 +11,14 @@ export const MODULE_DEFINITIONS = [
     actions: [{ key: 'view', label: 'View Dashboard' }],
   },
   {
-    key: 'analytics',
-    name: 'Analytics & BI',
-    description: 'Business intelligence, P&L calculations, and financial metrics',
-    actions: [{ key: 'view', label: 'View Analytics' }],
-  },
-  {
-    key: 'expenses',
-    name: 'Expense Manager',
-    description: 'Track and manage operational business expenses and costs',
-    actions: [
-      { key: 'view', label: 'View Expenses' },
-      { key: 'create', label: 'Add Expense' },
-      { key: 'edit', label: 'Edit Expense' },
-      { key: 'delete', label: 'Delete Expense' }
-    ],
-  },
-  {
     key: 'reports',
     name: 'Reports & Exports',
-    description: '16 comprehensive financial and operational reports with Excel/CSV export',
+    description: 'Product, Customer, Employee, Sales & Performance reports with Excel/CSV/PDF export and follow-ups',
     actions: [
       { key: 'view', label: 'View Reports' },
-      { key: 'export', label: 'Export Reports' }
+      { key: 'export', label: 'Export Reports' },
+      { key: 'followup', label: 'Manage Customer Follow-ups' },
+      { key: 'view_customer_phone', label: 'View Customer Phone Numbers' }
     ],
   },
   {
@@ -833,10 +818,6 @@ export function canAccessTab(tabId, user) {
       return Boolean(perms.payments?.enabled && (perms.payments?.actions?.view_upi || perms.payments?.actions?.view || perms.payments?.actions?.verify_upi));
     case 'dashboard':
       return Boolean(perms.dashboard?.enabled);
-    case 'analytics':
-      return Boolean(perms.analytics?.enabled);
-    case 'expenses':
-      return Boolean(perms.expenses?.enabled);
     case 'reports':
       return Boolean(perms.reports?.enabled);
     case 'order_updated':
@@ -915,8 +896,6 @@ export function getFirstAccessibleTab(user) {
 
   const candidateTabs = [
     'dashboard',
-    'analytics',
-    'expenses',
     'reports',
     'order_updated',
     'delivery_partners',

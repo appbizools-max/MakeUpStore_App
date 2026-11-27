@@ -120,8 +120,6 @@ export const AdminSidebar = ({
   const isItemActive = useCallback((itemId) => {
     if (!itemId) return false;
     if (itemId === 'dashboard') return activeTab === 'dashboard';
-    if (itemId === 'analytics') return activeTab === 'analytics';
-    if (itemId === 'expenses') return activeTab === 'expenses';
     if (itemId === 'reports') return activeTab === 'reports';
     if (itemId === 'home_banners') return activeTab === 'home_banners';
     if (itemId === 'categories') return activeTab === 'categories';
@@ -212,26 +210,13 @@ export const AdminSidebar = ({
       ]
     },
     {
-      title: 'BUSINESS INTELLIGENCE & REPORTS',
+      title: 'REPORTS & EXPORTS',
       items: [
-        {
-          id: 'analytics',
-          label: 'Analytics Dashboard',
-          icon: BarChart3,
-          badge: 'BI',
-          badgeVariant: 'brand'
-        },
-        {
-          id: 'expenses',
-          label: 'Expense Manager',
-          icon: Wallet,
-          badgeVariant: 'amber'
-        },
         {
           id: 'reports',
           label: 'Reports & Exports',
           icon: FileSpreadsheet,
-          badge: '16 Reports',
+          badge: '5 Modules',
           badgeVariant: 'emerald'
         }
       ]

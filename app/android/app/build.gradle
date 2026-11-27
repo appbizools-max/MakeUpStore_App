@@ -131,12 +131,18 @@ android {
                 storePassword SALBEAU_RELEASE_STORE_PASSWORD
                 keyAlias SALBEAU_RELEASE_KEY_ALIAS
                 keyPassword SALBEAU_RELEASE_KEY_PASSWORD
-            } else if (file('release.keystore').exists()) {
+            } else if (System.getenv('SALBEAU_RELEASE_STORE_FILE') != null) {
+                storeFile file(System.getenv('SALBEAU_RELEASE_STORE_FILE'))
+                storePassword System.getenv('SALBEAU_RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('SALBEAU_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('SALBEAU_RELEASE_KEY_PASSWORD')
+            } else if (file('release.keystore').exists() && (System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') != null || project.hasProperty('SALBEAU_RELEASE_STORE_PASSWORD'))) {
                 storeFile file('release.keystore')
-                storePassword 'salbeau123'
-                keyAlias 'salbeau-release-key'
-                keyPassword 'salbeau123'
+                storePassword (System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') ?: project.findProperty('SALBEAU_RELEASE_STORE_PASSWORD'))
+                keyAlias (System.getenv('SALBEAU_RELEASE_KEY_ALIAS') ?: project.findProperty('SALBEAU_RELEASE_KEY_ALIAS') ?: 'salbeau-release-key')
+                keyPassword (System.getenv('SALBEAU_RELEASE_KEY_PASSWORD') ?: System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') ?: project.findProperty('SALBEAU_RELEASE_KEY_PASSWORD'))
             } else {
+                // Fallback to debug keystore for non-release development builds
                 storeFile file('debug.keystore')
                 storePassword 'android'
                 keyAlias 'androiddebugkey'

@@ -1,73 +1,115 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Animated, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../config/supabase';
 
 /**
- * Universal Network Status Top Banner for Mobile (Customer App, Driver/Rider App, Staff App)
- * - Detects disconnected/offline and slow internet connections.
- * - Displays an alert banner at the very top of the screen when disconnected or slow.
- * - Automatically displays a green "Back online!" indicator for 3s upon reconnection, then disappears.
- * - Renders NOTHING (null) when the network is healthy.
+ * Universal Network Status Top Banner for Mobile & Web
+ * - Works reliably even on 3 Mbps connections without false positives.
+ * - Probes Supabase health endpoint (CORS-safe) with 3-strike hysteresis before showing Slow/Offline.
  */
 export const NetworkStatusBanner = () => {
   const [networkStatus, setNetworkStatus] = useState('online'); // 'online' | 'slow' | 'offline' | 'restored'
   const wasOfflineRef = useRef(false);
   const restoreTimerRef = useRef(null);
+  const slowStreakRef = useRef(0);
+  const failStreakRef = useRef(0);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
+  const markOnline = () => {
+    slowStreakRef.current = 0;
+    failStreakRef.current = 0;
+    if (wasOfflineRef.current) {
+      setNetworkStatus('restored');
+      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
+      restoreTimerRef.current = setTimeout(() => {
+        setNetworkStatus('online');
+        wasOfflineRef.current = false;
+      }, 3000);
+    } else {
+      setNetworkStatus('online');
+    }
+  };
+
   const probeConnection = async () => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      wasOfflineRef.current = true;
+      setNetworkStatus('offline');
+      return;
+    }
+
     const startTime = Date.now();
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-      // Lightweight ping to Supabase or Google DNS/connectivity check
-      const res = await fetch(`https://clients3.google.com/generate_204?_t=${startTime}`, {
-        method: 'HEAD',
+      await fetch(`${SUPABASE_URL}/auth/v1/health?_t=${startTime}`, {
+        method: 'GET',
+        headers: { apikey: SUPABASE_ANON_KEY },
         cache: 'no-store',
         signal: controller.signal
       });
       clearTimeout(timeoutId);
 
       const latency = Date.now() - startTime;
+      failStreakRef.current = 0;
 
-      if (latency > 2500) {
-        setNetworkStatus('slow');
-      } else {
-        if (wasOfflineRef.current) {
-          setNetworkStatus('restored');
-          if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
-          restoreTimerRef.current = setTimeout(() => {
-            setNetworkStatus('online');
-            wasOfflineRef.current = false;
-          }, 3000);
-        } else {
-          setNetworkStatus('online');
+      // Only flag 'slow' if 3 consecutive probes exceed 6000ms (3 Mbps+ works smoothly)
+      if (latency > 6000) {
+        slowStreakRef.current += 1;
+        if (slowStreakRef.current >= 3) {
+          setNetworkStatus('slow');
         }
+      } else {
+        markOnline();
       }
     } catch (err) {
-      // If request timed out or network unreachable
-      if (err.name === 'AbortError') {
-        setNetworkStatus('slow');
-      } else {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
         wasOfflineRef.current = true;
         setNetworkStatus('offline');
+        return;
+      }
+      if (err?.name === 'AbortError') {
+        slowStreakRef.current += 1;
+        if (slowStreakRef.current >= 3) {
+          setNetworkStatus('slow');
+        }
+      } else {
+        failStreakRef.current += 1;
+        if (failStreakRef.current >= 3) {
+          wasOfflineRef.current = true;
+          setNetworkStatus('offline');
+        }
       }
     }
   };
 
   useEffect(() => {
-    // Initial probe on mount
     probeConnection();
 
-    // Periodic heartbeat probe every 8 seconds
     const interval = setInterval(() => {
       probeConnection();
-    }, 8000);
+    }, 15000);
+
+    let onWebOnline = null;
+    let onWebOffline = null;
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      onWebOnline = () => markOnline();
+      onWebOffline = () => {
+        wasOfflineRef.current = true;
+        setNetworkStatus('offline');
+      };
+      window.addEventListener('online', onWebOnline);
+      window.addEventListener('offline', onWebOffline);
+    }
 
     return () => {
       clearInterval(interval);
       if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && onWebOnline && onWebOffline) {
+        window.removeEventListener('online', onWebOnline);
+        window.removeEventListener('offline', onWebOffline);
+      }
     };
   }, []);
 

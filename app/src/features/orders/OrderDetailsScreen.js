@@ -94,6 +94,22 @@ export const getStatusBadgeStyle = (status) => {
       icon: 'checkmark-circle'
     };
   }
+  if (s === 'delayed') {
+    return {
+      container: 'border border-amber-300 bg-amber-50',
+      text: 'text-amber-800',
+      label: 'DELAYED',
+      icon: 'alert-circle'
+    };
+  }
+  if (s.startsWith('partially_delivered')) {
+    return {
+      container: 'border border-amber-300 bg-amber-50',
+      text: 'text-amber-800',
+      label: 'PARTIALLY DELIVERED',
+      icon: 'cube'
+    };
+  }
   if (s === 'cancelled') {
     return {
       container: 'border border-gray-300 bg-gray-100',
@@ -556,6 +572,27 @@ export const OrderDetailsScreen = ({ order: propOrder, onBack }) => {
               </Text>
             </View>
           </View>
+
+          {(order.expectedDeliveryDate || order.expected_delivery_date) && (
+            <View className="mt-2.5 pt-2.5 border-t border-[#F0E3EA] flex-row justify-between items-center">
+              <Text className="text-[10px] font-bold text-[#8A7B85] uppercase">Expected Delivery Date</Text>
+              <Text className="text-xs font-bold text-[#D81B60]">
+                {order.expectedDeliveryDate || order.expected_delivery_date}
+                {(order.expectedDeliveryTime || order.expected_delivery_time) ? ` (${order.expectedDeliveryTime || order.expected_delivery_time})` : ''}
+              </Text>
+            </View>
+          )}
+
+          {(order.delayReason || order.delay_reason) && String(order.status || '').toLowerCase() === 'delayed' && (
+            <View className="mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+              <Text className="text-[11px] font-bold text-amber-900">
+                Delivery Delayed: {order.delayReason || order.delay_reason}
+              </Text>
+              {(order.delayNotes || order.delay_notes) ? (
+                <Text className="text-[10px] text-amber-800 mt-0.5">{order.delayNotes || order.delay_notes}</Text>
+              ) : null}
+            </View>
+          )}
 
           {/* 60-Minute Edit Window Banner */}
           {isEditable && (

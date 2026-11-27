@@ -36,6 +36,11 @@ export const STATUS_META = {
     message: 'Delivery partner / rider is en route to customer.',
     adminLabel: 'Out for Delivery'
   },
+  delayed: {
+    title: 'Delivery Delayed',
+    message: 'Order delivery has been delayed. Revised expected delivery date updated.',
+    adminLabel: 'Delayed'
+  },
   delivered: {
     title: 'Delivered',
     message: 'Order delivered successfully to customer.',

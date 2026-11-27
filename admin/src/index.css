@@ -124,3 +124,69 @@ input[type="number"] {
   scrollbar-width: thin;
   scrollbar-color: #94a3b8 #f1f5f9;
 }
+
+/* =========================================================================
+   80mm x 297mm THERMAL RECEIPT PRINT CONFIGURATION
+   Printable width: 72mm (80mm roll minus 4mm left/right margins)
+   ========================================================================= */
+@page {
+  size: 80mm 297mm;
+  margin: 3mm 4mm;
+}
+
+@media print {
+  html, body {
+    width: 80mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .receipt-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  #printable-receipt-80mm,
+  #printable-receipt-80mm * {
+    visibility: visible !important;
+    color: #000000 !important;
+  }
+
+  #printable-receipt-80mm {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

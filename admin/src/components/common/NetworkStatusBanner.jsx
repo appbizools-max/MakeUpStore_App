@@ -12,23 +12,28 @@ export default function NetworkStatusBanner() {
   const [networkStatus, setNetworkStatus] = useState('online'); // 'online' | 'slow' | 'offline' | 'restored'
   const wasOfflineRef = useRef(false);
   const restoreTimerRef = useRef(null);
+  const slowStreakRef = useRef(0);
+  const failStreakRef = useRef(0);
 
   useEffect(() => {
     // 1. Initial check
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setNetworkStatus('offline');
       wasOfflineRef.current = true;
     }
 
-    const handleOffline = () => {
+    const markOffline = () => {
       if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
       wasOfflineRef.current = true;
       setNetworkStatus('offline');
     };
 
-    const handleOnline = () => {
+    const markOnline = () => {
+      slowStreakRef.current = 0;
+      failStreakRef.current = 0;
       if (wasOfflineRef.current) {
         setNetworkStatus('restored');
+        if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
         restoreTimerRef.current = setTimeout(() => {
           setNetworkStatus('online');
           wasOfflineRef.current = false;
@@ -38,45 +43,22 @@ export default function NetworkStatusBanner() {
       }
     };
 
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', markOffline);
+    window.addEventListener('online', markOnline);
 
-    // 2. Check Network Information API (Chrome / Edge / Opera)
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const checkConnectionQuality = () => {
-      if (!navigator.onLine) {
-        handleOffline();
-        return;
-      }
-      if (conn) {
-        const is2G = conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
-        const isHighRtt = conn.rtt && conn.rtt > 2000;
-        if (is2G || isHighRtt) {
-          if (networkStatus !== 'offline') setNetworkStatus('slow');
-          return;
-        }
-      }
-    };
-
-    if (conn) {
-      conn.addEventListener('change', checkConnectionQuality);
-      checkConnectionQuality();
-    }
-
-    // 3. Periodic lightweight heartbeat & latency probe (every 10s)
+    // 2. Periodic lightweight same-origin probe (every 15s) with hysteresis so 3 Mbps+ never false-triggers
     const interval = setInterval(async () => {
-      if (!navigator.onLine) {
-        handleOffline();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        markOffline();
         return;
       }
 
       const startTime = Date.now();
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4500);
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-        // Ping favicon or lightweight origin resource with cache busting
-        const res = await fetch(`/favicon.ico?_ping=${startTime}`, {
+        const res = await fetch(`/?_ping=${startTime}`, {
           method: 'HEAD',
           cache: 'no-store',
           signal: controller.signal
@@ -84,37 +66,43 @@ export default function NetworkStatusBanner() {
         clearTimeout(timeoutId);
 
         const latency = Date.now() - startTime;
-        if (!res.ok && res.status >= 500) {
-          // Server error or unreachable
-          if (latency > 2500) setNetworkStatus('slow');
-        } else if (latency > 2500) {
-          setNetworkStatus('slow');
-        } else {
-          // Healthy connection
-          if (wasOfflineRef.current) {
-            handleOnline();
-          } else {
-            setNetworkStatus('online');
+        failStreakRef.current = 0;
+
+        // Only flag 'slow' if 3 consecutive probes exceed 6000ms (works smoothly on 3 Mbps+)
+        if ((res.status >= 500 || latency > 6000)) {
+          slowStreakRef.current += 1;
+          if (slowStreakRef.current >= 3) {
+            setNetworkStatus('slow');
           }
+        } else {
+          markOnline();
         }
       } catch (err) {
-        // Fetch aborted or network disconnected
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          markOffline();
+          return;
+        }
         if (err.name === 'AbortError') {
-          setNetworkStatus('slow');
-        } else if (!navigator.onLine) {
-          handleOffline();
+          slowStreakRef.current += 1;
+          if (slowStreakRef.current >= 3) {
+            setNetworkStatus('slow');
+          }
+        } else {
+          failStreakRef.current += 1;
+          if (failStreakRef.current >= 3) {
+            markOffline();
+          }
         }
       }
-    }, 10000);
+    }, 15000);
 
     return () => {
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('online', handleOnline);
-      if (conn) conn.removeEventListener('change', checkConnectionQuality);
+      window.removeEventListener('offline', markOffline);
+      window.removeEventListener('online', markOnline);
       if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
       clearInterval(interval);
     };
-  }, [networkStatus]);
+  }, []);
 
   // When connection is normal (online and not recently restored/slow): DO NOT SHOW
   if (networkStatus === 'online') {

@@ -31,7 +31,7 @@ export function extractCode(str, len = 3) {
  * @param {string[]} [params.existingSkus] - Array of already existing SKUs in catalog
  * @returns {string} e.g. "LAK-LIP-MAT001"
  */
-export function generateProductSku({ brand = '', category = '', name = '', existingSkus = [] } = {}) {
+export function generateProductSku({ brand = '', category = '', name = '', existingSkus = [], prefixCounters = null } = {}) {
   const brandCode = extractCode(brand, 3);
   const catCode = extractCode(category, 3);
 
@@ -42,13 +42,15 @@ export function generateProductSku({ brand = '', category = '', name = '', exist
 
   const prefix = `${brandCode}-${catCode}-${nameCode}`;
 
-  const existingSet = new Set(
-    (existingSkus || [])
-      .filter(Boolean)
-      .map(s => String(s).trim().toUpperCase())
-  );
+  const existingSet = existingSkus instanceof Set
+    ? existingSkus
+    : new Set(
+        (Array.isArray(existingSkus) ? existingSkus : [])
+          .filter(Boolean)
+          .map(s => String(s).trim().toUpperCase())
+      );
 
-  let seq = 1;
+  let seq = prefixCounters && prefixCounters.has(prefix) ? prefixCounters.get(prefix) + 1 : 1;
   let candidate = `${prefix}${String(seq).padStart(3, '0')}`;
 
   while (existingSet.has(candidate)) {
@@ -56,6 +58,7 @@ export function generateProductSku({ brand = '', category = '', name = '', exist
     candidate = `${prefix}${String(seq).padStart(3, '0')}`;
   }
 
+  if (prefixCounters) prefixCounters.set(prefix, seq);
   return candidate;
 }
 

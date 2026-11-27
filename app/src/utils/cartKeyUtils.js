@@ -6,15 +6,22 @@
  * - Specific shade / variant selections
  */
 
-export const getCartKey = (productId, shade) => {
+export const getCartKey = (productId, shade, purchaseOption = null) => {
   if (!productId) return '';
+  let baseKey = String(productId);
   if (shade) {
     const shadeKey = shade.name || shade.title || shade.id || shade.sku;
     if (shadeKey) {
-      return `${productId}_${shadeKey}`;
+      baseKey = `${baseKey}_${shadeKey}`;
     }
   }
-  return String(productId);
+  if (purchaseOption) {
+    const optKey = purchaseOption.id || purchaseOption.optionName || purchaseOption.optionType;
+    if (optKey) {
+      baseKey = `${baseKey}_opt_${String(optKey).replace(/\s+/g, '_')}`;
+    }
+  }
+  return baseKey;
 };
 
 export const getCartQuantityMap = (cart = []) => {

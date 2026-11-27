@@ -77,14 +77,31 @@ export const NOTIFICATION_EVENT_TEMPLATES = {
   // 11. Delivery Delayed
   delivery_delayed: {
     category: 'order_status',
-    title: 'Delivery Schedule Update',
-    formatMessage: ({ orderNumber, reason }) => `Delivery for order #${orderNumber} is experiencing a slight delay${reason ? `: ${reason}` : '. We are working to deliver it promptly.'}`
+    title: 'Delivery Delayed',
+    formatMessage: ({ orderNumber, reason, expectedDate }) =>
+      `Your order delivery has been delayed due to ${reason || 'operational reasons'}. The revised expected delivery date is ${expectedDate || 'shortly'}. We apologize for the inconvenience.`
+  },
+  delayed: {
+    category: 'order_status',
+    title: 'Delivery Delayed',
+    formatMessage: ({ orderNumber, reason, expectedDate }) =>
+      `Your order delivery has been delayed due to ${reason || 'operational reasons'}. The revised expected delivery date is ${expectedDate || 'shortly'}. We apologize for the inconvenience.`
   },
   // 12. Delivered / Completed
   delivered: {
     category: 'order_status',
     title: 'Order Delivered',
-    formatMessage: ({ orderNumber }) => `Your order #${orderNumber} has been marked as delivered. Enjoy your beauty essentials!`
+    formatMessage: () => 'Your order has been successfully delivered. Thank you for shopping with us!'
+  },
+  final_delivery: {
+    category: 'order_status',
+    title: 'All Items Delivered',
+    formatMessage: () => 'All items from your order have now been delivered successfully.'
+  },
+  remaining_delivery: {
+    category: 'order_status',
+    title: 'Remaining Items Scheduled',
+    formatMessage: ({ expectedDate }) => `The remaining items from your order are scheduled for delivery on ${expectedDate || 'the upcoming delivery slot'}.`
   },
   completed: {
     category: 'order_status',
@@ -154,8 +171,13 @@ export const NOTIFICATION_EVENT_TEMPLATES = {
   // 23. Partial Order Fulfillment
   partially_delivered: {
     category: 'order_status',
-    title: 'Partial Order Dispatched',
-    formatMessage: ({ orderNumber }) => `Available items from order #${orderNumber} are on their way. Remaining items will follow shortly.`
+    title: 'Order Partially Delivered',
+    formatMessage: ({ orderNumber, deliveredQty, productName, remainingQty, expectedDate }) => {
+      if (deliveredQty !== undefined && productName) {
+        return `Your order has been partially delivered. We have delivered ${deliveredQty} of ${productName}. The remaining quantity is ${remainingQty ?? 0}. Expected delivery: ${expectedDate || 'soon'}.`;
+      }
+      return `Available items from order #${orderNumber} have been delivered. Remaining items will follow shortly.`;
+    }
   },
   // 24. Product Unavailable / Store Rejected
   rejected: {
@@ -192,6 +214,9 @@ export function isValidStatusTransition(currentStatus, newStatus) {
   return true;
 }
 
+const recentNotificationCache = new Map();
+const DEDUPE_WINDOW_MS = 5000;
+
 /**
  * Dispatches an order event notification to:
  * 1. public.notifications table (picked up instantly by customer app Supabase Realtime)
@@ -207,6 +232,13 @@ export async function dispatchOrderNotification({
   customMessage = null,
   meta = {}
 }) {
+  const dedupeKey = `${orderId}_${eventType}_${meta?.batchKey || ''}`;
+  const now = Date.now();
+  const prev = recentNotificationCache.get(dedupeKey);
+  if (prev && now - prev < DEDUPE_WINDOW_MS) {
+    return { skipped: true, reason: 'duplicate_prevented' };
+  }
+  recentNotificationCache.set(dedupeKey, now);
   const template = NOTIFICATION_EVENT_TEMPLATES[eventType] || {
     category: 'order_status',
     title: 'Order Status Update',

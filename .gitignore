@@ -24,6 +24,12 @@ build/
 .env.test.local
 .env.production.local
 
+# Android Keystores & Signing Secrets (NEVER commit to git)
+*.keystore
+*.jks
+release.keystore
+debug.keystore
+
 # Logs & Temporary files
 *.log
 npm-debug.log*
