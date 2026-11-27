@@ -1624,10 +1624,10 @@ export default function AddNewProductPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap w-full sm:w-auto">
             {/* 3 Entry Selection Options */}
             {!editingProduct && (
-              <div className="flex items-center gap-1 p-1 bg-white border border-pink-200/80 rounded-xl shadow-xs">
+              <div className="flex items-center gap-1 p-1 bg-white border border-pink-200/80 rounded-xl shadow-xs overflow-x-auto max-w-full scrollbar-none whitespace-nowrap">
                 <button
                   type="button"
                   className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E11D48] text-white shadow-xs"
@@ -3441,14 +3441,14 @@ export default function AddNewProductPage({
               </span>
             </div>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
               {/* 1. DRAFT */}
               <button
                 type="button"
                 id="btn-bottom-draft"
                 onClick={handleSaveDraft}
                 disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-xl border border-pink-200 bg-white hover:bg-pink-50 text-[#E11D48] text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
+                className="flex-1 sm:flex-initial justify-center px-4 sm:px-5 py-2.5 rounded-xl border border-pink-200 bg-white hover:bg-pink-50 text-[#E11D48] text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
               >
                 {isSubmitting ? (
                   <Loader2 size={14} className="animate-spin text-[#E11D48]" />
@@ -3464,7 +3464,7 @@ export default function AddNewProductPage({
                 id="btn-bottom-save-product"
                 onClick={handleSaveProduct}
                 disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
+                className="flex-1 sm:flex-initial justify-center px-4 sm:px-5 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
               >
                 {isSubmitting ? (
                   <Loader2 size={14} className="animate-spin text-gray-600" />
@@ -3480,7 +3480,7 @@ export default function AddNewProductPage({
                 id="btn-bottom-submit"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#E6005C] hover:from-[#c8123c] hover:to-[#cc0052] text-white text-xs font-extrabold transition-all shadow-md hover:shadow-lg cursor-pointer flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#E6005C] hover:from-[#c8123c] hover:to-[#cc0052] text-white text-xs font-extrabold transition-all shadow-md hover:shadow-lg cursor-pointer flex items-center gap-2 active:scale-95 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>

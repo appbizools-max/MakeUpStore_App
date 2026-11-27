@@ -4,7 +4,7 @@
   "private": true,
   "description": "Salbeau MakeUpStore Enterprise Beauty Commerce Platform",
   "scripts": {
-    "test": "node --test admin/tests/excelHeaderValidator.test.js admin/tests/reportsAndExports.test.js admin/tests/deliveryWorkflow.test.js admin/tests/bannerManagement.test.js admin/tests/uppercaseInput.test.js admin/tests/bulkDraftWorkspace.test.js admin/tests/purchaseOptionsAndChannels.test.js admin/tests/sizeWeightInput.test.js tests/test_b2b_b2c_notifications.mjs",
+    "test": "node --test admin/tests/excelHeaderValidator.test.js admin/tests/reportsAndExports.test.js admin/tests/deliveryWorkflow.test.js admin/tests/bannerManagement.test.js admin/tests/uppercaseInput.test.js admin/tests/bulkDraftWorkspace.test.js admin/tests/purchaseOptionsAndChannels.test.js admin/tests/sizeWeightInput.test.js admin/tests/deliveryDistance.test.js admin/tests/generalSettingsCrud.test.js tests/test_b2b_b2c_notifications.mjs",
     "test:security": "node scripts/maintenance/test_security_audit.mjs",
     "test:platform": "node scripts/maintenance/test_full_platform_suite.mjs",
     "test:products": "node scripts/maintenance/test_product_workflow_e2e.mjs",

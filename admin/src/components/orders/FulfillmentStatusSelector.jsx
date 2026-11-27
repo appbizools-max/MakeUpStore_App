@@ -420,7 +420,7 @@ export default function FulfillmentStatusSelector({
                         key={stKey}
                         type="button"
                         onClick={() => setTargetStatus(stKey)}
-                        className={`text-left p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
+                        className={`w-full min-w-0 text-left p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-start gap-1.5 ${
                           isSelected
                             ? 'border-violet-500 bg-violet-50/70 shadow-xs'
                             : isCurrentOrderState
@@ -428,16 +428,16 @@ export default function FulfillmentStatusSelector({
                             : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 mb-1">
-                          <div className="flex items-center gap-1.5">
-                            <stCfg.icon size={14} className={stKey === 'rejected' ? 'text-rose-600' : stKey === 'cancelled' ? 'text-gray-600' : 'text-teal-600'} />
-                            <span className="font-extrabold text-xs text-gray-900">{stCfg.label}</span>
+                        <div className="flex items-start justify-between gap-2 w-full min-w-0">
+                          <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                            <stCfg.icon size={14} className={`shrink-0 mt-0.5 ${stKey === 'rejected' ? 'text-rose-600' : stKey === 'cancelled' ? 'text-gray-600' : 'text-teal-600'}`} />
+                            <span className="font-extrabold text-xs text-gray-900 leading-snug break-words">{stCfg.label}</span>
                           </div>
                           {isCurrentOrderState && (
-                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#D81B60] text-white">Current</span>
+                            <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#D81B60] text-white">Current</span>
                           )}
                         </div>
-                        <p className="text-[10px] text-gray-500 line-clamp-2 leading-relaxed">
+                        <p className="text-[10.5px] text-gray-500 leading-relaxed break-words">
                           {stCfg.description}
                         </p>
                       </button>
@@ -530,9 +530,9 @@ export default function FulfillmentStatusSelector({
                           {itemStatuses.map((item, idx) => (
                             <div
                               key={idx}
-                              className="p-2.5 rounded-xl bg-white border border-gray-200 flex items-center justify-between gap-2 text-xs"
+                              className="p-2.5 rounded-xl bg-white border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                             >
-                              <div className="truncate flex-1">
+                              <div className="truncate flex-1 min-w-0">
                                 <div className="font-bold text-gray-800 truncate">
                                   {item.product?.name || item.name || 'Cosmetic Item'}
                                 </div>
@@ -541,7 +541,7 @@ export default function FulfillmentStatusSelector({
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-1 shrink-0">
+                              <div className="flex flex-wrap items-center gap-1 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemStatus(idx, 'delivered')}
@@ -594,11 +594,11 @@ export default function FulfillmentStatusSelector({
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="px-5 sm:px-6 py-4 border-t border-pink-100/80 bg-gray-50/90 flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 py-4 border-t border-pink-100/80 bg-gray-50/90 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-700 font-bold text-xs border border-gray-200 transition-colors cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-gray-700 font-bold text-xs border border-gray-200 transition-colors cursor-pointer text-center"
               >
                 Cancel
               </button>
@@ -607,7 +607,7 @@ export default function FulfillmentStatusSelector({
                 type="button"
                 disabled={!isChanged || isSubmitting}
                 onClick={handleConfirmUpdate}
-                className={`px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 shadow-xs transition-all ${
+                className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 shadow-xs transition-all ${
                   !isChanged
                     ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
                     : targetStatus === 'rejected'

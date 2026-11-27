@@ -587,7 +587,7 @@ export default function BrandManagementPage({
       )}
 
       {/* Main Container */}
-      <div className="bg-white p-6 rounded-3xl border border-pink-100/90 shadow-sm hover:shadow-md transition-shadow">
+      <div className="bg-white p-4 sm:p-6 rounded-3xl border border-pink-100/90 shadow-sm hover:shadow-md transition-shadow">
         {/* Module Header Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 pb-5 border-b border-pink-100/70">
           <div className="flex items-center gap-3.5">
@@ -683,8 +683,8 @@ export default function BrandManagementPage({
         </div>
 
         {/* Brand Master KPI Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div className="p-3.5 rounded-2xl bg-white border border-pink-100 flex items-center justify-between shadow-2xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-5">
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-white border border-pink-100 flex items-center justify-between shadow-2xs">
             <div>
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Total Brands</span>
               <span className="text-xl font-black text-gray-900">{brandStats.total}</span>
@@ -885,7 +885,7 @@ export default function BrandManagementPage({
           Column 5: Action
         */}
         <div className="overflow-x-auto rounded-2xl border border-pink-100/90 shadow-2xs bg-white">
-          <table className="w-full text-left border-collapse text-xs table-fixed">
+          <table className="w-full min-w-[780px] text-left border-collapse text-xs table-fixed">
             <colgroup>
               <col className="w-10" />
               <col className="w-24" />

@@ -601,9 +601,9 @@ export const AppProvider = ({ children }) => {
   const [currentUpiOrder, setCurrentUpiOrder] = useState(null);
   const [storeSettings, setStoreSettings] = useState(() => {
     try {
-      const saved = storage.getSync('salbeau_store_settings_cache');
+      const saved = storage.getSync('salbeau_store_settings_cache') || (typeof localStorage !== 'undefined' ? (localStorage.getItem('salbeau_store_settings_cache') || localStorage.getItem('salbeau_admin_cache_general_settings')) : null);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = typeof saved === 'string' ? JSON.parse(saved) : saved;
         if (parsed && typeof parsed === 'object') {
           return {
             ...DEFAULT_STORE_SETTINGS,
@@ -663,29 +663,89 @@ export const AppProvider = ({ children }) => {
   }, [storeSettings]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.addEventListener) {
-      const handleStorageSync = (e) => {
-        if (e.key === 'salbeau_general_settings_sync' && e.newValue) {
-          try {
-            const data = JSON.parse(e.newValue);
-            if (data?.settings) {
-              setStoreSettings(prev => ({
-                ...prev,
-                ...data.settings
-              }));
-            }
-          } catch (_) { }
-        }
-      };
-      window.addEventListener('storage', handleStorageSync);
-      return () => window.removeEventListener('storage', handleStorageSync);
-    }
+    if (typeof window === 'undefined') return;
+
+    const applySettingsUpdate = (settings) => {
+      if (!settings || typeof settings !== 'object') return;
+      setStoreSettings(prev => ({
+        ...prev,
+        ...settings,
+        identity: { ...(prev?.identity || {}), ...(settings.identity || {}) },
+        delivery: { ...(prev?.delivery || {}), ...(settings.delivery || {}) },
+        payments: { ...(prev?.payments || {}), ...(settings.payments || {}) },
+        operations: { ...(prev?.operations || {}), ...(settings.operations || {}) },
+        policies: { ...(prev?.policies || {}), ...(settings.policies || {}) },
+      }));
+      try {
+        storage.setItem('salbeau_store_settings_cache', JSON.stringify(settings));
+      } catch (_) { }
+    };
+
+    const handleStorageSync = (e) => {
+      if ((e.key === 'salbeau_general_settings_sync' || e.key === 'salbeau_store_settings_cache') && e.newValue) {
+        try {
+          const data = JSON.parse(e.newValue);
+          const s = data?.settings || data;
+          applySettingsUpdate(s);
+        } catch (_) { }
+      }
+    };
+
+    const handleDirectSync = (e) => {
+      if (e?.detail) {
+        applySettingsUpdate(e.detail);
+      }
+    };
+
+    window.addEventListener('storage', handleStorageSync);
+    window.addEventListener('salbeau_general_settings_update', handleDirectSync);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageSync);
+      window.removeEventListener('salbeau_general_settings_update', handleDirectSync);
+    };
   }, []);
 
   const [userRole, setUserRole] = useState(() => {
     return initialSession?.role || initialSession?.profile?.role || 'general';
   });
   const [selectedBranch, setSelectedBranch] = useState('');
+  const DEFAULT_PRIMARY_BRANCH = {
+    id: 'br_vizag_main',
+    name: 'Salbeau Cosmetics - Visakhapatnam',
+    code: 'BR-VIZAG-01',
+    address: 'Door No. 10-50-51, Waltair Main Rd, Opp. Lions Club Of Visakhapatnam, Ram Nagar, Visakhapatnam, Andhra Pradesh 530002',
+    city: 'Visakhapatnam',
+    state: 'Andhra Pradesh',
+    pin_code: '530002',
+    latitude: 17.71911,
+    longitude: 83.31130,
+    is_active: true
+  };
+  const [branches, setBranches] = useState(() => {
+    try {
+      const saved = storage.getSync('salbeau_cache_branches');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_) { }
+    return [DEFAULT_PRIMARY_BRANCH];
+  });
+  const activeBranch = useMemo(() => {
+    if (!Array.isArray(branches) || branches.length === 0) return DEFAULT_PRIMARY_BRANCH;
+    let chosen = null;
+    if (selectedBranch) {
+      chosen = branches.find(b => b.id === selectedBranch || b.name === selectedBranch || b.code === selectedBranch);
+    }
+    if (!chosen) {
+      chosen = branches.find(b => b.is_active !== false) || branches[0];
+    }
+    if (chosen && (!Number.isFinite(Number(chosen.latitude)) || !Number.isFinite(Number(chosen.longitude)) || chosen.latitude === null)) {
+      return { ...chosen, latitude: DEFAULT_PRIMARY_BRANCH.latitude, longitude: DEFAULT_PRIMARY_BRANCH.longitude };
+    }
+    return chosen || DEFAULT_PRIMARY_BRANCH;
+  }, [branches, selectedBranch]);
   const [homeBanners, setHomeBanners] = useState(() => {
     try {
       const saved = storage.getSync('salbeau_home_banners');
@@ -996,6 +1056,8 @@ export const AppProvider = ({ children }) => {
       city: newAddr.city || '',
       state: newAddr.state || '',
       pincode: newAddr.pincode || '',
+      latitude: newAddr.latitude !== undefined && newAddr.latitude !== null && newAddr.latitude !== '' ? Number(newAddr.latitude) : null,
+      longitude: newAddr.longitude !== undefined && newAddr.longitude !== null && newAddr.longitude !== '' ? Number(newAddr.longitude) : null,
       text: newAddr.text || '',
       isDefault: addresses.length === 0,
     };
@@ -1208,16 +1270,22 @@ export const AppProvider = ({ children }) => {
           setTimeout(() => reject(new Error('Catalog fetch timeout')), 25000)
         );
 
-        const [brandsRes, brandConfigsRes, productsRes, categoriesRes, subcategoriesRes] = await Promise.race([
+        const [brandsRes, brandConfigsRes, productsRes, categoriesRes, subcategoriesRes, branchesRes] = await Promise.race([
           Promise.all([
             supabase.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%'),
             supabase.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%'),
             supabase.from('products').select('*').order('created_at', { ascending: false }),
             supabase.from('categories').select('*').order('sort_order', { ascending: true }),
-            supabase.from('subcategories').select('*').order('sort_order', { ascending: true })
+            supabase.from('subcategories').select('*').order('sort_order', { ascending: true }),
+            supabase.from('branches').select('*').eq('is_active', true)
           ]),
           timeoutPromise
         ]);
+
+        if (branchesRes?.data && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
+          setBranches(branchesRes.data);
+          setCachedData('salbeau_cache_branches', branchesRes.data);
+        }
 
         let hierarchyCategories = [];
         let parsedHier = null;
@@ -3248,7 +3316,8 @@ export const AppProvider = ({ children }) => {
     deliveryInstructions,
     paymentMethod = 'upi',
     deliveryFee = 0,
-    deliveryBreakdown = null
+    deliveryBreakdown = null,
+    distanceKm = null
   }) => {
     const now = new Date();
     const finalInstructions = (deliveryInstructions || notes || '').trim();
@@ -3287,6 +3356,7 @@ export const AppProvider = ({ children }) => {
       totalAmount: finalTotalAmount,
       deliveryFee: computedDeliveryFee,
       deliveryBreakdown,
+      distanceKm: distanceKm !== null && distanceKm !== undefined ? Number(distanceKm) : null,
       paymentMethod: cleanPayMethod,
       paymentStatus: cleanPayStatus,
       status: 'placed',
@@ -3316,6 +3386,7 @@ export const AppProvider = ({ children }) => {
         delivery_address: formattedOrder.deliveryAddress,
         delivery_instructions: finalInstructions,
         total_amount: formattedOrder.totalAmount,
+        distance_km: formattedOrder.distanceKm,
         payment_method: cleanPayMethod,
         payment_status: cleanPayStatus,
         status: 'placed',
@@ -3327,7 +3398,7 @@ export const AppProvider = ({ children }) => {
       const { error: insErr } = await supabase.from('orders').insert(orderPayload);
       if (insErr) {
         // Fallback for legacy DB schema before migration is applied
-        const { delivery_instructions, payment_method, payment_status, ...fallbackOrder } = orderPayload;
+        const { delivery_instructions, payment_method, payment_status, distance_km, ...fallbackOrder } = orderPayload;
         const { error: fallbackErr } = await supabase.from('orders').insert(fallbackOrder);
         if (fallbackErr) {
           console.error('Error writing order to Supabase:', fallbackErr);
@@ -3599,6 +3670,8 @@ export const AppProvider = ({ children }) => {
     activeProducts,
     selectedBranch,
     setSelectedBranch,
+    branches,
+    activeBranch,
     selectedProduct,
     setSelectedProduct,
     selectedShade,

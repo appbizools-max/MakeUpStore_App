@@ -334,7 +334,7 @@ export default function BrandFormModal({
                 )}
               </div>
               <span className="text-[11px] text-gray-500 font-medium block mt-0.5">
-                {isEdit ? `Updating attributes for ${formData.name || 'Brand'}` : 'Assign logo, unique code, categories, and active status'}
+                {isEdit ? `Updating attributes for ${formData.name || 'Brand'}` : 'Assign unique code, categories, and active status'}
               </span>
             </div>
           </div>
@@ -359,19 +359,21 @@ export default function BrandFormModal({
           )}
 
           {/* ════════════════════════════════════════════════════════════════ */}
-          {/* FIELD 1: BRAND LOGO (UPLOAD, DRAG & DROP, PASTE, GOOGLE SEARCH)  */}
+          {/* FIELD 1: BRAND LOGO (SHOWN WHEN EDITING EXISTING BRAND ONLY)     */}
           {/* ════════════════════════════════════════════════════════════════ */}
-          <div className="space-y-1.5">
-            <InlineImageSection
-              imageUrl={formData.logo}
-              onChange={(newUrl) => setFormData(prev => ({ ...prev, logo: newUrl }))}
-              entityName={formData.name || 'Brand Logo'}
-              entityType="Brand"
-              folder="brand-logos"
-              filenamePrefix={`brand_${(formData.name || 'logo').toLowerCase().replace(/[^a-z0-9]/g, '_')}`}
-            />
-            {errors.logo && <p className="text-rose-500 text-[11px] font-semibold">{errors.logo}</p>}
-          </div>
+          {isEdit && (
+            <div className="space-y-1.5">
+              <InlineImageSection
+                imageUrl={formData.logo}
+                onChange={(newUrl) => setFormData(prev => ({ ...prev, logo: newUrl }))}
+                entityName={formData.name || 'Brand Logo'}
+                entityType="Brand"
+                folder="brand-logos"
+                filenamePrefix={`brand_${(formData.name || 'logo').toLowerCase().replace(/[^a-z0-9]/g, '_')}`}
+              />
+              {errors.logo && <p className="text-rose-500 text-[11px] font-semibold">{errors.logo}</p>}
+            </div>
+          )}
 
           {/* ════════════════════════════════════════════════════════════════ */}
           {/* FIELD 2: BRAND NAME                                             */}
@@ -515,7 +517,7 @@ export default function BrandFormModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setFormData(prev => ({ ...prev, enabled: true }))}
@@ -565,12 +567,12 @@ export default function BrandFormModal({
           </div>
 
           {/* Action Bar Directly Below Inputs (Zero Empty Space) */}
-          <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-pink-100">
+          <div className="pt-3 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 border-t border-pink-100 w-full">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting || isUploadingLogo}
-              className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs cursor-pointer transition-colors shadow-2xs"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs cursor-pointer transition-colors shadow-2xs text-center"
             >
               Cancel
             </button>
@@ -578,7 +580,7 @@ export default function BrandFormModal({
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting || isUploadingLogo}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#b83760] hover:to-[#D81B60] text-white font-extrabold text-xs shadow-xs hover:shadow transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+              className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#b83760] hover:to-[#D81B60] text-white font-extrabold text-xs shadow-xs hover:shadow transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

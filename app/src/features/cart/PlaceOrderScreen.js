@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal, Platform, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { lookupIndianPincode, validateIndianPincode } from '../../utils/pincodeService';
+import { calculateHaversineDistanceKm, geocodeAddressFree } from '../../utils/distanceUtils';
 
 export const PlaceOrderScreen = () => {
   const {
@@ -10,17 +11,25 @@ export const PlaceOrderScreen = () => {
     userProfile,
     addresses = [],
     addAddress,
+    updateAddress,
     selectedBranch,
+    activeBranch,
     placeOrder,
     setCurrentScreen,
     goBack,
     userRole,
     getRolePrice,
     getDeliveryFee,
+    storeSettings,
     setCurrentUpiOrder
   } = useApp();
 
-  const [selectedPayment, setSelectedPayment] = useState('upi');
+  const allowUpi = storeSettings?.payments?.allowUpi !== false && storeSettings?.payments?.acceptUpi !== false;
+  const allowCod = storeSettings?.payments?.allowCod !== false && storeSettings?.payments?.acceptCod !== false;
+  const maxCodLimit = Number(storeSettings?.payments?.maxCodLimit ?? storeSettings?.payments?.maxCodAmount ?? 5000);
+  const isStoreClosed = storeSettings?.operations?.isAcceptingOrders === false;
+
+  const [selectedPayment, setSelectedPayment] = useState(() => (allowUpi ? 'upi' : (allowCod ? 'cod' : 'upi')));
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(
     addresses[0]?.id || 'default'
@@ -39,6 +48,8 @@ export const PlaceOrderScreen = () => {
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
+  const [addrLat, setAddrLat] = useState(null);
+  const [addrLng, setAddrLng] = useState(null);
   
   // Real Pincode Lookup States
   const [pincodeLoading, setPincodeLoading] = useState(false);
@@ -58,6 +69,8 @@ export const PlaceOrderScreen = () => {
     setCity('');
     setState('');
     setPincode('');
+    setAddrLat(null);
+    setAddrLng(null);
     setPincodeLoading(false);
     setPincodeStatus(null);
     setPincodeMessage('');
@@ -145,13 +158,41 @@ export const PlaceOrderScreen = () => {
   }, [cart, userRole, getRolePrice]);
 
   // Active address object or fallback string
-  const activeAddr = addresses.find(a => a.id === selectedAddressId);
+  const activeAddr = addresses.find(a => a.id === selectedAddressId) || addresses[0] || null;
   const selectedAddressString = activeAddr
     ? `${activeAddr.label}: ${activeAddr.text} (${activeAddr.name || userProfile?.name || 'Customer'} • ${activeAddr.phone || userProfile?.phone || ''})`
     : (userProfile?.address || '');
 
-  // Estimated delivery distance based on address / pin code (km)
+  // Automatically geocode selected delivery address if it has no coordinates yet
+  useEffect(() => {
+    if (!activeAddr || (Number.isFinite(Number(activeAddr.latitude)) && Number.isFinite(Number(activeAddr.longitude)) && activeAddr.latitude !== null)) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const geo = await geocodeAddressFree({
+        address: activeAddr.streetArea || activeAddr.text,
+        city: activeAddr.city,
+        state: activeAddr.state,
+        pincode: activeAddr.pincode
+      });
+      if (!cancelled && geo && typeof updateAddress === 'function') {
+        updateAddress(activeAddr.id, { latitude: geo.latitude, longitude: geo.longitude });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeAddr?.id]);
+
+  // Real Haversine distance calculation between active Branch lat/lng and Customer Address lat/lng
   const estimatedDistanceKm = useMemo(() => {
+    const branchLat = activeBranch?.latitude;
+    const branchLng = activeBranch?.longitude;
+    const custLat = activeAddr?.latitude;
+    const custLng = activeAddr?.longitude;
+    const haversine = calculateHaversineDistanceKm(branchLat, branchLng, custLat, custLng);
+    if (haversine !== null) {
+      return haversine;
+    }
     if (!activeAddr) return 4.5;
     const pin = String(activeAddr.pincode || '').trim();
     if (!pin) return 5.0;
@@ -159,7 +200,7 @@ export const PlaceOrderScreen = () => {
     if (isNaN(pinNum)) return 5.0;
     const last2 = pinNum % 100;
     return Math.max(1.5, Math.min(25, Number((3.0 + (last2 % 15) * 0.8).toFixed(1))));
-  }, [activeAddr]);
+  }, [activeBranch?.latitude, activeBranch?.longitude, activeAddr]);
 
   const discountSavings = Math.max(0, mrpTotal - bagTotal);
   const deliveryCalc = useMemo(() => {
@@ -179,8 +220,19 @@ export const PlaceOrderScreen = () => {
 
   const deliveryFee = deliveryCalc.fee;
   const totalPayable = bagTotal + deliveryFee;
+  const isCodExceeded = totalPayable > maxCodLimit;
 
-  const handleSaveNewAddress = () => {
+  useEffect(() => {
+    if (!allowUpi && allowCod && selectedPayment === 'upi') {
+      setSelectedPayment('cod');
+    } else if (!allowCod && allowUpi && selectedPayment === 'cod') {
+      setSelectedPayment('upi');
+    } else if (isCodExceeded && selectedPayment === 'cod' && allowUpi) {
+      setSelectedPayment('upi');
+    }
+  }, [allowUpi, allowCod, isCodExceeded, selectedPayment]);
+
+  const handleSaveNewAddress = async () => {
     if (!newName.trim()) {
       Alert.alert('Required Field', 'Please enter recipient name.');
       return;
@@ -220,6 +272,21 @@ export const PlaceOrderScreen = () => {
 
     const fullText = parts.join(', ');
 
+    let finalLat = addrLat;
+    let finalLng = addrLng;
+    if (!Number.isFinite(Number(finalLat)) || !Number.isFinite(Number(finalLng)) || finalLat === null) {
+      const geo = await geocodeAddressFree({
+        address: streetArea.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        pincode: pincode.trim()
+      });
+      if (geo) {
+        finalLat = geo.latitude;
+        finalLng = geo.longitude;
+      }
+    }
+
     const created = addAddress ? addAddress({
       label: newLabel,
       name: newName.trim(),
@@ -230,6 +297,8 @@ export const PlaceOrderScreen = () => {
       city: city.trim(),
       state: state.trim(),
       pincode: pincode.trim(),
+      latitude: finalLat,
+      longitude: finalLng,
       text: fullText
     }) : null;
 
@@ -242,6 +311,14 @@ export const PlaceOrderScreen = () => {
   };
 
   const handleConfirmOrder = async () => {
+    if (isStoreClosed) {
+      Alert.alert('Store Closed / Paused', storeSettings?.operations?.pauseOrdersNotice || 'We are temporarily not taking new orders. Please check back shortly.');
+      return;
+    }
+    if (selectedPayment === 'cod' && isCodExceeded) {
+      Alert.alert('COD Limit Exceeded', `Cash on Delivery is limited to orders up to ₹${maxCodLimit}. Please select UPI payment.`);
+      return;
+    }
     if (isSubmittingRef.current || isPlacingOrder) return;
     isSubmittingRef.current = true;
     setIsPlacingOrder(true);
@@ -250,10 +327,11 @@ export const PlaceOrderScreen = () => {
       const order = await placeOrder({
         deliveryType: 'delivery',
         address: selectedAddressString,
-        branch: selectedBranch,
+        branch: activeBranch?.name || selectedBranch,
         paymentMethod: selectedPayment,
         deliveryFee,
         deliveryBreakdown: deliveryCalc,
+        distanceKm: estimatedDistanceKm,
         notes,
       });
 
@@ -422,57 +500,79 @@ export const PlaceOrderScreen = () => {
         </Text>
 
         {/* Option 1: UPI Payment */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setSelectedPayment('upi')}
-          className={`p-3.5 rounded-xl border flex-row items-center justify-between mb-3 ${
-            selectedPayment === 'upi' ? 'bg-purple-50/80 border-purple-400' : 'bg-gray-50 border-gray-200'
-          }`}
-        >
-          <View className="flex-row items-center gap-3 flex-1">
-            <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
-              selectedPayment === 'upi' ? 'bg-purple-100 border-purple-300 text-purple-700' : 'bg-white border-gray-200'
-            }`}>
-              <Ionicons name="qr-code-outline" size={18} color={selectedPayment === 'upi' ? '#7C3AED' : '#64748B'} />
+        {allowUpi && (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setSelectedPayment('upi')}
+            className={`p-3.5 rounded-xl border flex-row items-center justify-between mb-3 ${
+              selectedPayment === 'upi' ? 'bg-purple-50/80 border-purple-400' : 'bg-gray-50 border-gray-200'
+            }`}
+          >
+            <View className="flex-row items-center gap-3 flex-1">
+              <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
+                selectedPayment === 'upi' ? 'bg-purple-100 border-purple-300 text-purple-700' : 'bg-white border-gray-200'
+              }`}>
+                <Ionicons name="qr-code-outline" size={18} color={selectedPayment === 'upi' ? '#7C3AED' : '#64748B'} />
+              </View>
+              <View className="flex-col flex-1">
+                <Text className="text-xs font-black text-slate-900">UPI Payment</Text>
+                {storeSettings?.payments?.upiId ? (
+                  <Text className="text-[10px] font-mono text-purple-700 font-bold mt-0.5">
+                    {storeSettings.payments.upiId}
+                  </Text>
+                ) : null}
+              </View>
             </View>
-            <View className="flex-col flex-1">
-              <Text className="text-xs font-black text-slate-900">UPI Payment</Text>
-            </View>
-          </View>
-          <Ionicons
-            name={selectedPayment === 'upi' ? 'radio-button-on' : 'radio-button-off'}
-            size={20}
-            color={selectedPayment === 'upi' ? '#7C3AED' : '#94A3B8'}
-          />
-        </TouchableOpacity>
+            <Ionicons
+              name={selectedPayment === 'upi' ? 'radio-button-on' : 'radio-button-off'}
+              size={20}
+              color={selectedPayment === 'upi' ? '#7C3AED' : '#94A3B8'}
+            />
+          </TouchableOpacity>
+        )}
 
         {/* Option 2: Cash on Delivery */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setSelectedPayment('cod')}
-          className={`p-3.5 rounded-xl border flex-row items-center justify-between ${
-            selectedPayment === 'cod' ? 'bg-pink-50/80 border-pink-400' : 'bg-gray-50 border-gray-200'
-          }`}
-        >
-          <View className="flex-row items-center gap-3 flex-1">
-            <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
-              selectedPayment === 'cod' ? 'bg-pink-100 border-pink-300' : 'bg-white border-gray-200'
-            }`}>
-              <Ionicons name="cash-outline" size={18} color={selectedPayment === 'cod' ? '#D81B60' : '#64748B'} />
+        {allowCod && (
+          <TouchableOpacity
+            activeOpacity={isCodExceeded ? 1 : 0.8}
+            disabled={isCodExceeded}
+            onPress={() => !isCodExceeded && setSelectedPayment('cod')}
+            className={`p-3.5 rounded-xl border flex-row items-center justify-between ${
+              isCodExceeded
+                ? 'bg-gray-100/70 border-gray-200 opacity-60'
+                : (selectedPayment === 'cod' ? 'bg-pink-50/80 border-pink-400' : 'bg-gray-50 border-gray-200')
+            }`}
+          >
+            <View className="flex-row items-center gap-3 flex-1">
+              <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
+                selectedPayment === 'cod' && !isCodExceeded ? 'bg-pink-100 border-pink-300' : 'bg-white border-gray-200'
+              }`}>
+                <Ionicons name="cash-outline" size={18} color={selectedPayment === 'cod' && !isCodExceeded ? '#D81B60' : '#64748B'} />
+              </View>
+              <View className="flex-col flex-1">
+                <Text className="text-xs font-black text-slate-900">Cash on Delivery (COD)</Text>
+                <Text className="text-[10px] font-medium text-slate-500 mt-0.5">
+                  {isCodExceeded
+                    ? `Not available (Orders over ₹${maxCodLimit.toLocaleString('en-IN')})`
+                    : 'Pay in cash upon doorstep delivery'}
+                </Text>
+              </View>
             </View>
-            <View className="flex-col flex-1">
-              <Text className="text-xs font-black text-slate-900">Cash on Delivery (COD)</Text>
-              <Text className="text-[10px] font-medium text-slate-500 mt-0.5">
-                Pay in cash upon doorstep delivery
-              </Text>
-            </View>
+            <Ionicons
+              name={selectedPayment === 'cod' && !isCodExceeded ? 'radio-button-on' : 'radio-button-off'}
+              size={20}
+              color={selectedPayment === 'cod' && !isCodExceeded ? '#D81B60' : '#94A3B8'}
+            />
+          </TouchableOpacity>
+        )}
+
+        {!allowUpi && !allowCod && (
+          <View className="p-3 bg-amber-50 rounded-xl border border-amber-200">
+            <Text className="text-xs text-amber-900 font-bold">
+              Online checkout is currently being updated. Please contact store support.
+            </Text>
           </View>
-          <Ionicons
-            name={selectedPayment === 'cod' ? 'radio-button-on' : 'radio-button-off'}
-            size={20}
-            color={selectedPayment === 'cod' ? '#D81B60' : '#94A3B8'}
-          />
-        </TouchableOpacity>
+        )}
       </View>
 
       {/* Payment Totals Breakdown Card Box */}
@@ -537,12 +637,22 @@ export const PlaceOrderScreen = () => {
         </View>
       </View>
 
+      {/* Store Paused Banner */}
+      {isStoreClosed && (
+        <View className="bg-amber-500 rounded-2xl p-4 mb-4 flex-row items-center gap-2.5 shadow-xs">
+          <Ionicons name="pause-circle" size={20} color="#FFFFFF" />
+          <Text className="flex-1 text-xs font-bold text-white leading-4">
+            {storeSettings?.operations?.pauseOrdersNotice || 'We are temporarily not taking new orders. Please check back shortly.'}
+          </Text>
+        </View>
+      )}
+
       {/* Place Order Button */}
       <TouchableOpacity
         onPress={handleConfirmOrder}
-        disabled={isPlacingOrder}
+        disabled={isPlacingOrder || isStoreClosed}
         className={`rounded-xl py-3.5 px-5 items-center shadow-md mb-6 active:opacity-90 ${
-          isPlacingOrder ? 'bg-[#D81B60]/70' : 'bg-[#D81B60]'
+          isStoreClosed ? 'bg-gray-400' : (isPlacingOrder ? 'bg-[#D81B60]/70' : 'bg-[#D81B60]')
         }`}
       >
         {isPlacingOrder ? (
@@ -554,7 +664,7 @@ export const PlaceOrderScreen = () => {
           </View>
         ) : (
           <Text className="text-xs font-black text-white uppercase tracking-wider">
-            PLACE ORDER • ₹{totalPayable}
+            {isStoreClosed ? 'STORE CURRENTLY PAUSED' : `PLACE ORDER • ₹${totalPayable}`}
           </Text>
         )}
       </TouchableOpacity>

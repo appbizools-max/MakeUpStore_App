@@ -6527,7 +6527,10 @@ export const AdminProvider = ({ children }) => {
         delivery: {
           ...DEFAULT_GENERAL_SETTINGS.delivery,
           ...(generalSettings?.delivery || {}),
-          ...(partialOrFull?.delivery || {})
+          ...(partialOrFull?.delivery || {}),
+          pricingModel: (partialOrFull?.delivery?.pricingModel || generalSettings?.delivery?.pricingModel || 'default_free'),
+          isDefaultFree: (partialOrFull?.delivery?.pricingModel || generalSettings?.delivery?.pricingModel || 'default_free') === 'default_free',
+          isFreeDeliveryAll: (partialOrFull?.delivery?.pricingModel || generalSettings?.delivery?.pricingModel || 'default_free') === 'always_free',
         },
         payments: {
           ...DEFAULT_GENERAL_SETTINGS.payments,
@@ -6550,6 +6553,7 @@ export const AdminProvider = ({ children }) => {
 
       setGeneralSettings(merged);
       setCachedData('salbeau_admin_cache_general_settings', merged);
+      setCachedData('salbeau_store_settings_cache', merged);
 
       // Persist to Supabase brands table as store settings document
       // Multi-tier resilience: try service role (supabaseAdmin) then public (supabase)
@@ -6620,12 +6624,22 @@ export const AdminProvider = ({ children }) => {
         console.warn('Database write notification for store settings:', lastDbError);
       }
 
-      // Signal other windows/tabs (e.g. mobile app preview)
+      // Signal other windows/tabs and same window (e.g. mobile app preview)
       try {
         localStorage.setItem('salbeau_general_settings_sync', JSON.stringify({
           timestamp: Date.now(),
           settings: merged
         }));
+        localStorage.setItem('salbeau_store_settings_cache', JSON.stringify(merged));
+        if (typeof window !== 'undefined' && window.dispatchEvent) {
+          window.dispatchEvent(new CustomEvent('salbeau_general_settings_update', { detail: merged }));
+          try {
+            window.dispatchEvent(new StorageEvent('storage', {
+              key: 'salbeau_general_settings_sync',
+              newValue: JSON.stringify({ timestamp: Date.now(), settings: merged })
+            }));
+          } catch (_) { }
+        }
       } catch (e) { }
 
       return { success: true, data: merged };
@@ -6669,6 +6683,8 @@ export const AdminProvider = ({ children }) => {
         city: branchData.city || '',
         state: branchData.state || '',
         pin_code: branchData.pin_code || '',
+        latitude: branchData.latitude !== '' && branchData.latitude !== null && branchData.latitude !== undefined ? Number(branchData.latitude) : null,
+        longitude: branchData.longitude !== '' && branchData.longitude !== null && branchData.longitude !== undefined ? Number(branchData.longitude) : null,
         contact_number: branchData.contact_number || '',
         manager_name: branchData.manager_name || branchData.contact_person || '',
         manager_id: branchData.manager_id || '',
@@ -6706,6 +6722,8 @@ export const AdminProvider = ({ children }) => {
         city: branchData.city || '',
         state: branchData.state || '',
         pin_code: branchData.pin_code || '',
+        latitude: branchData.latitude !== '' && branchData.latitude !== null && branchData.latitude !== undefined ? Number(branchData.latitude) : null,
+        longitude: branchData.longitude !== '' && branchData.longitude !== null && branchData.longitude !== undefined ? Number(branchData.longitude) : null,
         contact_number: branchData.contact_number || '',
         manager_name: branchData.manager_name || '',
         manager_id: branchData.manager_id || '',

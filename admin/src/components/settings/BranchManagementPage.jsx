@@ -15,6 +15,7 @@ import {
   Building
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import { geocodeAddressFree } from '../../utils/distanceUtils';
 
 export default function BranchManagementPage() {
   const {
@@ -41,12 +42,15 @@ export default function BranchManagementPage() {
   const initialFormState = {
     name: '',
     address: '', // Branch Location
+    latitude: '',
+    longitude: '',
     manager_name: '', // Contact Person Name
     contact_number: '', // Contact Number
     code: '',
     is_active: true
   };
   const [formData, setFormData] = useState(initialFormState);
+  const [geocodingBranch, setGeocodingBranch] = useState(false);
 
   // Filtered branches
   const filteredBranches = useMemo(() => {
@@ -80,6 +84,8 @@ export default function BranchManagementPage() {
     setFormData({
       name: branch.name || '',
       address: branch.address || branch.location || '',
+      latitude: branch.latitude ?? '',
+      longitude: branch.longitude ?? '',
       manager_name: branch.manager_name || branch.contact_person || '',
       contact_number: branch.contact_number || '',
       code: branch.code || '',
@@ -120,9 +126,21 @@ export default function BranchManagementPage() {
       Date.now().toString().slice(-4)
     );
 
+    let resolvedLat = formData.latitude !== '' && formData.latitude !== null ? Number(formData.latitude) : null;
+    let resolvedLng = formData.longitude !== '' && formData.longitude !== null ? Number(formData.longitude) : null;
+    if ((!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLng)) && formData.address.trim()) {
+      const geo = await geocodeAddressFree({ address: formData.address.trim() });
+      if (geo) {
+        resolvedLat = geo.latitude;
+        resolvedLng = geo.longitude;
+      }
+    }
+
     const payload = {
       name: formData.name.trim(),
       address: formData.address.trim(),
+      latitude: resolvedLat,
+      longitude: resolvedLng,
       manager_name: formData.manager_name.trim(),
       contact_number: formData.contact_number.trim(),
       code: autoCode,
@@ -179,14 +197,14 @@ export default function BranchManagementPage() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center shrink-0">
               <Building2 size={22} />
             </div>
             <div>
-              <h1 className="text-xl font-black text-gray-900 tracking-tight">Branch Management</h1>
+              <h1 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Branch Management</h1>
               <p className="text-xs text-gray-500 font-medium">
                 Admin Settings — Configure and manage store branches.
               </p>
@@ -194,10 +212,10 @@ export default function BranchManagementPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 w-full md:w-auto">
           <button
             onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+            className="w-full md:w-auto justify-center px-4 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
           >
             <Plus size={16} />
             <span>Add New Branch</span>
@@ -214,8 +232,8 @@ export default function BranchManagementPage() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[240px] max-w-md">
+      <div className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 w-full sm:min-w-[240px] sm:max-w-md">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
@@ -414,6 +432,63 @@ export default function BranchManagementPage() {
                 />
               </div>
 
+              {/* 2B. Branch Latitude & Longitude (for Haversine Distance Delivery Charges) */}
+              <div className="p-3 rounded-xl bg-pink-50/50 border border-pink-100 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold text-[#831843]">
+                    Branch Coordinates (for km distance calculation)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={geocodingBranch}
+                    onClick={async () => {
+                      setGeocodingBranch(true);
+                      try {
+                        if (formData.address.trim()) {
+                          const geo = await geocodeAddressFree({ address: formData.address.trim() });
+                          if (geo) {
+                            setFormData(prev => ({ ...prev, latitude: geo.latitude, longitude: geo.longitude }));
+                            return;
+                          }
+                        }
+                        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                          navigator.geolocation.getCurrentPosition((pos) => {
+                            setFormData(prev => ({
+                              ...prev,
+                              latitude: Number(pos.coords.latitude.toFixed(6)),
+                              longitude: Number(pos.coords.longitude.toFixed(6))
+                            }));
+                          });
+                        }
+                      } finally {
+                        setGeocodingBranch(false);
+                      }
+                    }}
+                    className="text-[10.5px] font-bold text-[#D81B60] hover:underline cursor-pointer"
+                  >
+                    {geocodingBranch ? 'Detecting...' : 'Auto-Detect Lat/Lng'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={formData.latitude}
+                    onChange={e => setFormData({ ...formData, latitude: e.target.value })}
+                    placeholder="Latitude (e.g. 17.4326)"
+                    className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    value={formData.longitude}
+                    onChange={e => setFormData({ ...formData, longitude: e.target.value })}
+                    placeholder="Longitude (e.g. 78.4071)"
+                    className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+              </div>
+
               {/* 3. Contact Person Name */}
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -444,18 +519,18 @@ export default function BranchManagementPage() {
                 />
               </div>
 
-              <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-gray-100">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 border-t border-gray-100">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto justify-center px-5 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>

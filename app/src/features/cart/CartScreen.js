@@ -87,12 +87,27 @@ export const CartScreen = () => {
 
   const productSavings = Math.max(0, mrpTotal - bagTotal);
   const totalSavings = productSavings;
-  const deliveryFee = getDeliveryFee ? getDeliveryFee(bagTotal) : 0;
-  const isFreeDelivery = deliveryFee === 0;
-  const freeThreshold = Number(storeSettings?.delivery?.freeDeliveryThreshold ?? 499);
+  const rawDelivery = getDeliveryFee ? getDeliveryFee(bagTotal) : 0;
+  const deliveryCalc = typeof rawDelivery === 'object' && rawDelivery !== null ? rawDelivery : { fee: Number(rawDelivery || 0), isFree: Number(rawDelivery || 0) === 0 };
+  const deliveryFee = Number(deliveryCalc?.fee ?? 0);
+  const isFreeDelivery = deliveryCalc?.isFree ?? (deliveryFee === 0);
+  const freeThreshold = Number(storeSettings?.delivery?.freeDeliveryThreshold ?? 500);
   const minOrder = Number(storeSettings?.delivery?.minOrderAmount ?? 0);
   const isBelowMinOrder = minOrder > 0 && bagTotal < minOrder;
+  const isStoreClosed = storeSettings?.operations?.isAcceptingOrders === false;
   const totalPayable = (bagTotal + deliveryFee);
+
+  const handleProceedToCheckout = () => {
+    if (isStoreClosed) {
+      alert(storeSettings?.operations?.pauseOrdersNotice || 'We are temporarily not taking new orders. Please check back shortly.');
+      return;
+    }
+    if (isBelowMinOrder) {
+      alert(`Minimum order amount is ₹${minOrder}. Please add ₹${minOrder - bagTotal} more to proceed.`);
+      return;
+    }
+    setCurrentScreen('checkout');
+  };
 
   if (cart.length === 0) {
     return (
@@ -422,11 +437,11 @@ export const CartScreen = () => {
         </View>
 
         <TouchableOpacity
-          onPress={() => setCurrentScreen('checkout')}
-          className="bg-[#D81B60] rounded-full py-3.5 px-6 flex-1 ml-4 items-center shadow-md"
+          onPress={handleProceedToCheckout}
+          className={`rounded-full py-3.5 px-6 flex-1 ml-4 items-center shadow-md ${isStoreClosed || isBelowMinOrder ? 'bg-gray-400' : 'bg-[#D81B60]'}`}
         >
           <Text className="text-xs font-extrabold text-white uppercase tracking-wider">
-            Proceed to Checkout
+            {isStoreClosed ? 'Store Paused' : (isBelowMinOrder ? `Min Order ₹${minOrder}` : 'Proceed to Checkout')}
           </Text>
         </TouchableOpacity>
       </View>

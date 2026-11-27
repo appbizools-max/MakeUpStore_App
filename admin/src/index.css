@@ -166,6 +166,8 @@ input[type="number"] {
     backdrop-filter: none !important;
     overflow: visible !important;
     display: block !important;
+    animation: none !important;
+    transform: none !important;
   }
 
   #printable-receipt-80mm,

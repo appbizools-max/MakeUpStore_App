@@ -3219,7 +3219,7 @@ const AdminDashboard = () => {
           />
 
           {/* Current Active Section Badge on Mobile */}
-          <span className="text-[11px] font-bold text-[#D81B60] bg-white px-2.5 py-1 rounded-full border border-pink-200/50 truncate max-w-[130px]">
+          <span className="hidden min-[380px]:inline-block text-[11px] font-bold text-[#D81B60] bg-white px-2.5 py-1 rounded-full border border-pink-200/50 truncate max-w-[100px] sm:max-w-[130px]">
             {getActiveTabLabel(activeTab)}
           </span>
         </div>
@@ -3266,7 +3266,7 @@ const AdminDashboard = () => {
         }`}>
         {/* Top Header (Shown for standard dashboard tabs) */}
         {activeTab !== 'products/new' && activeTab !== 'products/bulk' && (
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 sm:mb-8">
             <div className="flex items-center gap-3">
               {isSidebarCollapsed && (
                 <button
@@ -3280,7 +3280,7 @@ const AdminDashboard = () => {
                 </button>
               )}
               <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
                   {activeTab === 'dashboard' && 'Dashboard Overview'}
                   {activeTab === 'reports' && 'Reports & Exports'}
                   {activeTab === 'home_banners' && 'Home Screen Banners Manager'}
@@ -3324,29 +3324,31 @@ const AdminDashboard = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              {/* Manual Refresh Button (Admin Stays Calm) */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+              {/* Manual Refresh Button (Desktop - Mobile has one in sticky top header) */}
               <button
                 type="button"
                 onClick={() => refreshData && refreshData()}
                 title="Refresh Admin Data"
-                className="px-3.5 py-2 rounded-xl border border-pink-200 bg-white hover:bg-pink-50 text-gray-700 hover:text-[#D81B60] shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
+                className="hidden md:flex px-3.5 py-2 rounded-xl border border-pink-200 bg-white hover:bg-pink-50 text-gray-700 hover:text-[#D81B60] shadow-2xs transition-all cursor-pointer items-center gap-1.5"
               >
                 <RefreshCw size={15} />
                 <span className="text-xs font-bold">Refresh</span>
               </button>
 
-              {/* Notification Bell with Live Alerts, Category Filters & Sound Chime */}
-              <AdminNotificationBell
-                orders={orders}
-                b2bVerifications={b2bVerifications}
-                employeeOperations={employeeOperations}
-                searchRequests={searchRequests}
-                abandonedCarts={abandonedCarts}
-                products={products}
-                navigateToTab={navigateToTab}
-                currentAuthUser={currentAuthUser}
-              />
+              {/* Notification Bell with Live Alerts, Category Filters & Sound Chime (Desktop) */}
+              <div className="hidden md:block">
+                <AdminNotificationBell
+                  orders={orders}
+                  b2bVerifications={b2bVerifications}
+                  employeeOperations={employeeOperations}
+                  searchRequests={searchRequests}
+                  abandonedCarts={abandonedCarts}
+                  products={products}
+                  navigateToTab={navigateToTab}
+                  currentAuthUser={currentAuthUser}
+                />
+              </div>
 
               {/* Customer Search Requests Quick Button with Live Counter Badge */}
               <button
@@ -7524,7 +7526,7 @@ const AdminDashboard = () => {
           {/* View Invoice Modal */}
           {isInvoiceModalOpen && selectedInvoiceOrder && (
             <div className="receipt-print-overlay fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="receipt-print-overlay bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+              <div className="receipt-print-overlay bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-2xl p-5 sm:p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
                 <div className="print:hidden">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100">
                   <div className="flex items-center gap-2">
@@ -7549,29 +7551,29 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="bg-white p-4 rounded-2xl border border-pink-100/70 mb-4 text-xs space-y-2">
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Customer Name:</span>
                     <span className="font-extrabold text-gray-900">{selectedInvoiceOrder.userName} ({selectedInvoiceOrder.userRole})</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Contact Phone:</span>
                     <span className="font-bold text-gray-800">{selectedInvoiceOrder.phone || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Boulevard Branch:</span>
-                    <span className="font-bold text-gray-800">{selectedInvoiceOrder.branch}</span>
+                    <span className="font-bold text-gray-800">{selectedInvoiceOrder.branch || selectedInvoiceOrder.branchName || 'Salbeau Main Store'}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Order Date & Time:</span>
                     <span className="font-bold text-gray-800">{selectedInvoiceOrder.placedAt || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Fulfillment Type:</span>
                     <span className="font-extrabold text-[#D81B60]">
                       {selectedInvoiceOrder.deliveryType === 'delivery' ? '🚚 Home Delivery' : '🛍️ Store Pickup'}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Payment Status (COD):</span>
                     <PaymentStatusSelector
                       order={selectedInvoiceOrder}
@@ -7590,15 +7592,15 @@ const AdminDashboard = () => {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-pink-100 overflow-hidden mb-4">
+                <div className="rounded-xl border border-pink-100 overflow-x-auto mb-4">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-white text-gray-900 uppercase font-black text-[10px]">
+                    <thead className="bg-[#FFF5F8] text-gray-900 uppercase font-black text-[10px] border-b border-pink-100">
                       <tr>
-                        <th className="py-2.5 px-3">Item Description</th>
-                        <th className="py-2.5 px-3 text-center">Status</th>
-                        <th className="py-2.5 px-3 text-center">Qty</th>
-                        <th className="py-2.5 px-3 text-right">Unit Price</th>
-                        <th className="py-2.5 px-3 text-right">Line Total</th>
+                        <th className="py-2.5 px-2.5">Item Description</th>
+                        <th className="py-2.5 px-2 text-center whitespace-nowrap">Status</th>
+                        <th className="py-2.5 px-2 text-center whitespace-nowrap">Qty</th>
+                        <th className="py-2.5 px-2 text-right whitespace-nowrap">Unit Price</th>
+                        <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Line Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -7614,13 +7616,20 @@ const AdminDashboard = () => {
 
                           return (
                             <tr key={idx} className="hover:bg-gray-50/50">
-                              <td className="p-3 font-bold text-gray-900">
+                              <td className="px-2.5 py-2.5 font-bold text-gray-900">
                                 {item.product?.name || 'Cosmetics Item'}
+                                {(item.shadeName || item.variantName || item.selectedShade || item.sku || item.product?.sku) && (
+                                  <div className="text-[10px] text-gray-500 font-medium mt-0.5">
+                                    {item.shadeName || item.variantName || item.selectedShade ? `Shade: ${item.shadeName || item.variantName || item.selectedShade}` : ''}
+                                    {(item.shadeName || item.variantName || item.selectedShade) && (item.sku || item.product?.sku) ? ' • ' : ''}
+                                    {(item.sku || item.product?.sku) ? `SKU: ${item.sku || item.product?.sku}` : ''}
+                                  </div>
+                                )}
                                 {item.rejectionReason && (
                                   <div className="text-[10px] text-rose-600 font-normal">Reason: {item.rejectionReason}</div>
                                 )}
                               </td>
-                              <td className="p-3 text-center">
+                              <td className="px-2 py-2.5 text-center whitespace-nowrap">
                                 <select
                                   value={itemStatus}
                                   onChange={(e) => {
@@ -7646,9 +7655,9 @@ const AdminDashboard = () => {
                                   <option value="cancelled">Cancelled by Customer</option>
                                 </select>
                               </td>
-                              <td className="p-3 text-center font-bold text-gray-700">{item.quantity}</td>
-                              <td className="p-3 text-right font-medium text-gray-700">₹{item.unitPrice}</td>
-                              <td className="p-3 text-right font-extrabold text-[#D81B60]">₹{item.quantity * item.unitPrice}</td>
+                              <td className="px-2 py-2.5 text-center font-bold text-gray-700 whitespace-nowrap">{item.quantity}</td>
+                              <td className="px-2 py-2.5 text-right font-medium text-gray-700 whitespace-nowrap">₹{item.unitPrice}</td>
+                              <td className="px-2.5 py-2.5 text-right font-extrabold text-[#D81B60] whitespace-nowrap">₹{item.quantity * item.unitPrice}</td>
                             </tr>
                           );
                         })
@@ -7684,16 +7693,298 @@ const AdminDashboard = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col-reverse sm:flex-row items-center gap-3">
                   <button
                     onClick={() => setIsInvoiceModalOpen(false)}
-                    className="w-1/3 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer"
+                    className="w-full sm:w-1/3 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer text-center justify-center"
                   >
                     Close
                   </button>
                   <button
-                    onClick={() => window.print()}
-                    className="w-2/3 bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white py-2.5 rounded-xl font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer text-xs"
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('printable-receipt-80mm');
+                      if (!el) {
+                        window.print();
+                        return;
+                      }
+                      const iframe = document.createElement('iframe');
+                      iframe.style.position = 'fixed';
+                      iframe.style.right = '0';
+                      iframe.style.bottom = '0';
+                      iframe.style.width = '80mm';
+                      iframe.style.height = '297mm';
+                      iframe.style.border = '0';
+                      iframe.style.opacity = '0';
+                      iframe.style.pointerEvents = 'none';
+                      document.body.appendChild(iframe);
+
+                      const doc = iframe.contentWindow?.document;
+                      if (!doc) {
+                        document.body.removeChild(iframe);
+                        window.print();
+                        return;
+                      }
+
+                      doc.open();
+                      doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Receipt ${selectedInvoiceOrder?.id || ''}</title>
+  <style>
+    @page { size: 80mm 297mm; margin: 3mm 4mm; }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      width: 72mm;
+      margin: 0;
+      padding: 0;
+      background: #FFFFFF;
+      color: #1F2937;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+    .receipt-shell {
+      width: 72mm;
+      background: #FFFFFF;
+      border: 1px solid #FCE4EC;
+      border-top: 3px solid #D81B60;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .receipt-header {
+      background: #FFF5F8;
+      padding: 10px 8px 8px;
+      text-align: center;
+      border-bottom: 1px solid #FCE4EC;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #D81B60;
+      text-transform: uppercase;
+    }
+    .brand-sub {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #831843;
+      margin-top: 2px;
+    }
+    .branch-tag {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid #FBCFE8;
+      color: #BE185D;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .receipt-section {
+      padding: 7px 8px;
+      border-bottom: 1px dashed #F9A8D4;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 3px;
+      font-size: 9.5px;
+    }
+    .meta-label {
+      color: #6B7280;
+      font-weight: 600;
+      shrink: 0;
+    }
+    .meta-val {
+      color: #111827;
+      font-weight: 700;
+      text-align: right;
+    }
+    .pay-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #FDF2F8;
+      border: 1px solid #FBCFE8;
+      color: #D81B60;
+      font-weight: 800;
+      font-size: 8.5px;
+      text-transform: uppercase;
+    }
+    .address-box {
+      margin-top: 5px;
+      padding: 5px 6px;
+      background: #FFF9FB;
+      border: 1px solid #FCE4EC;
+      border-radius: 4px;
+      font-size: 9px;
+      color: #374151;
+      line-height: 1.35;
+    }
+    .items-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 8px;
+      background: #D81B60;
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .item-row {
+      padding: 5px 8px;
+      border-bottom: 1px dashed #FCE4EC;
+    }
+    .item-row:last-child {
+      border-bottom: none;
+    }
+    .item-name {
+      font-size: 9.8px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .item-sub {
+      font-size: 8.5px;
+      color: #9D174D;
+      margin-top: 1px;
+    }
+    .item-price-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: #4B5563;
+      margin-top: 2px;
+    }
+    .item-total {
+      font-weight: 800;
+      color: #111827;
+    }
+    .totals-box {
+      background: #FFF5F8;
+      padding: 7px 8px;
+      border-top: 1px solid #FCE4EC;
+      border-bottom: 1px solid #FCE4EC;
+    }
+    .total-grand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1.5px solid #D81B60;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #D81B60;
+    }
+    .receipt-footer {
+      padding: 8px;
+      text-align: center;
+      font-size: 8.5px;
+      color: #6B7280;
+    }
+    .thank-you {
+      margin-top: 3px;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #D81B60;
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt-shell">
+    <div class="receipt-header">
+      <div class="brand-title">SALBEAU COSMETICS</div>
+      <div class="brand-sub">Pure Order Based Beauty Store</div>
+      ${selectedInvoiceOrder.branch ? `<div class="branch-tag">${selectedInvoiceOrder.branch}</div>` : ''}
+    </div>
+
+    <div class="receipt-section">
+      <div class="meta-row"><span class="meta-label">Order ID</span><span class="meta-val">${selectedInvoiceOrder.id || 'N/A'}</span></div>
+      <div class="meta-row"><span class="meta-label">Date</span><span class="meta-val">${selectedInvoiceOrder.placedAt || 'N/A'}</span></div>
+      <div class="meta-row"><span class="meta-label">Customer</span><span class="meta-val">${selectedInvoiceOrder.userName || ''} (${selectedInvoiceOrder.userRole || 'General'})</span></div>
+      <div class="meta-row"><span class="meta-label">Phone</span><span class="meta-val">${selectedInvoiceOrder.phone || 'N/A'}</span></div>
+      <div class="meta-row"><span class="meta-label">Order Type</span><span class="meta-val">${selectedInvoiceOrder.deliveryType === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span></div>
+      <div class="meta-row"><span class="meta-label">Payment</span><span class="pay-badge">${selectedInvoiceOrder.paymentStatus || selectedInvoiceOrder.internalStatus || 'COD'}</span></div>
+      ${selectedInvoiceOrder.deliveryType === 'delivery' && selectedInvoiceOrder.deliveryAddress
+        ? `<div class="address-box"><strong>Delivery Address:</strong> ${selectedInvoiceOrder.deliveryAddress}</div>`
+        : ''}
+    </div>
+
+    <div class="items-bar">
+      <span>Item / Shade</span>
+      <span>Amount</span>
+    </div>
+
+    <div>
+      ${selectedInvoiceOrder.items && selectedInvoiceOrder.items.length > 0
+        ? selectedInvoiceOrder.items.map((item, idx) => {
+            const shade = item.shadeName || item.variantName || item.selectedShade;
+            const sku = item.sku || item.product?.sku;
+            const qty = Number(item.quantity) || 1;
+            const price = Number(item.unitPrice) || 0;
+            return `
+              <div class="item-row">
+                <div class="item-name">${idx + 1}. ${item.product?.name || 'Cosmetics Item'}</div>
+                ${(shade || sku) ? `<div class="item-sub">${shade ? `Shade: ${shade}` : ''}${shade && sku ? ' • ' : ''}${sku ? `SKU: ${sku}` : ''}</div>` : ''}
+                <div class="item-price-row">
+                  <span>${qty} × ₹${price}</span>
+                  <span class="item-total">₹${qty * price}</span>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="item-row">
+            <div class="item-name">1. ${selectedInvoiceOrder.itemDescription || 'Cosmetics Package'}</div>
+            <div class="item-price-row">
+              <span>1 × ₹${selectedInvoiceOrder.totalAmount}</span>
+              <span class="item-total">₹${selectedInvoiceOrder.totalAmount}</span>
+            </div>
+          </div>
+        `}
+    </div>
+
+    <div class="totals-box">
+      <div class="meta-row"><span class="meta-label">Subtotal</span><span class="meta-val">₹${selectedInvoiceOrder.totalAmount}</span></div>
+      <div class="meta-row"><span class="meta-label">GST / Tax (Included)</span><span class="meta-val">₹0.00</span></div>
+      <div class="meta-row" style="margin-bottom:0;"><span class="meta-label">Delivery / Handling</span><span class="meta-val" style="color:#059669;">FREE</span></div>
+      <div class="total-grand">
+        <span>TOTAL PAYABLE</span>
+        <span>₹${selectedInvoiceOrder.totalAmount}</span>
+      </div>
+    </div>
+
+    <div class="receipt-footer">
+      <div>* Opened or used cosmetics are non-returnable.</div>
+      <div class="thank-you">Thank you for shopping with Salbeau! ✨</div>
+    </div>
+  </div>
+</body>
+</html>`);
+                      doc.close();
+
+                      setTimeout(() => {
+                        try {
+                          iframe.contentWindow?.focus();
+                          iframe.contentWindow?.print();
+                        } finally {
+                          setTimeout(() => {
+                            if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+                          }, 1500);
+                        }
+                      }, 150);
+                    }}
+                    className="w-full sm:w-2/3 bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white py-2.5 rounded-xl font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer text-xs"
                   >
                     <Printer size={15} /> Print 80mm Receipt
                   </button>

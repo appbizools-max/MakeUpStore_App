@@ -862,16 +862,16 @@ export default function BannerManagementPage({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 items-center pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 items-center pt-1">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Display Order</label>
                     <input type="number" min={1} value={formData.displayOrder} onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) || 1 })} className="w-full border border-pink-100 rounded-xl px-3 py-1.5" />
                   </div>
-                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-4 cursor-pointer">
+                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-1 sm:pt-4 cursor-pointer">
                     <input type="checkbox" checked={formData.autoplay} onChange={(e) => setFormData({ ...formData, autoplay: e.target.checked })} />
                     Autoplay Carousel
                   </label>
-                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-4 cursor-pointer">
+                  <label className="flex items-center gap-2 font-bold text-gray-700 pt-1 sm:pt-4 cursor-pointer">
                     <input type="checkbox" checked={formData.showPagination} onChange={(e) => setFormData({ ...formData, showPagination: e.target.checked })} />
                     Show Pagination
                   </label>
@@ -880,20 +880,20 @@ export default function BannerManagementPage({
             </div>
 
             {/* Footer: Save Draft -> Preview -> Publish */}
-            <div className="px-6 py-4 border-t border-pink-100 bg-[#FFF5F8]/60 flex items-center justify-between gap-2">
+            <div className="px-4 sm:px-6 py-4 border-t border-pink-100 bg-[#FFF5F8]/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <button
                 type="button"
                 onClick={() => setPreviewAudience(formData.audience === 'b2b' ? 'salon' : 'general')}
-                className="px-3.5 py-2 rounded-xl border border-pink-200 bg-white text-[#D81B60] text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-pink-200 bg-white text-[#D81B60] text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Smartphone size={14} /> Preview
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => handleSaveBanner('draft')}
-                  className="px-4 py-2 rounded-xl border border-pink-200 bg-white text-gray-700 text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial px-4 py-2 rounded-xl border border-pink-200 bg-white text-gray-700 text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Save size={14} /> Save Draft
                 </button>
@@ -901,7 +901,7 @@ export default function BannerManagementPage({
                   type="button"
                   disabled={isSaving}
                   onClick={() => handleSaveBanner('published')}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial px-5 py-2 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Send size={14} /> {isSaving ? 'Publishing...' : 'Publish Banner'}
                 </button>

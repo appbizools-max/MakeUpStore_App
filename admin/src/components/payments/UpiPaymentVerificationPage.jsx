@@ -415,7 +415,7 @@ export default function UpiPaymentVerificationPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full min-w-[980px] text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-gray-50/90 text-gray-500 font-extrabold uppercase text-[10.5px] border-b border-gray-200 tracking-wider">
                   <th className="py-3.5 px-4">Order ID & Status</th>

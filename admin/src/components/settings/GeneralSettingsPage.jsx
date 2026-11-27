@@ -286,14 +286,14 @@ export default function GeneralSettingsPage() {
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto animate-fade-in pb-12">
       {/* ── HEADER BANNER ── */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl border border-gray-200/80 p-4 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center font-bold shrink-0">
               <SlidersHorizontal size={22} />
             </div>
             <div>
-              <h1 className="text-xl font-black text-gray-900 tracking-tight">General Settings</h1>
+              <h1 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">General Settings</h1>
               <p className="text-xs text-gray-500 font-medium">
                 Store Configuration, Global Rules, Delivery Rates, UPI Credentials & App Broadcasts
               </p>
@@ -301,11 +301,11 @@ export default function GeneralSettingsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <button
             type="button"
             onClick={handleResetToDefault}
-            className="px-3.5 py-2 text-xs font-bold text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-initial justify-center px-3.5 py-2 text-xs font-bold text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw size={14} />
             <span>Reset Defaults</span>
@@ -315,7 +315,7 @@ export default function GeneralSettingsPage() {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="flex-1 sm:flex-initial justify-center px-5 py-2.5 bg-[#D81B60] hover:bg-[#a63965] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             {isSaving ? (
               <>
@@ -414,7 +414,7 @@ export default function GeneralSettingsPage() {
       </div>
 
       {/* ── TAB CONTENT CONTAINERS ── */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 p-6 md:p-8 shadow-sm">
+      <div className="bg-white rounded-3xl border border-gray-200/80 p-4 sm:p-6 md:p-8 shadow-sm">
         {/* 1. STORE IDENTITY TAB */}
         {activeTab === 'store_info' && (
           <div className="space-y-6 max-w-3xl">
@@ -741,7 +741,7 @@ export default function GeneralSettingsPage() {
 
                     <div className="bg-white p-3.5 rounded-xl border border-gray-200">
                       <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                        Base Free Distance (km)
+                        Free Distance (km)
                       </label>
                       <div className="relative">
                         <input
@@ -753,7 +753,7 @@ export default function GeneralSettingsPage() {
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-xs font-extrabold text-gray-900 outline-none focus:border-[#D81B60]"
                         />
                       </div>
-                      <p className="text-[10px] text-gray-400 mt-1">Covered in base fee</p>
+                      <p className="text-[10px] text-gray-400 mt-1">Free / base km radius</p>
                     </div>
 
                     <div className="bg-white p-3.5 rounded-xl border border-gray-200">
@@ -949,10 +949,10 @@ export default function GeneralSettingsPage() {
             </div>
 
             {/* ── Interactive Live Customer Checkout Bill Simulator ── */}
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 text-white shadow-lg space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-700/80 pb-3">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 text-white shadow-lg space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-700/80 pb-3 gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#D81B60] flex items-center justify-center text-white font-bold">
+                  <div className="w-7 h-7 rounded-lg bg-[#D81B60] flex items-center justify-center text-white font-bold shrink-0">
                     <Calculator size={16} />
                   </div>
                   <div>
@@ -960,7 +960,7 @@ export default function GeneralSettingsPage() {
                     <p className="text-[10px] text-gray-300">Test how the customer mobile app calculates delivery fees in real-time</p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-pink-500/20 text-pink-300 border border-pink-500/30">
+                <span className="self-start sm:self-auto px-2.5 py-1 rounded-full text-[10px] font-black bg-pink-500/20 text-pink-300 border border-pink-500/30 whitespace-nowrap">
                   Realtime Preview
                 </span>
               </div>
@@ -1026,12 +1026,12 @@ export default function GeneralSettingsPage() {
                       <span className="font-bold font-mono">₹{simCartValue}</span>
                     </div>
 
-                    <div className="flex justify-between items-center text-xs">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-gray-400 font-medium">Delivery Charge:</span>
                         <span className="text-[10px] text-gray-400">({simResult.detailText})</span>
                       </div>
-                      <span className={`font-bold font-mono ${simResult.isFree ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      <span className={`font-bold font-mono self-start sm:self-auto ${simResult.isFree ? 'text-emerald-400' : 'text-amber-400'}`}>
                         {simResult.isFree ? 'FREE' : `₹${simResult.fee}`}
                       </span>
                     </div>
@@ -1222,10 +1222,10 @@ export default function GeneralSettingsPage() {
             </div>
 
             {/* Store Open / Closed Toggle */}
-            <div className={`p-5 rounded-2xl border transition-all ${currentData?.storeOpen !== false ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/60 border-amber-300'
+            <div className={`p-4 sm:p-5 rounded-2xl border transition-all ${currentData?.storeOpen !== false ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/60 border-amber-300'
               }`}>
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0 pr-3">
                   <h3 className="text-sm font-black text-gray-900">Accepting Customer Orders</h3>
                   <p className="text-[11px] text-gray-600 font-medium mt-0.5">
                     {currentData?.storeOpen !== false
@@ -1237,15 +1237,15 @@ export default function GeneralSettingsPage() {
                   type="checkbox"
                   checked={currentData?.storeOpen !== false}
                   onChange={e => handleChange('storeOpen', e.target.checked)}
-                  className="w-6 h-6 accent-emerald-600 cursor-pointer"
+                  className="w-6 h-6 accent-emerald-600 cursor-pointer shrink-0"
                 />
               </div>
             </div>
 
             {/* Live Broadcast Announcement Banner */}
-            <div className="p-5 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
+            <div className="p-4 sm:p-5 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0 pr-3">
                   <h3 className="text-sm font-black text-gray-900">Broadcast Announcement Banner</h3>
                   <p className="text-[11px] text-gray-500 font-medium">
                     Displays an alert ribbon across the top of the mobile home screen.
@@ -1255,7 +1255,7 @@ export default function GeneralSettingsPage() {
                   type="checkbox"
                   checked={currentData?.announcement?.enabled === true}
                   onChange={e => handleNestedChange('announcement', 'enabled', e.target.checked)}
-                  className="w-5 h-5 accent-[#D81B60] cursor-pointer"
+                  className="w-5 h-5 accent-[#D81B60] cursor-pointer shrink-0"
                 />
               </div>
 

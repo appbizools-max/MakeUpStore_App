@@ -337,6 +337,19 @@ export const CustomerUpiPaymentStatusScreen = () => {
 
               {/* Store Official UPI ID Display */}
               <View className="pt-3 border-t border-stone-200">
+                {storeSettings?.payments?.upiQrCodeUrl ? (
+                  <View className="items-center justify-center p-3 bg-white rounded-xl border border-purple-200 mb-2.5 shadow-2xs">
+                    <Image
+                      source={{ uri: storeSettings.payments.upiQrCodeUrl }}
+                      style={{ width: 140, height: 140 }}
+                      resizeMode="contain"
+                    />
+                    <Text className="text-[10px] font-black text-purple-900 mt-1.5">
+                      Scan Official Standee QR to Pay
+                    </Text>
+                  </View>
+                ) : null}
+
                 <View className="p-3 bg-purple-50 rounded-xl border border-purple-200 mb-2">
                   <View className="flex-row items-center justify-between mb-1.5">
                     <Text className="text-[11px] font-bold text-stone-500">Official UPI ID (VPA):</Text>

@@ -52,7 +52,7 @@ export function calculateDeliveryCharge({
   const delivery = config?.delivery || config || DEFAULT_DELIVERY_CONFIG;
   const model = delivery.pricingModel || (delivery.isDefaultFree ? 'default_free' : 'order_value');
   const amount = Math.max(0, Number(orderAmount || 0));
-  const distance = Math.max(0.5, Number(distanceKm || 5));
+  const distance = Math.max(0, Number(distanceKm ?? 0));
 
   // Option 1 & 5: Free Delivery for all orders OR Default Free Delivery active
   if (
