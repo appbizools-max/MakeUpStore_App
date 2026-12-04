@@ -15,6 +15,7 @@ export const CartScreen = () => {
     clearCart,
     userRole,
     getRolePrice,
+    getCartItemUnitPrice,
     setCurrentScreen,
     activeProducts,
     recommendationConfig,
@@ -76,14 +77,16 @@ export const CartScreen = () => {
 
     for (const item of cart) {
       count += item.quantity;
-      const rolePrice = getRolePrice(item.product, userRole, item.shade, item.quantity);
+      const rolePrice = typeof getCartItemUnitPrice === 'function'
+        ? getCartItemUnitPrice(item)
+        : getRolePrice(item.product, userRole, item.shade, item.quantity);
       const originalMrp = item.product.mrp > rolePrice ? item.product.mrp : Math.round(item.product.mrp * 1.25);
       mrp += (originalMrp * item.quantity);
       bag += (rolePrice * item.quantity);
     }
 
     return { totalItemCount: count, mrpTotal: mrp, bagTotal: bag };
-  }, [cart, userRole, getRolePrice]);
+  }, [cart, userRole, getRolePrice, getCartItemUnitPrice]);
 
   const productSavings = Math.max(0, mrpTotal - bagTotal);
   const totalSavings = productSavings;
@@ -177,7 +180,9 @@ export const CartScreen = () => {
         {cart.map((item) => {
           const { product, quantity, shade } = item;
           const cartItemId = item.id || (shade ? `${product.id}_${shade.id || shade.name}` : product.id);
-          const rolePrice = getRolePrice(product, userRole, shade, quantity);
+          const rolePrice = typeof getCartItemUnitPrice === 'function'
+            ? getCartItemUnitPrice(item)
+            : getRolePrice(product, userRole, shade, quantity);
           const shadeMrp = shade?.mrp || shade?.priceOverride || product.mrp;
           const originalMrp = shadeMrp > rolePrice ? shadeMrp : Math.round(shadeMrp * 1.25);
           const isRealShade = shade && shade.name && !['default', 'default shade', 'standard', 'standard formulation', 'n/a', 'non-shade', 'n/a (non-shade)', 'default variant'].includes(String(shade.name).trim().toLowerCase());

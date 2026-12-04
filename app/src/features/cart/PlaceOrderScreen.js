@@ -19,6 +19,7 @@ export const PlaceOrderScreen = () => {
     goBack,
     userRole,
     getRolePrice,
+    getCartItemUnitPrice,
     getDeliveryFee,
     storeSettings,
     setCurrentUpiOrder
@@ -148,14 +149,16 @@ export const PlaceOrderScreen = () => {
       const qty = item.quantity || 1;
       count += qty;
       const originalMrp = Number(item.shade?.mrp || item.product?.mrp || 0);
-      const rolePrice = (typeof getRolePrice === 'function' && item.product)
-        ? getRolePrice(item.product, userRole, item.shade, qty)
-        : (item.product?.generalPrice || item.product?.mrp || 0);
+      const rolePrice = typeof getCartItemUnitPrice === 'function' && item.product
+        ? getCartItemUnitPrice(item)
+        : ((typeof getRolePrice === 'function' && item.product)
+          ? getRolePrice(item.product, userRole, item.shade, qty)
+          : (item.product?.generalPrice || item.product?.mrp || 0));
       mrp += (originalMrp * qty);
       total += (rolePrice * qty);
     }
     return { totalItemCount: count, mrpTotal: mrp, bagTotal: total };
-  }, [cart, userRole, getRolePrice]);
+  }, [cart, userRole, getRolePrice, getCartItemUnitPrice]);
 
   // Active address object or fallback string
   const activeAddr = addresses.find(a => a.id === selectedAddressId) || addresses[0] || null;
@@ -478,9 +481,11 @@ export const PlaceOrderScreen = () => {
             const quantity = item.quantity || 1;
             const shade = item.shade;
             const itemId = item.id || (shade ? `${product.id || idx}_${shade.id || shade.name}` : (product.id || idx));
-            const rolePrice = (typeof getRolePrice === 'function' && item.product)
-              ? getRolePrice(product, userRole, shade, quantity)
-              : (product.generalPrice || product.mrp || 0);
+            const rolePrice = typeof getCartItemUnitPrice === 'function' && item.product
+              ? getCartItemUnitPrice(item)
+              : ((typeof getRolePrice === 'function' && item.product)
+                ? getRolePrice(product, userRole, shade, quantity)
+                : (product.generalPrice || product.mrp || 0));
             return (
               <View key={itemId} className="flex-row items-center justify-between py-1 border-b border-gray-100 last:border-b-0">
                 <Text className="text-xs font-semibold text-slate-800 flex-1" numberOfLines={1}>

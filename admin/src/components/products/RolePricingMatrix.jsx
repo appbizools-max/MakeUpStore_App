@@ -195,7 +195,7 @@ export default function RolePricingMatrix({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-pink-100/80 text-[#D81B60] border border-pink-200">
             All 4 Roles Supported
           </span>

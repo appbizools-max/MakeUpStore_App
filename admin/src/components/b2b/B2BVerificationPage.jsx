@@ -1419,34 +1419,60 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                             {/* Thumbnail Preview or Placeholder */}
                             {uploadedDoc ? (
                               <div>
-                                {(uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl || uploadedDoc.path || uploadedDoc.file_path) ? (
-                                  <div
-                                    onClick={async () => {
-                                      const fallback = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl;
-                                      const path = uploadedDoc.path || uploadedDoc.file_path;
-                                      const signedUrl = await getVerificationDocumentSignedUrl(supabase, path || fallback);
-                                      setPreviewImage(signedUrl || fallback);
-                                    }}
-                                    className="w-full h-28 rounded-lg bg-gray-100 overflow-hidden relative group cursor-pointer border border-gray-100 mb-2"
-                                  >
-                                    <img
-                                      src={uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl}
-                                      alt={slot.label}
-                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                      onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.style.display = 'none';
-                                      }}
-                                    />
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
-                                      <Eye size={14} /> Click to enlarge
+                                {(() => {
+                                  const docUrl = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl || '';
+                                  const docPath = uploadedDoc.path || uploadedDoc.file_path;
+                                  const isPdf = uploadedDoc.mime_type === 'application/pdf' ||
+                                    docUrl.toLowerCase().includes('.pdf') ||
+                                    (uploadedDoc.file_name || '').toLowerCase().endsWith('.pdf');
+
+                                  const handleOpenPreview = async () => {
+                                    const signedUrl = await getVerificationDocumentSignedUrl(supabase, docPath || docUrl);
+                                    const finalUrl = signedUrl || docUrl;
+                                    if (finalUrl) {
+                                      setPreviewImage({
+                                        url: finalUrl,
+                                        title: `${slot.label} - ${reviewApplication.business_name || reviewApplication.professional_name || 'Verification'}`,
+                                        isPdf
+                                      });
+                                    }
+                                  };
+
+                                  if (!(docUrl || docPath)) {
+                                    return (
+                                      <div className="w-full h-20 rounded-lg bg-emerald-50/50 flex items-center justify-center text-emerald-700 text-xs mb-2 border border-emerald-100">
+                                        <FileText size={20} />
+                                      </div>
+                                    );
+                                  }
+
+                                  return (
+                                    <div
+                                      onClick={handleOpenPreview}
+                                      className="w-full h-28 rounded-lg bg-gray-100 overflow-hidden relative group cursor-pointer border border-gray-100 mb-2 flex items-center justify-center"
+                                    >
+                                      {isPdf ? (
+                                        <div className="flex flex-col items-center justify-center text-[#D81B60] p-2">
+                                          <FileText size={28} />
+                                          <span className="text-[10px] font-black uppercase mt-1 tracking-wider">PDF Document</span>
+                                        </div>
+                                      ) : (
+                                        <img
+                                          src={docUrl}
+                                          alt={slot.label}
+                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                          onError={(e) => {
+                                            e.target.onerror = null;
+                                            e.target.style.display = 'none';
+                                          }}
+                                        />
+                                      )}
+                                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                                        <Eye size={14} /> {isPdf ? 'View PDF' : 'Click to enlarge'}
+                                      </div>
                                     </div>
-                                  </div>
-                                ) : (
-                                  <div className="w-full h-20 rounded-lg bg-emerald-50/50 flex items-center justify-center text-emerald-700 text-xs mb-2 border border-emerald-100">
-                                    <FileText size={20} />
-                                  </div>
-                                )}
+                                  );
+                                })()}
                                 <div className="text-[11px] font-bold text-gray-800 truncate" title={uploadedDoc.file_name}>
                                   {uploadedDoc.file_name || 'Document File'}
                                 </div>
@@ -2283,27 +2309,58 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
         </div>
       )}
 
-      {/* 7. Image Enlarge Lightbox Modal */}
-      {previewImage && (
-        <div
-          onClick={() => setPreviewImage(null)}
-          className="fixed inset-0 z-70 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
-        >
-          <div className="relative max-w-3xl max-h-[90vh] bg-transparent" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={previewImage}
-              alt="Enlarged Document"
-              className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
-            />
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white text-gray-800 flex items-center justify-center shadow-lg font-bold cursor-pointer"
-            >
-              <X size={18} />
-            </button>
+      {/* 7. Document Preview Lightbox Modal (Supports Images & PDFs) */}
+      {previewImage && (() => {
+        const previewUrl = typeof previewImage === 'string' ? previewImage : (previewImage.url || '');
+        const previewTitle = typeof previewImage === 'object' ? previewImage.title : 'Enlarged Document';
+        const isPdf = (typeof previewImage === 'object' && previewImage.isPdf) || previewUrl.toLowerCase().includes('.pdf');
+
+        return (
+          <div
+            onClick={() => setPreviewImage(null)}
+            className="fixed inset-0 z-70 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+          >
+            <div className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+              <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+                <span className="text-xs font-bold text-gray-800 truncate pr-4">{previewTitle || 'Verification Document'}</span>
+                <div className="flex items-center gap-2">
+                  {previewUrl && (
+                    <a
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1 rounded-lg bg-[#D81B60] text-white text-[11px] font-bold hover:bg-[#AD1457]"
+                    >
+                      Open in New Tab
+                    </a>
+                  )}
+                  <button
+                    onClick={() => setPreviewImage(null)}
+                    className="w-8 h-8 rounded-full bg-gray-200 text-gray-800 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 bg-black/90 flex items-center justify-center p-3 overflow-auto min-h-[60vh]">
+                {isPdf ? (
+                  <iframe
+                    src={previewUrl}
+                    title={previewTitle || 'PDF Document'}
+                    className="w-full h-[75vh] bg-white rounded-lg"
+                  />
+                ) : (
+                  <img
+                    src={previewUrl}
+                    alt={previewTitle || 'Enlarged Document'}
+                    className="max-w-full max-h-[78vh] object-contain rounded-xl"
+                  />
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

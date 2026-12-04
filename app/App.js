@@ -79,6 +79,12 @@ const MainShell = () => {
     navigationHistory = [],
     goBack,
   } = useApp();
+  const [fontTimeoutPassed, setFontTimeoutPassed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setFontTimeoutPassed(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+
   const lastBackPressTimeRef = useRef(0);
 
   useEffect(() => {
@@ -249,12 +255,8 @@ const MainShell = () => {
     );
   };
 
-  if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      </View>
-    );
+  if (!fontsLoaded && !fontTimeoutPassed) {
+    return <SplashScreen />;
   }
 
   const hideBottomNav =

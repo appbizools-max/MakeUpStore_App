@@ -96,10 +96,13 @@ export const storage = {
       return memoryCache.get(key);
     }
 
-    // 2. Official @react-native-async-storage/async-storage (fast SQLite on Android/iOS)
+    // 2. Official @react-native-async-storage/async-storage (fast SQLite on Android/iOS) with timeout guard
     if (asyncStorageInstance && typeof asyncStorageInstance.getItem === 'function') {
       try {
-        const val = await asyncStorageInstance.getItem(key);
+        const val = await Promise.race([
+          asyncStorageInstance.getItem(key),
+          new Promise(resolve => setTimeout(() => resolve(null), 1500))
+        ]);
         if (val !== null && val !== undefined) {
           memoryCache.set(key, val);
           return val;

@@ -327,19 +327,19 @@ export const PurplleProductCard = React.memo(({
       </View>
 
       {/* 4. PRICE & SELECTED SHADE CART STEPPER / ADD BUTTON */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F3F4F6', height: 36, marginTop: 'auto' }}>
-        <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F3F4F6', minHeight: 36, marginTop: 'auto' }}>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
           {mrp > rolePrice && (
-            <Text style={{ fontSize: 9, fontWeight: '600', color: '#9CA3AF', textDecorationLine: 'line-through' }}>
+            <Text style={{ fontSize: 9, fontWeight: '600', color: '#9CA3AF', textDecorationLine: 'line-through' }} numberOfLines={1}>
               ₹{mrp}
             </Text>
           )}
-          <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827' }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#111827' }} numberOfLines={1}>
             ₹{rolePrice}
           </Text>
         </View>
 
-        <View>
+        <View style={{ flexShrink: 0 }}>
           {currentQty > 0 ? (
             <View
               style={{

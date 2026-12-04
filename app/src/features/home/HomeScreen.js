@@ -7,7 +7,7 @@ import {
   Image,
   Platform,
   RefreshControl,
-  Dimensions,
+  useWindowDimensions,
   StatusBar,
   Animated,
   Linking
@@ -23,9 +23,40 @@ import { getSubcategoriesForCategory, findCategoryConfig, CATEGORY_IMAGES } from
 import { PurplleProductCard } from '../../components/PurplleProductCard';
 import { ContinuousBrandScroller } from './components/ContinuousBrandScroller';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const BANNER_WIDTH = Math.min(SCREEN_WIDTH - 32, 600);
-const BANNER_HEIGHT = Math.max(160, Math.round(BANNER_WIDTH * (510 / 1200)));
+// Default promotional banner ratio (1080 x 650 px ≈ 1.66:1)
+const PROMO_ASPECT_RATIO = 1080 / 650;
+
+const ResponsiveBannerImage = ({ uri, defaultRatio = PROMO_ASPECT_RATIO, style = {} }) => {
+  const [ratio, setRatio] = useState(defaultRatio);
+
+  useEffect(() => {
+    if (!uri || typeof uri !== 'string') return;
+    let mounted = true;
+    Image.getSize(
+      uri,
+      (w, h) => {
+        if (mounted && w > 0 && h > 0) {
+          const measured = Math.min(3.2, Math.max(0.6, w / h));
+          setRatio(measured);
+        }
+      },
+      () => {
+        if (mounted) setRatio(defaultRatio);
+      }
+    );
+    return () => { mounted = false; };
+  }, [uri, defaultRatio]);
+
+  return (
+    <View style={[{ width: '100%', aspectRatio: ratio, backgroundColor: '#FFFDF9' }, style]}>
+      <Image
+        source={{ uri }}
+        style={{ width: '100%', height: '100%' }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+};
 
 // Reusable Section Header Component
 const SectionHeader = ({
@@ -505,6 +536,10 @@ const HomeProductCard = React.memo(({
 });
 
 export const HomeScreen = () => {
+  const { width: screenWidth } = useWindowDimensions();
+  const bannerWidth = Math.min(screenWidth - 32, 680);
+  const promoCols = screenWidth >= 768 ? 3 : 2;
+  const promoCardWidth = Math.floor((screenWidth - 32 - (promoCols - 1) * 10) / promoCols);
   const {
     userRole,
     getRolePrice,
@@ -629,10 +664,10 @@ export const HomeScreen = () => {
       const next = (activeSlideRef.current + 1) % displayBanners.length;
       activeSlideRef.current = next;
       setActiveSlide(next);
-      bannerScrollRef.current?.scrollTo({ x: next * (BANNER_WIDTH + 12), animated: true });
+      bannerScrollRef.current?.scrollTo({ x: next * (bannerWidth + 12), animated: true });
     }, 3600);
     return () => clearInterval(timer);
-  }, [displayBanners.length]);
+  }, [displayBanners.length, bannerWidth]);
 
   const handleBannerClick = useCallback((banner) => {
     if (!banner) {
@@ -642,8 +677,19 @@ export const HomeScreen = () => {
     }
     const destType = String(banner.destinationType || 'CATEGORY').toUpperCase();
     const destId = banner.destinationId || banner.categoryId || banner.categoryName || '';
+    const manualSearch = String(banner.searchQuery || '').trim();
+    const bannerCategory = String(banner.categoryName || banner.categoryId || '').trim();
+    const bannerSubcategory = String(banner.subcategoryName || banner.subcategoryId || '').trim();
 
     if (setSearchFilterMode) setSearchFilterMode(null);
+
+    if (manualSearch) {
+      if (setSelectedCategory) setSelectedCategory(bannerCategory || 'All');
+      if (setSelectedSubcategory) setSelectedSubcategory(bannerSubcategory || 'All');
+      if (setGlobalSearchQuery) setGlobalSearchQuery(manualSearch);
+      setCurrentScreen('search');
+      return;
+    }
 
     if (destType === 'PRODUCT' && destId) {
       const targetProd = (activeProducts || []).find(p => String(p.id) === String(destId));
@@ -654,17 +700,30 @@ export const HomeScreen = () => {
         if (setGlobalSearchQuery) setGlobalSearchQuery(banner.title || '');
         setCurrentScreen('search');
       }
-    } else if (destType === 'CATEGORY' && destId) {
-      if (setSelectedCategory) setSelectedCategory(destId);
-      setCurrentScreen('category');
-    } else if (destType === 'SUBCATEGORY' && destId) {
-      if (setGlobalSearchQuery) setGlobalSearchQuery(destId);
+    } else if (destType === 'CATEGORY' && (bannerCategory || destId)) {
+      const targetCat = bannerCategory || destId;
+      if (bannerSubcategory) {
+        if (setSelectedCategory) setSelectedCategory(targetCat);
+        if (setSelectedSubcategory) setSelectedSubcategory(bannerSubcategory);
+        if (setGlobalSearchQuery) setGlobalSearchQuery('');
+        setCurrentScreen('search');
+      } else {
+        if (setSelectedCategory) setSelectedCategory(targetCat);
+        setCurrentScreen('category');
+      }
+    } else if (destType === 'SUBCATEGORY' && (bannerSubcategory || destId)) {
+      const targetSub = bannerSubcategory || destId;
+      if (setSelectedCategory) setSelectedCategory(bannerCategory || 'All');
+      if (setSelectedSubcategory) setSelectedSubcategory(targetSub);
+      if (setGlobalSearchQuery) setGlobalSearchQuery('');
       setCurrentScreen('search');
     } else if (destType === 'BRAND' && destId) {
       if (setSelectedBrand) setSelectedBrand(destId);
       if (setGlobalSearchQuery) setGlobalSearchQuery('');
       setCurrentScreen('search');
     } else if (destType === 'COLLECTION' || destType === 'CAMPAIGN' || destType === 'SEARCH_RESULTS') {
+      if (bannerCategory && setSelectedCategory) setSelectedCategory(bannerCategory);
+      if (bannerSubcategory && setSelectedSubcategory) setSelectedSubcategory(bannerSubcategory);
       if (setGlobalSearchQuery) setGlobalSearchQuery(destId || banner.title || '');
       setCurrentScreen('search');
     } else if (['BOGO', 'SPECIAL_OFFER', 'OFFERS'].includes(destType)) {
@@ -882,7 +941,7 @@ export const HomeScreen = () => {
       ]).start();
 
       // Soft scrolling to center the active category tab
-      const targetScrollX = Math.max(0, layout.x - (SCREEN_WIDTH / 2) + (layout.width / 2));
+      const targetScrollX = Math.max(0, layout.x - (screenWidth / 2) + (layout.width / 2));
       departmentTabsScrollRef.current?.scrollTo({ x: targetScrollX, animated: true });
     }
 
@@ -953,7 +1012,7 @@ export const HomeScreen = () => {
     if (key === currentKey && !hasInitializedCategoryIndicator.current && typeof layout.x === 'number' && typeof layout.width === 'number' && layout.width > 0) {
       moveCategoryIndicator(layout.x, layout.width, false);
       hasInitializedCategoryIndicator.current = true;
-      const targetScrollX = Math.max(0, layout.x - (SCREEN_WIDTH / 2) + (layout.width / 2));
+      const targetScrollX = Math.max(0, layout.x - (screenWidth / 2) + (layout.width / 2));
       categoryTabsScrollRef.current?.scrollTo({ x: targetScrollX, animated: false });
     }
   };
@@ -969,7 +1028,7 @@ export const HomeScreen = () => {
     // 1. Move active tab indicator with spring physics
     if (layout) {
       moveCategoryIndicator(layout.x, layout.width, true);
-      const targetScrollX = Math.max(0, layout.x - (SCREEN_WIDTH / 2) + (layout.width / 2));
+      const targetScrollX = Math.max(0, layout.x - (screenWidth / 2) + (layout.width / 2));
       categoryTabsScrollRef.current?.scrollTo({ x: targetScrollX, animated: true });
     }
 
@@ -1713,20 +1772,20 @@ export const HomeScreen = () => {
               ref={bannerScrollRef}
               horizontal
               pagingEnabled={false}
-              snapToInterval={BANNER_WIDTH + 12}
+              snapToInterval={bannerWidth + 12}
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 16 }}
               onScroll={(e) => {
                 const offsetX = e.nativeEvent.contentOffset.x;
-                const idx = Math.round(offsetX / (BANNER_WIDTH + 12));
+                const idx = Math.round(offsetX / (bannerWidth + 12));
                 if (idx !== activeSlide && idx >= 0 && idx < displayBanners.length) {
                   setActiveSlide(idx);
                 }
               }}
               onMomentumScrollEnd={(e) => {
                 const offsetX = e.nativeEvent.contentOffset.x;
-                const idx = Math.round(offsetX / (BANNER_WIDTH + 12));
+                const idx = Math.round(offsetX / (bannerWidth + 12));
                 if (idx >= 0 && idx < displayBanners.length) {
                   activeSlideRef.current = idx;
                   setActiveSlide(idx);
@@ -1744,8 +1803,7 @@ export const HomeScreen = () => {
                     activeOpacity={0.92}
                     onPress={() => handleBannerClick(banner)}
                     style={{
-                      width: BANNER_WIDTH,
-                      height: BANNER_HEIGHT,
+                      width: bannerWidth,
                       marginRight: 12,
                       borderRadius: 18,
                       borderWidth: 1.2,
@@ -1759,11 +1817,7 @@ export const HomeScreen = () => {
                       elevation: 3,
                     }}
                   >
-                    <Image
-                      source={{ uri: imgUri }}
-                      style={{ width: '100%', height: '100%' }}
-                      resizeMode="cover"
-                    />
+                    <ResponsiveBannerImage uri={imgUri} defaultRatio={PROMO_ASPECT_RATIO} />
                   </TouchableOpacity>
                 );
               })}
@@ -1818,8 +1872,7 @@ export const HomeScreen = () => {
                   activeOpacity={0.9}
                   onPress={() => handleBannerClick(b)}
                   style={{
-                    width: (SCREEN_WIDTH - 42) / 2,
-                    aspectRatio: 1.05,
+                    width: promoCardWidth,
                     borderRadius: 16,
                     overflow: 'hidden',
                     borderWidth: 1,
@@ -1832,7 +1885,7 @@ export const HomeScreen = () => {
                     elevation: 2
                   }}
                 >
-                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -1959,8 +2012,7 @@ export const HomeScreen = () => {
                   activeOpacity={0.9}
                   onPress={() => handleBannerClick(b)}
                   style={{
-                    width: 136,
-                    aspectRatio: 0.78,
+                    width: 152,
                     borderRadius: 16,
                     overflow: 'hidden',
                     borderWidth: 1.2,
@@ -1973,7 +2025,7 @@ export const HomeScreen = () => {
                     elevation: 2
                   }}
                 >
-                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -2047,27 +2099,26 @@ export const HomeScreen = () => {
             </Text>
             <View style={{ paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {bannersByLayer.small_promo.map((b, i) => (
-                <TouchableOpacity
-                  key={b.id || `sm_${i}`}
-                  activeOpacity={0.9}
-                  onPress={() => handleBannerClick(b)}
-                  style={{
-                    width: (SCREEN_WIDTH - 42) / 2,
-                    aspectRatio: 2.1,
-                    borderRadius: 14,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: '#F8BBD0',
-                    backgroundColor: '#FFFFFF',
-                    shadowColor: '#D81B60',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.06,
-                    shadowRadius: 3,
-                    elevation: 2
-                  }}
-                >
-                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    key={b.id || `sm_${i}`}
+                    activeOpacity={0.9}
+                    onPress={() => handleBannerClick(b)}
+                    style={{
+                      width: promoCardWidth,
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      borderWidth: 1,
+                      borderColor: '#F8BBD0',
+                      backgroundColor: '#FFFFFF',
+                      shadowColor: '#D81B60',
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.06,
+                      shadowRadius: 3,
+                      elevation: 2
+                    }}
+                  >
+                    <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
+                  </TouchableOpacity>
               ))}
             </View>
           </View>
@@ -2151,7 +2202,6 @@ export const HomeScreen = () => {
                   onPress={() => handleBannerClick(b)}
                   style={{
                     width: '100%',
-                    aspectRatio: 1.35,
                     borderRadius: 18,
                     overflow: 'hidden',
                     borderWidth: 1.2,
@@ -2164,7 +2214,7 @@ export const HomeScreen = () => {
                     elevation: 3
                   }}
                 >
-                  <Image source={{ uri: b.mobileImageUrl || b.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
                 </TouchableOpacity>
               ))}
             </View>

@@ -314,7 +314,7 @@ export const ContinuousBrandScroller = ({
     });
 
     loopAnimRef.current.start(({ finished }) => {
-      if (finished && !isInteractingRef.current && isAppActiveRef.current) {
+      if (finished && !isInteractingRef.current && isAppActiveRef.current && singleSetWidth > 20) {
         startAnimation(0);
       }
     });

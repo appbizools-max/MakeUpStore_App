@@ -22,6 +22,7 @@ import {
 
 export const AbandonedCartsManager = ({
   abandonedCarts = [],
+  products = [],
   onNavigateToOrders,
   deleteAbandonedCart,
   bulkDeleteAbandonedCarts,
@@ -30,6 +31,91 @@ export const AbandonedCartsManager = ({
 }) => {
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'abandoned' | 'converted' | 'cleared'
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Lookup map from live catalog to enrich any legacy/incomplete abandoned cart items
+  const productLookup = useMemo(() => {
+    const byId = new Map();
+    const bySku = new Map();
+    for (const p of (products || [])) {
+      if (!p) continue;
+      if (p.id) byId.set(String(p.id), p);
+      if (p.sku) bySku.set(String(p.sku).toLowerCase(), p);
+      if (p.barcode) bySku.set(String(p.barcode).toLowerCase(), p);
+    }
+    return { byId, bySku };
+  }, [products]);
+
+  const enrichCartItem = (it) => {
+    if (!it || typeof it !== 'object') return {};
+    const pid = it.id || it.productId || it.product_id || it.product?.id;
+    const skuKey = (it.sku || it.shade?.sku || it.barcode || '').toLowerCase();
+    const catalogProd = (pid && productLookup.byId.get(String(pid))) || (skuKey && productLookup.bySku.get(skuKey)) || null;
+
+    const shadeObj = it.shade && typeof it.shade === 'object' ? it.shade : null;
+    const shadeName = shadeObj?.name || shadeObj?.title || shadeObj?.color_name || '';
+    const shadeColor = shadeObj?.hexColor || shadeObj?.color || shadeObj?.hex || '';
+
+    const resolvedImage =
+      it.image ||
+      shadeObj?.image ||
+      (Array.isArray(shadeObj?.images) && shadeObj.images[0]) ||
+      it.product?.image ||
+      (Array.isArray(it.product?.images) && it.product.images[0]) ||
+      catalogProd?.image ||
+      (Array.isArray(catalogProd?.images) && catalogProd.images[0]) ||
+      '';
+
+    const resolvedName =
+      it.name ||
+      it.productName ||
+      it.product_name ||
+      it.product?.name ||
+      catalogProd?.name ||
+      'Cosmetics Item';
+
+    const resolvedBrand =
+      it.brand ||
+      it.brandName ||
+      it.brand_name ||
+      it.product?.brandName ||
+      catalogProd?.brandName ||
+      catalogProd?.brand_name ||
+      '';
+
+    const resolvedCategory = it.category || it.product?.category || catalogProd?.category || '';
+    const resolvedSku = it.sku || shadeObj?.sku || it.product?.sku || catalogProd?.sku || '';
+    const resolvedSize = it.size || it.netQty || it.product?.size || it.product?.netQty || catalogProd?.size || catalogProd?.netQty || '';
+
+    const qty = Math.max(1, Number(it.quantity || 1));
+    const unitPrice = Number(
+      it.unitPrice ??
+      it.unit_price ??
+      it.price ??
+      it.product?.generalPrice ??
+      catalogProd?.generalPrice ??
+      catalogProd?.general_price ??
+      catalogProd?.mrp ??
+      0
+    );
+    const mrp = Number(it.mrp ?? shadeObj?.mrp ?? shadeObj?.priceOverride ?? it.product?.mrp ?? catalogProd?.mrp ?? unitPrice);
+    const totalPrice = Number(it.totalPrice ?? it.total_price ?? (unitPrice * qty));
+
+    return {
+      ...it,
+      name: resolvedName,
+      brand: resolvedBrand,
+      category: resolvedCategory,
+      sku: resolvedSku,
+      size: resolvedSize,
+      image: resolvedImage,
+      shadeName,
+      shadeColor,
+      quantity: qty,
+      unitPrice,
+      mrp,
+      totalPrice
+    };
+  };
 
   // Multi-selection state
   const [selectedCartIds, setSelectedCartIds] = useState([]);
@@ -441,59 +527,85 @@ export const AbandonedCartsManager = ({
                   </span>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {items.map((it, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-xl border border-pink-100/70 bg-white flex items-center gap-3"
-                      >
-                        {it.image ? (
-                          <img
-                            src={it.image}
-                            alt={it.name || 'Product'}
-                            className="w-12 h-12 rounded-lg object-cover border border-pink-100 shrink-0 bg-white"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-lg bg-pink-100/50 border border-pink-200 flex items-center justify-center text-[#D81B60] font-bold text-xs shrink-0">
-                            {it.quantity}x
-                          </div>
-                        )}
-
-                        <div className="min-w-0 flex-1">
-                          <span className="font-bold text-xs text-gray-900 block truncate">
-                            {it.name || 'Cosmetics Item'}
-                          </span>
-                          {it.brand && (
-                            <span className="text-[9.5px] font-bold text-[#D81B60] block uppercase tracking-wide">
-                              {it.brand}
-                            </span>
-                          )}
-
-                          {/* Selected Shade / Variant Details */}
-                          {it.shade && (
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              {it.shade.color ? (
-                                <span
-                                  className="w-3 h-3 rounded-full border border-gray-300 shrink-0"
-                                  style={{ backgroundColor: it.shade.color }}
-                                />
-                              ) : null}
-                              <span className="text-[10px] font-semibold text-gray-600 truncate">
-                                Shade: <strong className="text-gray-800">{it.shade.name}</strong>
-                              </span>
+                    {items.map((rawIt, idx) => {
+                      const it = enrichCartItem(rawIt);
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl border border-pink-100/70 bg-white flex items-start gap-3"
+                        >
+                          {it.image ? (
+                            <img
+                              src={it.image}
+                              alt={it.name}
+                              className="w-14 h-14 rounded-lg object-cover border border-pink-100 shrink-0 bg-white"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded-lg bg-pink-100/50 border border-pink-200 flex items-center justify-center text-[#D81B60] font-bold text-xs shrink-0">
+                              <Package size={18} />
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between mt-1 text-xs">
-                            <span className="text-gray-500 text-[11px]">
-                              Qty: <strong className="text-gray-800 font-bold">{it.quantity}</strong> × ₹{it.unitPrice || 0}
+                          <div className="min-w-0 flex-1">
+                            {it.brand && (
+                              <span className="text-[9.5px] font-bold text-[#D81B60] block uppercase tracking-wide">
+                                {it.brand}
+                              </span>
+                            )}
+                            <span className="font-bold text-xs text-gray-900 block truncate" title={it.name}>
+                              {it.name}
                             </span>
-                            <span className="font-extrabold text-[#D81B60]">
-                              ₹{(it.totalPrice || (it.unitPrice || 0) * (it.quantity || 1)).toLocaleString('en-IN')}
-                            </span>
+
+                            {(it.category || it.sku || it.size) && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-gray-500">
+                                {it.category && <span className="bg-gray-100 px-1.5 py-0.5 rounded font-medium">{it.category}</span>}
+                                {it.size && <span className="bg-gray-100 px-1.5 py-0.5 rounded font-medium">{it.size}</span>}
+                                {it.sku && <span className="font-mono text-gray-400">SKU: {it.sku}</span>}
+                              </div>
+                            )}
+
+                            {/* Selected Shade / Variant Details */}
+                            {it.shadeName && (
+                              <div className="flex items-center gap-1.5 mt-1">
+                                {it.shadeColor ? (
+                                  <span
+                                    className="w-3 h-3 rounded-full border border-gray-300 shrink-0"
+                                    style={{ backgroundColor: it.shadeColor }}
+                                  />
+                                ) : null}
+                                <span className="text-[10px] font-semibold text-gray-600 truncate">
+                                  Shade: <strong className="text-gray-800">{it.shadeName}</strong>
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Purchase Option if selected */}
+                            {it.purchaseOption?.optionName && (
+                              <span className="inline-block mt-1 text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded">
+                                {it.purchaseOption.optionName}
+                              </span>
+                            )}
+
+                            <div className="flex items-center justify-between mt-1.5 text-xs">
+                              <span className="text-gray-500 text-[11px]">
+                                Qty: <strong className="text-gray-800 font-bold">{it.quantity}</strong> × ₹{it.unitPrice.toLocaleString('en-IN')}
+                                {it.mrp > it.unitPrice && (
+                                  <span className="line-through text-gray-400 ml-1 text-[10px]">
+                                    ₹{it.mrp.toLocaleString('en-IN')}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-extrabold text-[#D81B60]">
+                                ₹{it.totalPrice.toLocaleString('en-IN')}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 

@@ -207,7 +207,7 @@ export default function GeneralDashboardSettings({ onToast }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center max-w-full">
           <button
             type="button"
             onClick={handleForceSync}

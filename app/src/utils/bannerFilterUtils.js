@@ -3,7 +3,7 @@
  */
 
 export function isB2BRole(role) {
-  return ['salon', 'makeup_artist', 'beautician'].includes(String(role || 'general').toLowerCase());
+  return ['salon', 'artist', 'makeup_artist', 'beautician'].includes(String(role || 'general').toLowerCase().trim());
 }
 
 export function isBannerActiveAndScheduled(banner, nowMs = Date.now()) {

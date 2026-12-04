@@ -42,6 +42,7 @@ export const ProductDetailScreen = () => {
     userRole,
     userProfile,
     isB2BVerified,
+    effectivePricingRole,
     getRolePrice,
     addToCart,
     updateCartQuantity,
@@ -146,8 +147,8 @@ export const ProductDetailScreen = () => {
   // Flexible purchase options (Single Piece, Pack, Box, Carton, Bundle, Combo, etc.)
   const visiblePurchaseOptions = useMemo(() => {
     const target = effectiveProduct || selectedProduct;
-    return getVisiblePurchaseOptionsForUser(target, userRole);
-  }, [effectiveProduct, selectedProduct, userRole]);
+    return getVisiblePurchaseOptionsForUser(target, effectivePricingRole);
+  }, [effectiveProduct, selectedProduct, effectivePricingRole]);
   const [selectedPurchaseOption, setSelectedPurchaseOption] = useState(() => visiblePurchaseOptions[0] || null);
   // Quantity selector state for multi-product addition
   const [selectedQty, setSelectedQty] = useState(() => Math.max(1, visiblePurchaseOptions[0]?.minPurchaseQty || 1));

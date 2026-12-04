@@ -7,7 +7,7 @@ import {
   Image,
   TextInput,
   Modal,
-  Dimensions,
+  useWindowDimensions,
   Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,9 +19,6 @@ import { CategoryHeader } from './components/CategoryHeader';
 import { getCartQuantityMap } from '../../utils/cartKeyUtils';
 import { filterProductsByHierarchy } from '../../config/categoriesHierarchy';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = (SCREEN_WIDTH - 44) / 2;
-
 export const ProductListingView = ({
   category,
   subcategory,
@@ -29,6 +26,9 @@ export const ProductListingView = ({
   onBack,
   products = []
 }) => {
+  const { width: screenWidth } = useWindowDimensions();
+  const numColumns = screenWidth >= 768 ? 3 : 2;
+  const cardWidth = Math.max(136, Math.floor((screenWidth - 28 - (numColumns - 1) * 10) / numColumns));
   const appCtx = useApp() || {};
   const {
     userRole,
@@ -336,11 +336,10 @@ export const ProductListingView = ({
         </ScrollView>
       </View>
 
-      {/* ── RESPONSIVE TWO-COLUMN PRODUCT GRID ──────────────────────── */}
+      {/* ── RESPONSIVE MULTI-COLUMN PRODUCT GRID ─────────────────────── */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={Platform.OS === 'android'}
         contentContainerStyle={{
           paddingHorizontal: 14,
           paddingTop: 12,
@@ -381,7 +380,7 @@ export const ProductListingView = ({
               <PurplleProductCard
                 key={product.id}
                 product={product}
-                cardWidth={CARD_WIDTH}
+                cardWidth={cardWidth}
                 userRole={userRole}
                 getRolePrice={getRolePrice}
                 cart={cart}

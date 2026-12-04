@@ -726,17 +726,17 @@ export default function ProductsCatalogMatrix({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap xl:flex-nowrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap xl:flex-nowrap w-full xl:w-auto max-w-full">
           {/* Segmented View Mode Toggle */}
-          <div className="flex items-center bg-white p-0.5 rounded-xl border border-pink-100/80 shadow-2xs">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 bg-white p-1 rounded-xl border border-pink-100/80 shadow-2xs w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
                 setCatalogViewMode('all');
                 setProductCurrentPage(1);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${catalogViewMode === 'all'
-                ? 'bg-white text-[#D81B60] shadow-xs'
+              className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${catalogViewMode === 'all'
+                ? 'bg-pink-50 text-[#D81B60] shadow-xs'
                 : 'text-gray-500 hover:text-gray-900'
                 }`}
               title="View parent product families and standalone items"
@@ -749,29 +749,29 @@ export default function ProductsCatalogMatrix({
                 setCatalogViewMode('variants');
                 setProductCurrentPage(1);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${catalogViewMode === 'variants'
+              className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${catalogViewMode === 'variants'
                 ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs'
                 : 'text-gray-500 hover:text-gray-900'
                 }`}
               title="View all individual sellable child variants + families without DB record duplication"
             >
-              <Layers size={12} />
+              <Layers size={12} className="shrink-0" />
               <span>All Sellable Variants</span>
             </button>
           </div>
 
           {/* Action Buttons: Add Product (Primary), Bulk Add (Secondary), Expand All Details (Tertiary) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Primary Action: + Add Product & Bulk Add (conditional on granular permissions) */}
             {canAddProduct && (
               <>
                 <button
                   type="button"
                   onClick={handleOpenAddProduct}
-                  className="bg-gradient-to-r from-[#D81B60] to-[#9E2D5B] hover:from-[#9E2D5B] hover:to-[#cc0052] text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] shrink-0"
+                  className="bg-gradient-to-r from-[#D81B60] to-[#9E2D5B] hover:from-[#9E2D5B] hover:to-[#cc0052] text-white font-extrabold text-xs px-3 py-1.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap"
                   title="Add a new product with complete variants and details"
                 >
-                  <PlusCircle size={14} />
+                  <PlusCircle size={14} className="shrink-0" />
                   <span>+ Add Product</span>
                 </button>
 
@@ -781,10 +781,10 @@ export default function ProductsCatalogMatrix({
                     if (handleOpenBulkAdd) handleOpenBulkAdd();
                     else if (typeof window !== 'undefined') window.location.assign(isEmployee ? '/employee/products/bulk' : '/admin/products/bulk');
                   }}
-                  className="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 font-extrabold text-xs px-3 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] shrink-0"
+                  className="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 font-extrabold text-xs px-3 py-1.5 rounded-xl shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap"
                   title="Open high-speed bulk product entry console"
                 >
-                  <Table size={13} className="text-purple-600" />
+                  <Table size={13} className="text-purple-600 shrink-0" />
                   <span>Bulk Add</span>
                 </button>
               </>
@@ -794,10 +794,10 @@ export default function ProductsCatalogMatrix({
             <button
               type="button"
               onClick={expandAllDetails}
-              className="bg-white hover:bg-pink-100 border border-pink-200 text-[#D81B60] font-extrabold text-xs px-2.5 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] shrink-0"
+              className="bg-white hover:bg-pink-100 border border-pink-200 text-[#D81B60] font-extrabold text-xs px-2.5 py-1.5 rounded-xl shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap"
               title="Expand/collapse full details for all products on current page"
             >
-              <Eye size={13} />
+              <Eye size={13} className="shrink-0" />
               <span>{expandedDetailsProductIds.size === paginatedProducts.length && paginatedProducts.length > 0 ? 'Collapse Details' : 'Expand All Details'}</span>
             </button>
           </div>
@@ -807,7 +807,7 @@ export default function ProductsCatalogMatrix({
       {/* 2. Search & Filters Bar */}
       <div className="p-2.5 bg-white rounded-2xl border border-pink-100/90 flex flex-wrap items-center gap-2">
         {/* Search Bar */}
-        <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 shadow-2xs flex-1 min-w-[220px] focus-within:border-[#D81B60] transition-colors">
+        <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 shadow-2xs flex-1 min-w-0 sm:min-w-[220px] w-full sm:w-auto focus-within:border-[#D81B60] transition-colors">
           <Search size={15} className="text-[#D81B60] shrink-0" />
           <input
             type="text"

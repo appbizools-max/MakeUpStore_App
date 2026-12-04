@@ -89,7 +89,7 @@ export default function ProductPerformanceView({
         canExport={canExport}
       />
 
-      <div className="inline-flex bg-white border border-pink-100 rounded-xl p-1 gap-1">
+      <div className="flex flex-wrap items-center bg-white border border-pink-100 rounded-xl p-1 gap-1 max-w-full">
         {[
           { id: 'best', label: `Best Sellers (${bestSellers.length})` },
           { id: 'low', label: `Low Sellers (${lowSellers.length})` },

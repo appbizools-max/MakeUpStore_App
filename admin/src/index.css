@@ -27,10 +27,64 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 button, input, optgroup, select, textarea {
   font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+button {
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+/* Prevent segmented tab/button groups from overlapping text on narrow & mobile viewports */
+.inline-flex:has(> button),
+.flex:has(> button) {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .inline-flex:has(> button) {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .flex:has(> button):not(td .flex):not(th .flex) {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  button {
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* Prevent fixed min-width search inputs & flex cards from overflowing 325px viewports */
+  div[class*="min-w-[2"]:not(table *),
+  input[class*="min-w-[2"]:not(table *) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .overflow-x-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 400px) {
+  main {
+    padding: 0.625rem !important;
+  }
 }
 
 /* =========================================================================

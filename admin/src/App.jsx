@@ -408,7 +408,9 @@ const AdminDashboard = () => {
         'approval_center',
         'employees',
         'employees/new',
-        
+        'delivery_partners',
+        'upi_verification',
+        'branches',
         'quick_panel',
         'settings'
       ];
@@ -3274,7 +3276,7 @@ const AdminDashboard = () => {
       />
 
       {/* Main Content Area */}
-      <main className={`flex-1 min-w-0 transition-all duration-300 h-screen max-h-screen overflow-y-auto ${activeTab === 'products/bulk'
+      <main className={`flex-1 min-w-0 min-h-0 transition-all duration-300 md:h-screen md:max-h-screen overflow-y-auto overflow-x-hidden ${activeTab === 'products/bulk'
           ? 'p-0 bg-[#F8FAFD] overflow-hidden flex flex-col min-h-0'
           : activeTab === 'products/new'
             ? 'p-0 bg-white'
@@ -4575,7 +4577,7 @@ const AdminDashboard = () => {
                   {/* B2B Filters Bar */}
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-2xl border border-pink-100/70 shadow-xs">
                     <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                      <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-pink-100 flex-1 sm:flex-initial min-w-[220px]">
+                      <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-pink-100 flex-1 sm:flex-initial min-w-0 sm:min-w-[220px] w-full sm:w-auto">
                         <Search size={14} className="text-[#D81B60]" />
                         <input
                           type="text"
@@ -4924,7 +4926,7 @@ const AdminDashboard = () => {
 
                   {/* B2C Search Control Bar */}
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-2xl border border-pink-100/70 shadow-xs">
-                    <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-pink-100 w-full sm:w-auto min-w-[280px]">
+                    <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-pink-100 w-full sm:w-auto min-w-0 sm:min-w-[280px]">
                       <Search size={14} className="text-[#D81B60]" />
                       <input
                         type="text"
@@ -6466,6 +6468,7 @@ const AdminDashboard = () => {
           {activeTab === 'abandoned_carts' && (
             <AbandonedCartsManager
               abandonedCarts={abandonedCarts}
+              products={products}
               deleteAbandonedCart={deleteAbandonedCart}
               bulkDeleteAbandonedCarts={bulkDeleteAbandonedCarts}
               clearAllAbandonedCarts={clearAllAbandonedCarts}

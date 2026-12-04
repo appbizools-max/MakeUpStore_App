@@ -9,6 +9,7 @@ import {
   getProductTiersForRole,
   getApplicableTierForRole,
   calculateDynamicPrice,
+  sanitizeProductPricingForRole,
   DEFAULT_PRICING_RULES
 } from '../utils/quantityTiersUtils';
 import { generateSalbeauOrderId } from '../utils/orderIdUtils';
@@ -18,7 +19,7 @@ import {
   calculateBogoCartSavings
 } from '../utils/bannerFilterUtils';
 import { getCartKey } from '../utils/cartKeyUtils';
-import { isProductVisibleInChannel } from '../utils/purchaseOptionsUtils';
+import { isProductVisibleInChannel, getVisiblePurchaseOptionsForUser } from '../utils/purchaseOptionsUtils';
 import { flattenToSellableNykaaCatalog } from '../utils/productSearchEngine';
 import {
   isB2BRole,
@@ -503,9 +504,21 @@ export const AppProvider = ({ children }) => {
     });
   }, []);
 
-  const setCurrentScreen = useCallback((newScr) => {
-    if (!newScr) return;
+  const currentScreenRef = useRef(currentScreen);
+  useEffect(() => {
+    currentScreenRef.current = currentScreen;
+  }, [currentScreen]);
 
+  const setCurrentScreen = useCallback((newScrOrUpdater) => {
+    if (!newScrOrUpdater) return;
+    const prevScreen = currentScreenRef.current;
+    const newScr = typeof newScrOrUpdater === 'function'
+      ? newScrOrUpdater(prevScreen)
+      : newScrOrUpdater;
+
+    if (!newScr || typeof newScr !== 'string') return;
+
+    currentScreenRef.current = newScr;
     _setCurrentScreen(prev => {
       if (prev !== newScr && prev !== 'splash') {
         setPreviousScreen(prev);
@@ -809,12 +822,41 @@ export const AppProvider = ({ children }) => {
     let isMounted = true;
     const restoreSession = async () => {
       try {
-        // Step 1: Read critical authentication sessions immediately (< 5ms)
-        const [savedAuth, savedProfile, savedStaff] = await Promise.all([
+        // Step 1: Read critical authentication sessions immediately with timeout guard
+        const readSessions = Promise.all([
           storage.getItem(AUTH_SESSION_KEY),
           storage.getItem('salbeau_user_profile'),
           storage.getItem('salbeau_staff_session'),
+          storage.getItem('salbeau_last_screen'),
+          storage.getItem('salbeau_nav_history'),
         ]);
+        const [savedAuth, savedProfile, savedStaff, savedLastScreen, savedNavHistory] = await Promise.race([
+          readSessions,
+          new Promise(resolve => setTimeout(() => resolve([null, null, null, null, null]), 2500))
+        ]);
+
+        const RESTORABLE_CUSTOMER_SCREENS = new Set([
+          'home', 'category', 'search', 'wishlist', 'orders', 'profile',
+          'cart', 'checkout', 'bogo_offers', 'b2b_verification', 'verification_status'
+        ]);
+        const resolveRestoredCustomerScreen = () => {
+          if (savedLastScreen && RESTORABLE_CUSTOMER_SCREENS.has(savedLastScreen)) {
+            return savedLastScreen;
+          }
+          return 'home';
+        };
+        const resolveRestoredNavHistory = (targetScreen) => {
+          if (savedNavHistory) {
+            try {
+              const parsedHist = JSON.parse(savedNavHistory);
+              if (Array.isArray(parsedHist) && parsedHist.length > 0) {
+                const validHist = parsedHist.filter(s => typeof s === 'string' && RESTORABLE_CUSTOMER_SCREENS.has(s));
+                if (validHist.length > 0) return validHist;
+              }
+            } catch (_) {}
+          }
+          return targetScreen === 'home' ? ['home'] : ['home', targetScreen];
+        };
 
         if (isMounted) {
           let restored = false;
@@ -845,8 +887,9 @@ export const AppProvider = ({ children }) => {
                 setUserProfile(fullProfile);
                 if (parsed.role || profileObj.role) setUserRole(parsed.role || profileObj.role);
                 if (parsed.addresses && Array.isArray(parsed.addresses)) setAddresses(parsed.addresses);
-                _setCurrentScreen('home');
-                setNavigationHistory(['home']);
+                const targetScr = resolveRestoredCustomerScreen();
+                _setCurrentScreen(targetScr);
+                setNavigationHistory(resolveRestoredNavHistory(targetScr));
                 restored = true;
               }
             } catch (_) { }
@@ -863,8 +906,9 @@ export const AppProvider = ({ children }) => {
                 };
                 setUserProfile(fullProfile);
                 if (parsedProf.role) setUserRole(parsedProf.role);
-                _setCurrentScreen('home');
-                setNavigationHistory(['home']);
+                const targetScr = resolveRestoredCustomerScreen();
+                _setCurrentScreen(targetScr);
+                setNavigationHistory(resolveRestoredNavHistory(targetScr));
                 restored = true;
               }
             } catch (_) { }
@@ -933,6 +977,22 @@ export const AppProvider = ({ children }) => {
     return () => { isMounted = false; };
   }, []);
 
+  // Persist last visited restorable screen & navigation stack for force-close/relaunch restoration
+  useEffect(() => {
+    const restorable = new Set([
+      'home', 'category', 'search', 'wishlist', 'orders', 'profile',
+      'cart', 'checkout', 'bogo_offers', 'b2b_verification', 'verification_status'
+    ]);
+    if (!currentScreen || !restorable.has(currentScreen)) return;
+    const t = setTimeout(() => {
+      storage.setItem('salbeau_last_screen', currentScreen).catch(() => {});
+      if (Array.isArray(navigationHistory) && navigationHistory.length > 0) {
+        storage.setItem('salbeau_nav_history', JSON.stringify(navigationHistory)).catch(() => {});
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [currentScreen, navigationHistory]);
+
   // Manage background/foreground transitions: keep authenticated user locked on their screen
   const appStateRef = useRef(AppState.currentState);
   useEffect(() => {
@@ -952,6 +1012,12 @@ export const AppProvider = ({ children }) => {
         const hasPhone = Boolean(userProfile?.phone);
         if (hasPhone) {
           setCurrentScreen(prev => (prev === 'onboarding' || prev === 'login' || prev === 'otp' || prev === 'splash') ? 'home' : prev);
+          if (products.length === 0) {
+            fetchCatalog();
+          }
+          if (userProfile?.id && isB2BRole(userRole || userProfile?.role)) {
+            loadUserB2BVerification(userProfile.id);
+          }
         } else {
           // Fallback check against storage in case app was resumed after low-memory state
           try {
@@ -1236,7 +1302,11 @@ export const AppProvider = ({ children }) => {
             'salbeau_category_subcategory_hierarchy',
             'salbeau_store_settings'
           ])),
-          withQueryTimeout(supabase.from('products').select('*').order('created_at', { ascending: false })),
+          withQueryTimeout(
+            isUserB2BVerified(userProfileRef.current)
+              ? supabase.from('products').select('*').order('created_at', { ascending: false })
+              : supabase.from('products').select('id,name,brand_id,brand_name,category,subcategory,sub_category,variant_type,product_type,product_family,description,how_to_use,barcode,sku,mrp,general_price,image,images,shades,quantity_tiers,additional_info,specifications,key_points,benefits,highlights,ingredients,search_keywords,search_aliases,enabled,status,rating,review_count,is_trending,trending_priority,is_featured,featured_priority,is_bestseller,bestseller_priority,is_recent,recent_priority,is_top_recommendation,recommendation_priority,published_at,created_at,show_in_new_arrivals,sort_order,display_order,channel_visibility,b2b_enabled,b2c_enabled,purchase_options').order('created_at', { ascending: false })
+          ),
           withQueryTimeout(supabase.from('categories').select('*').order('sort_order', { ascending: true })),
           withQueryTimeout(supabase.from('subcategories').select('*').order('sort_order', { ascending: true })),
           withQueryTimeout(supabase.from('branches').select('*').eq('is_active', true))
@@ -1439,14 +1509,22 @@ export const AppProvider = ({ children }) => {
         setRawCategories(finalCategories);
         setCachedData('salbeau_cache_categories', finalCategories);
 
-        if (productsRes.data) {
-          const mappedProducts = productsRes.data.map(mapProductFromDb).filter(Boolean);
+        if (productsRes && Array.isArray(productsRes.data) && !productsRes.error) {
+          const effRoleForSanitize = getEffectivePricingRole(userProfileRef.current);
+          const mappedProducts = productsRes.data
+            .map(mapProductFromDb)
+            .filter(Boolean)
+            .map(p => sanitizeProductPricingForRole(p, effRoleForSanitize));
           mappedProducts.sort((a, b) => (Number(a.sort_order ?? a.display_order ?? a.priority) || 99999) - (Number(b.sort_order ?? b.display_order ?? b.priority) || 99999));
           setProducts(mappedProducts);
           setCachedData('salbeau_cache_products', mappedProducts);
         } else {
-          setProducts([]);
-          setCachedData('salbeau_cache_products', []);
+          // Preserve existing or cached products if background refresh failed or timed out
+          setProducts(prev => {
+            if (prev && prev.length > 0) return prev;
+            const cachedProds = getCachedData('salbeau_cache_products', []);
+            return Array.isArray(cachedProds) ? cachedProds : [];
+          });
         }
         setIsCatalogLoading(false);
       } catch (err) {
@@ -1575,9 +1653,12 @@ export const AppProvider = ({ children }) => {
         if (v && (v.user_id === curProf?.id || v.phone === curProf?.phone)) {
           setUserVerificationRecord(v);
           if (v.verification_status) {
+            const st = String(v.verification_status).toLowerCase().trim();
+            const approvedNow = (st === 'approved' || st === 'verified') && v.b2b_verified !== false;
             setUserProfile(prev => ({
               ...prev,
-              verificationStatus: v.verification_status,
+              verificationStatus: st,
+              b2bVerified: approvedNow,
               rejectionReason: v.rejection_reason || null
             }));
           }
@@ -1993,7 +2074,7 @@ export const AppProvider = ({ children }) => {
             clearTimeout(reconnectTimer);
             reconnectTimer = setTimeout(() => {
               if (!isCleaningUp) fetchCatalog();
-            }, 3000);
+            }, 10000);
           }
         }
         // status === 'CLOSED' is normal teardown during unmount; no warning or reconnect needed
@@ -2531,7 +2612,8 @@ export const AppProvider = ({ children }) => {
             : (data.role !== 'general' ? `${data.name || 'Professional'} Studio` : '');
 
           const vStatus = (data.verification_status || (data.role === 'general' ? 'approved' : 'not_submitted')).toLowerCase().trim();
-          const isVerified = Boolean(data.b2b_verified === true || data.b2b_verified === 'true' || vStatus === 'verified' || vStatus === 'approved');
+          const isApprovedStatus = vStatus === 'verified' || vStatus === 'approved';
+          const isVerified = isApprovedStatus && Boolean(data.b2b_verified === true || data.b2b_verified === 'true' || vStatus === 'verified');
 
           const loadedProfile = {
             ...userProfile,
@@ -2993,6 +3075,40 @@ export const AppProvider = ({ children }) => {
     return getEffectivePricingRole(userProfile);
   }, [userProfile]);
 
+  // Automatically re-fetch catalog with/without B2B pricing whenever verification status changes
+  // so approved B2B users immediately see B2B prices without restarting or re-registering,
+  // and unverified/pending/rejected/expired users never have B2B prices in state or API responses.
+  const prevB2BVerifiedRef = useRef(isB2BVerified);
+  useEffect(() => {
+    const prev = prevB2BVerifiedRef.current;
+    prevB2BVerifiedRef.current = isB2BVerified;
+    if (prev === isB2BVerified && products.length > 0) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const query = isB2BVerified
+          ? supabase.from('products').select('*').order('created_at', { ascending: false })
+          : supabase.from('products').select('id,name,brand_id,brand_name,category,subcategory,sub_category,variant_type,product_type,product_family,description,how_to_use,barcode,sku,mrp,general_price,image,images,shades,quantity_tiers,additional_info,specifications,key_points,benefits,highlights,ingredients,search_keywords,search_aliases,enabled,status,rating,review_count,is_trending,trending_priority,is_featured,featured_priority,is_bestseller,bestseller_priority,is_recent,recent_priority,is_top_recommendation,recommendation_priority,published_at,created_at,show_in_new_arrivals,sort_order,display_order,channel_visibility,b2b_enabled,b2c_enabled,purchase_options').order('created_at', { ascending: false });
+
+        const { data } = await query;
+        if (cancelled || !Array.isArray(data)) return;
+        const effRole = isB2BVerified ? (userProfile?.role || 'general') : 'general';
+        const mapped = data
+          .map(mapProductFromDb)
+          .filter(Boolean)
+          .map(p => sanitizeProductPricingForRole(p, effRole));
+        mapped.sort((a, b) => (Number(a.sort_order ?? a.display_order ?? a.priority) || 99999) - (Number(b.sort_order ?? b.display_order ?? b.priority) || 99999));
+        setProducts(mapped);
+        setCachedData('salbeau_cache_products', mapped);
+      } catch (err) {
+        console.warn('Reactive catalog pricing refresh notice:', err?.message || err);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [isB2BVerified, userProfile?.role]);
+
   const getRolePrice = useCallback((product, role = userRole, selectedShade = null, quantity = 1) => {
     // Critical B2B Pricing Rule: Professional prices unlock ONLY when verification_status === 'approved' AND b2b_verified === true
     const effectiveRole = (isB2BRole(role) && !isUserB2BVerified(userProfile)) ? 'general' : role;
@@ -3098,10 +3214,10 @@ export const AppProvider = ({ children }) => {
       const st = (p.status || p.additionalInfo?.status || '').toLowerCase();
       if (['draft', 'unpublished', 'archived', 'inactive', 'disabled', 'hidden'].includes(st)) return false;
       if (p.brandId && disabledBrandIds.has(p.brandId)) return false;
-      if (!isProductVisibleInChannel(p, userRole || userProfile?.role || 'general')) return false;
+      if (!isProductVisibleInChannel(p, effectivePricingRole)) return false;
       return true;
     });
-  }, [products, brands, userRole, userProfile?.role]);
+  }, [products, brands, effectivePricingRole]);
 
   // Standard unified catalog products (1 card per product with interactive shade chips, Purplle style)
   // Each product has 1 card with shade chips instead of exploding into duplicate cards
@@ -3195,16 +3311,36 @@ export const AppProvider = ({ children }) => {
       const cartId = `cart_${userId}`;
 
       if (cart.length > 0) {
-        const itemsData = cart.map(item => ({
-          id: item.product?.id,
-          name: item.product?.name,
-          brand: item.product?.brandName,
-          image: item.product?.image,
-          shade: item.shade || null,
-          quantity: item.quantity,
-          unitPrice: getRolePrice(item.product, userRole, item.shade, item.quantity),
-          totalPrice: getRolePrice(item.product, userRole, item.shade, item.quantity) * item.quantity
-        }));
+        const itemsData = cart.map(item => {
+          const unitPrice = getCartItemUnitPrice(item);
+          const qty = Number(item.quantity || 1);
+          const resolvedImage =
+            item.shade?.image ||
+            (Array.isArray(item.shade?.images) && item.shade.images[0]) ||
+            item.product?.image ||
+            (Array.isArray(item.product?.images) && item.product.images[0]) ||
+            '';
+          const resolvedMrp = Number(item.shade?.mrp || item.shade?.priceOverride || item.product?.mrp || unitPrice || 0);
+          return {
+            id: item.product?.id || item.productId || '',
+            productId: item.product?.id || item.productId || '',
+            name: item.product?.name || item.name || 'Cosmetics Item',
+            brand: item.product?.brandName || item.product?.brand || '',
+            category: item.product?.category || '',
+            subcategory: item.product?.subcategory || '',
+            sku: item.shade?.sku || item.product?.sku || '',
+            barcode: item.shade?.barcode || item.product?.barcode || '',
+            size: item.product?.size || '',
+            netQty: item.product?.netQty || '',
+            image: resolvedImage,
+            shade: item.shade || null,
+            purchaseOption: item.purchaseOption || null,
+            quantity: qty,
+            mrp: resolvedMrp,
+            unitPrice,
+            totalPrice: unitPrice * qty
+          };
+        });
 
         try {
           await supabase.from('abandoned_carts').upsert({
@@ -3212,7 +3348,7 @@ export const AppProvider = ({ children }) => {
             user_id: userId,
             user_name: userProfile?.name || 'Customer',
             phone: userProfile?.phone || '',
-            user_role: userRole || 'general',
+            user_role: effectivePricingRole || userRole || 'general',
             items: itemsData,
             cart_value: cartSubtotal,
             item_count: cart.reduce((s, i) => s + i.quantity, 0),
@@ -3227,7 +3363,7 @@ export const AppProvider = ({ children }) => {
 
     const timer = setTimeout(syncAbandonedCart, 1500);
     return () => clearTimeout(timer);
-  }, [cart, userProfile?.id, userProfile?.phone, userProfile?.name, userRole, cartSubtotal]);
+  }, [cart, userProfile?.id, userProfile?.phone, userProfile?.name, userRole, effectivePricingRole, cartSubtotal, getCartItemUnitPrice]);
 
   const isFavorite = useCallback((productId) => {
     if (!productId) return false;
@@ -3279,9 +3415,29 @@ export const AppProvider = ({ children }) => {
     } catch (e) { }
   };
 
+  const getCartItemUnitPrice = useCallback((item) => {
+    if (!item || !item.product) return 0;
+    const qty = Number(item.quantity || 1);
+    if (item.purchaseOption) {
+      const liveOpts = getVisiblePurchaseOptionsForUser(item.product, effectivePricingRole);
+      const matchedOpt = liveOpts.find(
+        o => o.id === item.purchaseOption.id ||
+          (o.optionType === item.purchaseOption.optionType && o.optionName === item.purchaseOption.optionName)
+      );
+      if (matchedOpt && Number(matchedOpt.effectivePrice) > 0) {
+        return Number(matchedOpt.effectivePrice);
+      }
+      const fallbackOptPrice = effectivePricingRole === 'general'
+        ? Number(item.purchaseOption.b2cPrice ?? item.purchaseOption.price ?? 0)
+        : Number(item.purchaseOption.b2bPrice ?? item.purchaseOption.effectivePrice ?? item.purchaseOption.b2cPrice ?? 0);
+      if (fallbackOptPrice > 0) return fallbackOptPrice;
+    }
+    return getRolePrice(item.product, effectivePricingRole, item.shade, qty);
+  }, [effectivePricingRole, getRolePrice]);
+
   const cartSubtotal = useMemo(() => {
-    return cart.reduce((sum, item) => sum + getRolePrice(item.product, userRole, item.shade, item.quantity) * item.quantity, 0);
-  }, [cart, userRole, userProfile]);
+    return cart.reduce((sum, item) => sum + getCartItemUnitPrice(item) * item.quantity, 0);
+  }, [cart, getCartItemUnitPrice]);
 
   // Task 1: Generate Order ID in exact DDMMYYYY-CC-OOOOO format with IST server/database time
   const placeOrder = async ({
@@ -3314,7 +3470,8 @@ export const AppProvider = ({ children }) => {
       product: item.product,
       quantity: item.quantity,
       shade: item.shade || null,
-      unitPrice: getRolePrice(item.product, userRole, item.shade, item.quantity),
+      purchaseOption: item.purchaseOption || null,
+      unitPrice: getCartItemUnitPrice(item),
       status: 'placed'
     }));
 
@@ -3684,6 +3841,7 @@ export const AppProvider = ({ children }) => {
     setShowCancelWarningModal,
     pendingCancelOrderId,
     getRolePrice,
+    getCartItemUnitPrice,
     getApplicableTier,
     isB2BVerified,
     effectivePricingRole,
@@ -3795,6 +3953,7 @@ export const AppProvider = ({ children }) => {
     showCancelWarningModal,
     pendingCancelOrderId,
     getRolePrice,
+    getCartItemUnitPrice,
     getApplicableTier,
     isB2BVerified,
     effectivePricingRole,

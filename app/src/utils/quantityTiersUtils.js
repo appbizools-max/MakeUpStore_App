@@ -301,8 +301,78 @@ export const DEFAULT_PRICING_RULES = {
   ],
 };
 
+/**
+ * Strips all B2B pricing fields from a product object when the user is NOT a verified B2B customer.
+ * Ensures B2B wholesale prices are never exposed in frontend state or UI for unverified accounts.
+ */
+export const sanitizeProductPricingForRole = (product, effectiveRole = 'general') => {
+  if (!product || typeof product !== 'object') return product;
+  const cleanRole = String(effectiveRole || 'general').toLowerCase().trim();
+  if (cleanRole !== 'general') return product;
+
+  const genPrice = Number(product.generalPrice ?? product.general_price ?? product.mrp ?? 0);
+  const sanitizedShades = Array.isArray(product.shades)
+    ? product.shades.map(s => {
+        if (!s || typeof s !== 'object') return s;
+        const sGen = Number(s.generalPrice ?? s.general_price ?? s.price ?? s.priceOverride ?? s.price_override ?? genPrice);
+        const { salonPrice, salon_price, artistPrice, artist_price, beauticianPrice, beautician_price, ...restShade } = s;
+        const sanitizedShadeTiers = s.quantityTiers || s.quantity_tiers
+          ? { general: normalizeQuantityTiers(s.quantityTiers || s.quantity_tiers).general, salon: [], artist: [], beautician: [] }
+          : undefined;
+        return {
+          ...restShade,
+          generalPrice: sGen,
+          ...(sanitizedShadeTiers ? { quantityTiers: sanitizedShadeTiers } : {})
+        };
+      })
+    : product.shades;
+
+  const sanitizedTiers = {
+    general: normalizeQuantityTiers(product.quantityTiers || product.quantity_tiers).general,
+    salon: [],
+    artist: [],
+    beautician: []
+  };
+
+  const sanitizedPurchaseOptions = Array.isArray(product.purchaseOptions)
+    ? product.purchaseOptions.map(o => {
+        if (!o || typeof o !== 'object') return o;
+        const b2c = Number(o.b2cPrice ?? o.price ?? 0);
+        return { ...o, b2cPrice: b2c, b2bPrice: b2c };
+      })
+    : product.purchaseOptions;
+
+  return {
+    ...product,
+    salonPrice: genPrice,
+    artistPrice: genPrice,
+    beauticianPrice: genPrice,
+    shades: sanitizedShades,
+    quantityTiers: sanitizedTiers,
+    purchaseOptions: sanitizedPurchaseOptions
+  };
+};
+
 export const calculateDynamicPrice = (product, role = 'general', shade = null, quantity = 1, globalPricingRules = null) => {
-  const basePrice = getProductBasePriceForRole(product, role, shade);
+  let basePrice = getProductBasePriceForRole(product, role, shade);
+
+  // If product has no explicit B2B price override, apply brand-level or role-level discount from globalPricingRules
+  if (role !== 'general' && globalPricingRules && typeof globalPricingRules === 'object') {
+    const genPrice = getProductBasePriceForRole(product, 'general', shade);
+    const mrp = Number(shade?.mrp || shade?.priceOverride || product?.mrp || genPrice || 0);
+    if (basePrice >= genPrice && mrp > 0) {
+      const brandKey = String(product?.brandName || product?.brandId || '').trim().toLowerCase();
+      const brandDisc = brandKey && globalPricingRules.brandDiscounts?.[brandKey]?.[role];
+      const roleDisc = brandDisc ?? globalPricingRules.roleDiscounts?.[role];
+      if (roleDisc !== undefined && roleDisc !== null && Number(roleDisc) > 0) {
+        const computed = calculateRolePrice(mrp, Number(roleDisc));
+        if (computed > 0 && computed < basePrice) {
+          basePrice = computed;
+        }
+      }
+    }
+  }
+
   const applicableTier = getApplicableTierForRole(product, role, quantity, shade);
   if (applicableTier && Number(applicableTier.additionalDiscount) > 0) {
     const disc = Math.min(100, Math.max(0, Number(applicableTier.additionalDiscount)));

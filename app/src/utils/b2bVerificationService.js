@@ -3,7 +3,7 @@
  * Handles verification lifecycle, role-based checks, database persistence & sync.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { optimizeImage } from './imageOptimizer';
+import { optimizeImage } from './imageOptimizer.js';
 
 export const B2B_ROLES = ['salon', 'artist', 'beautician'];
 export const ALL_ROLES = ['general', 'salon', 'artist', 'beautician'];
@@ -59,6 +59,12 @@ export const VERIFICATION_STATUSES = {
     badgeColor: '#D97706',
     badgeBg: '#FEF3C7'
   },
+  expired: {
+    key: 'expired',
+    label: 'Expired',
+    badgeColor: '#9CA3AF',
+    badgeBg: '#F3F4F6'
+  },
   suspended: {
     key: 'suspended',
     label: 'Suspended',
@@ -88,6 +94,18 @@ export const isUserB2BVerified = (profile) => {
   if (!isB2BRole(role)) return false;
 
   const status = (profile.verification_status || profile.verificationStatus || '').toLowerCase().trim();
+  if (['pending', 'submitted', 'under_review', 'rejected', 'resubmission_required', 'expired', 'suspended', 'not_submitted', ''].includes(status)) {
+    return false;
+  }
+
+  const expiresAt = profile.verification_expires_at || profile.verificationExpiresAt || profile.expires_at;
+  if (expiresAt) {
+    const expMs = new Date(expiresAt).getTime();
+    if (!isNaN(expMs) && Date.now() > expMs) {
+      return false;
+    }
+  }
+
   const rawVerified = profile.b2b_verified ?? profile.b2bVerified;
   const isVerified = (rawVerified === true || rawVerified === 'true');
 
@@ -296,8 +314,11 @@ export const submitB2BVerification = async (supabase, {
     user_id: userId,
     type: doc.type || doc.document_type || 'proof',
     document_type: doc.type || doc.document_type || 'proof',
-    url: doc.url || doc.file_url || '',
-    file_url: doc.url || doc.file_url || '',
+    url: doc.url || doc.file_url || doc.path || '',
+    file_url: doc.url || doc.file_url || doc.path || '',
+    file_path: doc.path || doc.file_path || null,
+    mime_type: doc.mimeType || doc.mime_type || null,
+    file_size: doc.fileSize || doc.file_size || null,
     label: doc.name || doc.label || doc.file_name || `Document ${idx + 1}`,
     file_name: doc.name || doc.label || doc.file_name || `Document ${idx + 1}`,
     created_at: timestamp,
@@ -340,9 +361,13 @@ export const submitB2BVerification = async (supabase, {
     if (!vErr) {
       primaryDbSuccess = true;
 
-      // 2. Insert documents
+      // 2. Insert documents (with fallback if extended metadata columns aren't migrated yet)
       if (documentRecords.length > 0) {
-        await supabase.from('verification_documents').insert(documentRecords);
+        const { error: docsErr } = await supabase.from('verification_documents').insert(documentRecords);
+        if (docsErr) {
+          const legacyDocs = documentRecords.map(({ file_path, mime_type, file_size, ...rest }) => rest);
+          await supabase.from('verification_documents').insert(legacyDocs);
+        }
       }
 
       // 3. Insert history
@@ -428,43 +453,148 @@ export const submitB2BVerification = async (supabase, {
   };
 };
 
-/**
- * Uploads a document/image to Supabase Storage verification-docs bucket with HD compression.
- * Automatically compresses large 5-15MB smartphone camera photos down to ~150-250KB WebP
- * preserving fine text, stamps, and ID readability to save database & storage data.
- */
-export const uploadVerificationDocument = async (supabase, file, userId, customName = '') => {
-  if (!supabase || !file) {
-    return { success: false, error: 'Supabase client or file missing' };
+const ALLOWED_DOC_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'application/pdf'
+]);
+
+const ALLOWED_DOC_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+const MAX_DOC_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function decodeBase64ToUint8Array(base64) {
+  const binaryStr = typeof atob === 'function'
+    ? atob(base64)
+    : Buffer.from(base64, 'base64').toString('binary');
+  const len = binaryStr.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export const validateVerificationDocumentFile = (file) => {
+  if (!file) {
+    return { valid: false, error: 'No file selected.' };
+  }
+  const name = String(file.name || file.fileName || (typeof file === 'string' ? file : '') || '');
+  const mime = String(file.type || file.mimeType || '').toLowerCase().trim();
+  const extMatch = name.split('?')[0].match(/\.([a-z0-9]+)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+
+  const isAllowedMime = mime && ALLOWED_DOC_MIME_TYPES.has(mime);
+  const isAllowedExt = ext && ALLOWED_DOC_EXTENSIONS.has(ext);
+
+  if (!isAllowedMime && !isAllowedExt) {
+    return {
+      valid: false,
+      error: 'Unsupported format. Please upload a JPG, JPEG, PNG, or PDF file.'
+    };
   }
 
-  let uploadFile = file;
-  let fallbackDataUrl = '';
+  const size = Number(file.size || file.fileSize || 0);
+  if (size > MAX_DOC_FILE_BYTES) {
+    return {
+      valid: false,
+      error: 'File is too large. Maximum allowed size is 10 MB.'
+    };
+  }
+
+  const isPdf = mime === 'application/pdf' || ext === 'pdf';
+  return {
+    valid: true,
+    isPdf,
+    mimeType: isPdf ? 'application/pdf' : (isAllowedMime ? mime : (ext === 'png' ? 'image/png' : 'image/jpeg')),
+    ext: ext || (isPdf ? 'pdf' : 'jpg')
+  };
+};
+
+/**
+ * Uploads a document/image to Supabase Storage verification-docs bucket with HD compression.
+ * Supports JPG, JPEG, PNG, and PDF. Compresses images to ~150-250KB while preserving HD readability.
+ */
+export const uploadVerificationDocument = async (supabase, file, userId, customName = '') => {
+  if (!file) {
+    return { success: false, error: 'File missing' };
+  }
+
+  const validation = validateVerificationDocumentFile(file);
+  if (!validation.valid) {
+    return { success: false, error: validation.error };
+  }
+
+  let uploadPayload = file;
+  let uploadContentType = validation.mimeType;
+  let uploadExt = validation.ext;
+  let fallbackUrl = typeof file === 'string' ? file : (file.uri || '');
   let compressionStats = null;
+  let finalFileSize = Number(file.size || file.fileSize || 0);
+  const originalName = file.name || file.fileName || `${customName || 'document'}.${uploadExt}`;
 
-  // 1. HD Image Compression before upload
-  try {
-    const isImage = (file.type && file.type.startsWith('image/')) || 
-                    (typeof file === 'string' && (file.startsWith('data:image/') || /\.(jpe?g|png|webp|bmp)$/i.test(file))) ||
-                    (file.name && /\.(jpe?g|png|webp|bmp)$/i.test(file.name));
-
-    if (isImage) {
+  // 1. HD Image Compression before upload (images only; PDFs pass through directly)
+  if (!validation.isPdf) {
+    try {
       const opt = await optimizeImage(file, 'VERIFICATION_DOC', {
         filename: `${customName || 'doc'}_${Date.now()}.webp`
       });
       if (opt?.file) {
-        uploadFile = opt.file;
-        fallbackDataUrl = opt.dataUrl;
-        compressionStats = opt.summary;
+        uploadPayload = opt.file;
+        uploadContentType = opt.mimeType || 'image/jpeg';
+        uploadExt = uploadContentType === 'image/webp' ? 'webp' : 'jpg';
+        fallbackUrl = opt.dataUrl || opt.uri || fallbackUrl;
+        compressionStats = opt.summary || null;
+        if (opt.optimizedSize) finalFileSize = opt.optimizedSize;
+      }
+    } catch (compErr) {
+      console.warn('Pre-upload HD image compression notice:', compErr);
+    }
+  }
+
+  // Convert React Native { uri } file object to binary Uint8Array for Supabase Storage upload
+  let binaryBody = uploadPayload;
+  if (uploadPayload && typeof uploadPayload === 'object' && !(uploadPayload instanceof Blob) && !(uploadPayload instanceof ArrayBuffer) && !(uploadPayload instanceof Uint8Array) && uploadPayload.uri) {
+    try {
+      const FileSystem = require('expo-file-system');
+      if (FileSystem?.readAsStringAsync) {
+        const base64Data = await FileSystem.readAsStringAsync(uploadPayload.uri, {
+          encoding: FileSystem.EncodingType?.Base64 || 'base64'
+        });
+        binaryBody = decodeBase64ToUint8Array(base64Data);
+        finalFileSize = binaryBody.byteLength;
+      } else {
+        const resp = await fetch(uploadPayload.uri);
+        const ab = await resp.arrayBuffer();
+        binaryBody = new Uint8Array(ab);
+        finalFileSize = binaryBody.byteLength;
+      }
+    } catch (readErr) {
+      try {
+        const resp = await fetch(uploadPayload.uri);
+        const ab = await resp.arrayBuffer();
+        binaryBody = new Uint8Array(ab);
+        finalFileSize = binaryBody.byteLength;
+      } catch (fetchErr) {
+        console.warn('File read fallback notice:', readErr?.message || fetchErr?.message);
       }
     }
-  } catch (compErr) {
-    console.warn('Pre-upload HD image compression notice:', compErr);
+  }
+
+  if (!supabase) {
+    return {
+      success: true,
+      url: fallbackUrl,
+      file_url: fallbackUrl,
+      name: originalName,
+      mimeType: uploadContentType,
+      fileSize: finalFileSize,
+      compression: compressionStats
+    };
   }
 
   try {
-    // Resolve authenticated user ID to satisfy Migration 012 RLS policy:
-    // (storage.foldername(name))[1] = (SELECT auth.uid())::text
     let authUid = null;
     try {
       if (supabase?.auth?.getUser) {
@@ -478,34 +608,35 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
     }
 
     const effectiveFolder = authUid || (userId ? String(userId).replace(/[^a-zA-Z0-9_-]/g, '_') : 'anon');
-    const isWebP = uploadFile.type === 'image/webp';
-    const ext = isWebP ? 'webp' : (uploadFile.name ? uploadFile.name.split('.').pop() : 'jpg');
-    const fileName = customName 
-      ? `${customName.replace(/[^a-zA-Z0-9_-]/g, '_')}_${Date.now()}.${ext}` 
-      : `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+    const fileName = customName
+      ? `${customName.replace(/[^a-zA-Z0-9_-]/g, '_')}_${Date.now()}.${uploadExt}`
+      : `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${uploadExt}`;
     const filePath = `${effectiveFolder}/${fileName}`;
 
-    const { data, error } = await supabase.storage
+    const { error } = await supabase.storage
       .from('verification-docs')
-      .upload(filePath, uploadFile, {
-        contentType: uploadFile.type || 'image/webp',
+      .upload(filePath, binaryBody, {
+        contentType: uploadContentType,
         cacheControl: '31536000',
         upsert: true
       });
 
     if (error) {
-      console.warn('Storage upload notice, falling back to HD compressed URL:', error);
+      console.warn('Storage upload notice, falling back to local compressed preview:', error?.message || error);
       return {
         success: true,
-        url: fallbackDataUrl || (typeof file === 'string' ? file : ''),
+        url: fallbackUrl,
+        file_url: fallbackUrl,
         path: filePath,
-        name: file.name || fileName,
+        file_path: filePath,
+        name: originalName,
+        mimeType: uploadContentType,
+        fileSize: finalFileSize,
         compression: compressionStats
       };
     }
 
-    // Generate secure short-lived signed URL for private bucket (SEC-03)
-    let secureUrl = fallbackDataUrl || filePath;
+    let secureUrl = fallbackUrl || filePath;
     try {
       const { data: signedData } = await supabase.storage
         .from('verification-docs')
@@ -528,15 +659,20 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
       file_url: secureUrl,
       path: filePath,
       file_path: filePath,
-      name: file.name || fileName,
+      name: originalName,
+      mimeType: uploadContentType,
+      fileSize: finalFileSize,
       compression: compressionStats
     };
   } catch (err) {
-    console.warn('Document upload catch, using HD fallback:', err);
+    console.warn('Document upload catch, using compressed fallback:', err);
     return {
       success: true,
-      url: fallbackDataUrl || (typeof file === 'string' ? file : ''),
-      name: file.name || 'Uploaded Document',
+      url: fallbackUrl,
+      file_url: fallbackUrl,
+      name: originalName,
+      mimeType: uploadContentType,
+      fileSize: finalFileSize,
       compression: compressionStats
     };
   }

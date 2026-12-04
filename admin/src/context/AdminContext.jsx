@@ -889,12 +889,9 @@ export const AdminProvider = ({ children }) => {
   // Fetch initial data and subscribe to real-time updates via Supabase
   const fetchData = async () => {
     // SWR Optimization: Only trigger blocking loader if no cached products are available
-    setProducts(prev => {
-      if (!prev || prev.length === 0) {
-        setIsLoading(true);
-      }
-      return prev;
-    });
+    if (!products || products.length === 0) {
+      setIsLoading(true);
+    }
     setFetchError(null);
     try {
       const safeDbFetch = async (queryBuilder, fallback = { data: [] }) => {
@@ -951,21 +948,15 @@ export const AdminProvider = ({ children }) => {
         safeDbFetch(adminClient.from('upi_payment_verifications').select('*').order('submission_date', { ascending: false }))
       ]);
 
-      if (ordersRes && Array.isArray(ordersRes.data)) {
+      if (ordersRes && Array.isArray(ordersRes.data) && !ordersRes._fetchFailed) {
         const mappedOrders = ordersRes.data.map(mapOrderFromDb);
         setOrders(mappedOrders);
         setCachedData('salbeau_admin_cache_orders', mappedOrders);
-      } else {
-        setOrders([]);
-        setCachedData('salbeau_admin_cache_orders', []);
       }
-      if (usersRes && Array.isArray(usersRes.data)) {
+      if (usersRes && Array.isArray(usersRes.data) && !usersRes._fetchFailed) {
         const mappedUsers = usersRes.data.map(mapUserFromDb);
         setUsers(mappedUsers);
         setCachedData('salbeau_admin_cache_users', mappedUsers);
-      } else {
-        setUsers([]);
-        setCachedData('salbeau_admin_cache_users', []);
       }
       if (subcategoriesRes.data && Array.isArray(subcategoriesRes.data)) {
         setSubcategories(subcategoriesRes.data);
@@ -1488,8 +1479,9 @@ export const AdminProvider = ({ children }) => {
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (payload) => {
-        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+        if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new) {
           const updatedProduct = mapProductFromDb(payload.new);
+          if (!updatedProduct || !updatedProduct.id) return;
           setProducts(prev => {
             const index = prev.findIndex(p => p.id === updatedProduct.id);
             if (index >= 0) {
@@ -1499,7 +1491,7 @@ export const AdminProvider = ({ children }) => {
             }
             return [updatedProduct, ...prev];
           });
-        } else if (payload.eventType === 'DELETE') {
+        } else if (payload.eventType === 'DELETE' && payload.old?.id) {
           setProducts(prev => prev.filter(p => p.id !== payload.old?.id));
         }
       })
@@ -1535,8 +1527,9 @@ export const AdminProvider = ({ children }) => {
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, (payload) => {
-        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+        if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new) {
           const updatedCat = mapCategoryFromDb(payload.new);
+          if (!updatedCat || !updatedCat.id) return;
           setCategories(prev => {
             const index = prev.findIndex(c => c.id === updatedCat.id);
             let nextList = [...prev];
@@ -1547,7 +1540,7 @@ export const AdminProvider = ({ children }) => {
             }
             return nextList.sort((a, b) => a.sort_order - b.sort_order);
           });
-        } else if (payload.eventType === 'DELETE') {
+        } else if (payload.eventType === 'DELETE' && payload.old?.id) {
           setCategories(prev => prev.filter(c => c.id !== payload.old.id));
         }
       })

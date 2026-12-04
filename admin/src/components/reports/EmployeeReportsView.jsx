@@ -150,7 +150,7 @@ export default function EmployeeReportsView({
         />
 
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="inline-flex bg-white border border-pink-100 rounded-xl p-1 gap-1">
+          <div className="flex flex-wrap items-center bg-white border border-pink-100 rounded-xl p-1 gap-1 max-w-full">
             {[
               { id: 'packing', label: `1. Packing (${activeEmpRecord.ordersPacked})` },
               { id: 'dispatch', label: `2. Dispatch (${activeEmpRecord.ordersDispatched})` },

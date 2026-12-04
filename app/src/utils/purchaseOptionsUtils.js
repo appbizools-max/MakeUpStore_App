@@ -3,7 +3,7 @@
  */
 
 export function isB2BUserRole(role) {
-  return ['salon', 'makeup_artist', 'beautician'].includes(String(role || 'general').toLowerCase());
+  return ['salon', 'artist', 'makeup_artist', 'beautician'].includes(String(role || 'general').toLowerCase().trim());
 }
 
 export function isProductVisibleInChannel(product, userRole = 'general') {
@@ -31,7 +31,8 @@ export function getVisiblePurchaseOptionsForUser(product, userRole = 'general') 
     })
     .map((o, idx) => {
       const b2cPrice = Number(o.b2cPrice ?? o.price ?? 0);
-      const b2bPrice = Number(o.b2bPrice ?? b2cPrice);
+      const rawB2bPrice = Number(o.b2bPrice ?? b2cPrice);
+      const effectiveB2bPrice = b2b ? rawB2bPrice : b2cPrice;
       return {
         id: o.id || `po_${idx}`,
         optionType: o.optionType || 'single_piece',
@@ -39,8 +40,8 @@ export function getVisiblePurchaseOptionsForUser(product, userRole = 'general') 
         quantityIncluded: Math.max(1, Number(o.quantityIncluded || 1)),
         unit: o.unit || 'Piece',
         b2cPrice,
-        b2bPrice,
-        effectivePrice: b2b ? (b2bPrice > 0 ? b2bPrice : b2cPrice) : b2cPrice,
+        b2bPrice: effectiveB2bPrice,
+        effectivePrice: b2b ? (effectiveB2bPrice > 0 ? effectiveB2bPrice : b2cPrice) : b2cPrice,
         channelAvailability: o.channelAvailability || 'both',
         minPurchaseQty: Math.max(1, Number(o.minPurchaseQty || 1)),
         qtyMultiple: Math.max(1, Number(o.qtyMultiple || 1)),

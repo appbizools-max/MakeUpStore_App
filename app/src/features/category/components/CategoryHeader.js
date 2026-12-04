@@ -67,22 +67,23 @@ export const CategoryHeader = ({
         onPress={onBack}
         activeOpacity={0.7}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        style={{ flexShrink: 1, maxWidth: '48%' }}
         className="flex-row items-center gap-1 -ml-1 py-1 px-1.5 rounded-xl active:bg-pink-50"
       >
         <Ionicons name="chevron-back" size={20} color="#B64F7D" />
-        <Text style={{ color: '#B64F7D' }} className="text-sm font-bold">
+        <Text style={{ color: '#B64F7D', flexShrink: 1 }} className="text-sm font-bold" numberOfLines={1}>
           {parentTitle || 'Back'}
         </Text>
       </TouchableOpacity>
 
       {/* Spacer (Category title and breadcrumb removed per user specification) */}
-      <View className="flex-1" />
+      <View className="flex-1 min-w-[4px]" />
 
       {/* Action Controls */}
       {rightActions ? (
         rightActions
       ) : isListingMode ? (
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center gap-1.5 shrink-0">
           {onSort && (
             <TouchableOpacity
               onPress={onSort}

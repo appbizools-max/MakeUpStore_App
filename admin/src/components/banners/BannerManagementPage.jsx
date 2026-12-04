@@ -58,6 +58,8 @@ const EMPTY_FORM = {
   categoryId: '',
   categoryName: '',
   subcategoryId: '',
+  subcategoryName: '',
+  searchQuery: '',
   brandId: '',
   productId: '',
   customUrl: '',
@@ -570,7 +572,7 @@ export default function BannerManagementPage({
           <p className="text-xs text-gray-500 mt-0.5">
             Nykaa-style 5-layer promotional banners (unlimited banners per layer) &amp; dynamic Home Page Merchandising.
           </p>
-          <div className="mt-2.5 inline-flex bg-[#FFF5F8] p-1 rounded-xl border border-pink-100 gap-1">
+          <div className="mt-2.5 flex flex-wrap items-center bg-[#FFF5F8] p-1 rounded-xl border border-pink-100 gap-1 max-w-full">
             <button
               type="button"
               onClick={() => setActiveWorkspaceTab('banners')}
@@ -843,7 +845,7 @@ export default function BannerManagementPage({
 
       {/* Organization & Filters */}
       <div className="bg-white rounded-2xl border border-pink-100 p-3 flex flex-wrap items-center gap-2 text-xs">
-        <div className="inline-flex bg-[#FFF5F8] p-1 rounded-xl border border-pink-100 gap-1">
+        <div className="flex flex-wrap items-center bg-[#FFF5F8] p-1 rounded-xl border border-pink-100 gap-1 max-w-full">
           {[
             { id: 'all', label: 'All' },
             { id: 'b2b', label: 'B2B Only' },
@@ -984,7 +986,7 @@ export default function BannerManagementPage({
                           <img
                             src={b.imageUrl || b.mobileImageUrl}
                             alt={b.name || b.title || `Banner ${slotIdx + 1}`}
-                            className="w-full h-40 sm:h-44 object-cover"
+                            className="w-full h-auto max-h-56 object-contain bg-[#FFF8FA]"
                           />
                           <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                             {canManageBanners && (
@@ -1158,7 +1160,7 @@ export default function BannerManagementPage({
                   <img
                     src={formData.imageUrl}
                     alt="Preview"
-                    className="w-full max-h-44 object-cover rounded-2xl border border-pink-100"
+                    className="w-full max-h-56 object-contain bg-[#FFF8FA] rounded-2xl border border-pink-100"
                   />
                 )}
                 <div className="pt-1">
@@ -1333,7 +1335,15 @@ export default function BannerManagementPage({
                       <input
                         type="text"
                         value={formData.destinationId}
-                        onChange={(e) => setFormData({ ...formData, destinationId: e.target.value, customUrl: e.target.value })}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFormData({
+                            ...formData,
+                            destinationId: val,
+                            customUrl: val,
+                            ...(formData.destinationType === 'SEARCH_RESULTS' ? { searchQuery: val } : {})
+                          });
+                        }}
                         placeholder={
                           ['CUSTOM_URL', 'EXTERNAL_URL'].includes(formData.destinationType)
                             ? 'https://...'
@@ -1347,6 +1357,79 @@ export default function BannerManagementPage({
                       />
                     </div>
                   )}
+                </div>
+
+                {/* Category, Subcategory & Manual Search Name (available for every banner) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-pink-100/70">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Category (Optional)</label>
+                    <select
+                      value={formData.categoryName || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({
+                          ...formData,
+                          categoryName: val,
+                          categoryId: val,
+                          subcategoryId: '',
+                          subcategoryName: '',
+                          ...(formData.destinationType === 'CATEGORY' ? { destinationId: val } : {})
+                        });
+                      }}
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white text-xs"
+                    >
+                      <option value="">All / None</option>
+                      {categories.filter(c => !c.id?.startsWith('app_')).map(c => (
+                        <option key={c.id} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Subcategory (Optional)</label>
+                    <select
+                      value={formData.subcategoryName || formData.subcategoryId || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({
+                          ...formData,
+                          subcategoryName: val,
+                          subcategoryId: val,
+                          ...(formData.destinationType === 'SUBCATEGORY' ? { destinationId: val } : {})
+                        });
+                      }}
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white text-xs"
+                    >
+                      <option value="">All / None</option>
+                      {subcategories
+                        .filter(s => {
+                          if (!formData.categoryName) return true;
+                          const matchedCat = categories.find(c => c.name === formData.categoryName);
+                          return !s.categoryId || !matchedCat || String(s.categoryId) === String(matchedCat.id);
+                        })
+                        .map(s => (
+                          <option key={s.id} value={s.name}>{s.name}</option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Search Name (Manual Type)</label>
+                    <input
+                      type="text"
+                      value={formData.searchQuery || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({
+                          ...formData,
+                          searchQuery: val,
+                          ...(formData.destinationType === 'SEARCH_RESULTS' ? { destinationId: val } : {})
+                        });
+                      }}
+                      placeholder="e.g. Matte Lipstick, Serum..."
+                      className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white text-xs"
+                    />
+                  </div>
                 </div>
                 {formErrors.destination && <span className="text-rose-600 text-[11px] block">{formErrors.destination}</span>}
               </div>
@@ -1573,7 +1656,7 @@ export default function BannerManagementPage({
                           <img
                             src={previewDevice === 'mobile' ? (b.mobileImageUrl || b.imageUrl) : (b.imageUrl || b.mobileImageUrl)}
                             alt={b.name}
-                            className={`w-full ${imgHeightCls} object-cover`}
+                            className="w-full h-auto object-contain bg-[#FFF8FA]"
                           />
                           <div className="p-2 flex items-center justify-between text-[11px]">
                             <span className="font-bold text-gray-900 truncate">{b.title || b.name}</span>

@@ -180,6 +180,34 @@ export const getProductFamilyGroupingKey = (row) => {
   return `row:::${row._id || row.id || Math.random()}`;
 };
 
+/**
+ * Extracts a clean base product name for grouping shade variants under one parent product.
+ */
+export const getBaseProductName = (row) => {
+  const rawName = String(row?.name || row?.product_name || '').trim();
+  if (!rawName) return '';
+  const shadeStr = String(row?.shade || row?.variantName || '').trim();
+  if (shadeStr) {
+    const escaped = shadeStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped = rawName
+      .replace(new RegExp(`\\s*\\(${escaped}\\)\\s*$`, 'i'), '')
+      .replace(new RegExp(`\\s*[-|:]\\s*${escaped}\\s*$`, 'i'), '')
+      .trim();
+    if (stripped) return stripped;
+  }
+  return rawName;
+};
+
+export const getBaseProductGroupKey = (row) => {
+  if (!row) return 'empty_row';
+  const explicitParentId = String(row.parentId || row.parent_id || row.parent_product_id || '').trim();
+  if (explicitParentId) return `parent:::${explicitParentId}`;
+  const brandKey = String(row.brand || row.brandName || '').trim().toLowerCase();
+  const baseName = getBaseProductName(row).toLowerCase();
+  if (baseName) return `base:::${brandKey}:::${baseName}`;
+  return getProductFamilyGroupingKey(row);
+};
+
 // ============================================================================
 // REUSABLE SEARCHABLE COMBOBOX WITH VIEWPORT-FIXED DROPDOWN (NEVER CLIPPED)
 // ============================================================================
@@ -1140,6 +1168,16 @@ export const BulkProductEntryModal = ({
   const [isDraftManagerOpen, setIsDraftManagerOpen] = useState(false);
   const [activeImageMenu, setActiveImageMenu] = useState(null);
   const [imagePreviewModal, setImagePreviewModal] = useState(null);
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+
+  const toggleGroupExpanded = useCallback((groupKey) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  }, []);
   const [isFetchingImages, setIsFetchingImages] = useState(false);
   const pendingChunksRef = useRef(null);
 
@@ -2177,10 +2215,59 @@ export const BulkProductEntryModal = ({
     });
   }, [evaluatedRows, filterMode, searchQuery]);
 
+  // Group filtered rows by base product name with expandable shade variants underneath
+  const groupedDisplayRows = useMemo(() => {
+    const groupsMap = new Map();
+    displayedRows.forEach((r) => {
+      const gKey = getBaseProductGroupKey(r);
+      if (!groupsMap.has(gKey)) groupsMap.set(gKey, []);
+      groupsMap.get(gKey).push(r);
+    });
+
+    const result = [];
+    const hasSearch = Boolean(searchQuery.trim());
+    groupsMap.forEach((groupList, gKey) => {
+      if (groupList.length === 1) {
+        result.push({
+          ...groupList[0],
+          _groupKey: gKey,
+          _groupCount: 1,
+          _isGroupParent: false,
+          _isGroupChild: Boolean(groupList[0].parentId),
+          _isGroupExpanded: false
+        });
+        return;
+      }
+      const isGroupOpen = hasSearch || expandedGroups.has(gKey);
+      const [parentItem, ...children] = groupList;
+      result.push({
+        ...parentItem,
+        _groupKey: gKey,
+        _groupCount: groupList.length,
+        _isGroupParent: true,
+        _isGroupChild: false,
+        _isGroupExpanded: isGroupOpen
+      });
+      if (isGroupOpen) {
+        children.forEach((child, cIdx) => {
+          result.push({
+            ...child,
+            _groupKey: gKey,
+            _groupCount: groupList.length,
+            _isGroupParent: false,
+            _isGroupChild: true,
+            _groupChildIndex: cIdx + 2
+          });
+        });
+      }
+    });
+    return result;
+  }, [displayedRows, expandedGroups, searchQuery]);
+
   // Virtual Scrolling for 100,000+ Records without DOM overload
   const virtualScroll = useVirtualScroll({
-    totalItems: displayedRows.length,
-    totalCount: displayedRows.length,
+    totalItems: groupedDisplayRows.length,
+    totalCount: groupedDisplayRows.length,
     itemHeight: 64,
     rowHeight: 64,
     containerRef: tableContainerRef,
@@ -2775,6 +2862,11 @@ export const BulkProductEntryModal = ({
       return next;
     });
     setExpandedRowId(newId);
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      next.add(getBaseProductGroupKey(parentRow));
+      return next;
+    });
     setBulkNotice({ type: 'success', text: `Created new variant under "${parentRow.name || resolvedParentSku}"` });
   };
 
@@ -3474,6 +3566,8 @@ export const BulkProductEntryModal = ({
             salonPrice: varPrices.salonP,
             artistPrice: varPrices.artistP,
             beauticianPrice: varPrices.beauticianP,
+            stock: r.stockQty !== undefined && r.stockQty !== '' ? Number(r.stockQty) : 0,
+            stockQty: r.stockQty !== undefined && r.stockQty !== '' ? Number(r.stockQty) : 0,
             active: r.variantActive !== false,
             attributes: {
               ...(r.finish ? { finish: r.finish } : {}),
@@ -4674,7 +4768,7 @@ export const BulkProductEntryModal = ({
                     <td colSpan={40} style={{ height: `${virtualScroll.paddingTop}px`, padding: 0, border: 0 }} />
                   </tr>
                 )}
-                {displayedRows.slice(virtualScroll.startIndex, virtualScroll.endIndex).map((row) => {
+                {groupedDisplayRows.slice(virtualScroll.startIndex, virtualScroll.endIndex).map((row) => {
                   const isChecked = selectedRowIds.has(row._id);
                   const isExpanded = expandedRowId === row._id;
                   const rowHasShades = isShadeApplicable(row.category, row.subcategory);
@@ -4682,10 +4776,10 @@ export const BulkProductEntryModal = ({
                   const siblings = rows.filter(r => r.parentId === row.parentId);
                   const isLastChild = siblings[siblings.length - 1]?._id === row._id;
                   const childCount = rows.filter(r => r.parentId === row._id).length;
-                  const hasChildren = childCount > 0;
-                  const isChild = Boolean(row.parentId);
-                  const parentRow = isChild ? rows.find(r => r._id === row.parentId) : null;
-                  const childIndex = isChild && parentRow ? rows.filter(r => r.parentId === row.parentId).findIndex(r => r._id === row._id) + 1 : 0;
+                  const hasChildren = Boolean(row._isGroupParent) || childCount > 0;
+                  const isChild = Boolean(row._isGroupChild) || Boolean(row.parentId);
+                  const parentRow = row.parentId ? rows.find(r => r._id === row.parentId) : null;
+                  const childIndex = row._groupChildIndex || (isChild && parentRow ? rows.filter(r => r.parentId === row.parentId).findIndex(r => r._id === row._id) + 1 : 0);
 
                   return (
                     <React.Fragment key={row._id}>
@@ -4710,11 +4804,22 @@ export const BulkProductEntryModal = ({
                           }`}>
                             <div>{row._rowIndex}</div>
                             {isChild && (
-                              <div className="text-[9px] font-black text-purple-600 leading-none mt-0.5" title={`Variant #${childIndex}`}>
+                              <div className="text-[9px] font-black text-purple-600 leading-none mt-0.5" title={`Shade Variant #${childIndex}`}>
                                 ↳ V{childIndex}
                               </div>
                             )}
-                            {hasChildren && (
+                            {row._isGroupParent && (
+                              <button
+                                type="button"
+                                onClick={() => toggleGroupExpanded(row._groupKey)}
+                                className="mt-1 inline-flex items-center justify-center gap-0.5 px-1 py-0.5 rounded bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[#D81B60] text-[8.5px] font-black leading-none cursor-pointer"
+                                title={row._isGroupExpanded ? 'Collapse shade variants' : `Expand ${row._groupCount} shade variants`}
+                              >
+                                {row._isGroupExpanded ? <ChevronDown className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
+                                <span>{row._groupCount}</span>
+                              </button>
+                            )}
+                            {!row._isGroupParent && hasChildren && (
                               <div className="text-[8.5px] font-black text-[#D81B60] leading-none mt-0.5" title={`${childCount} child variants`}>
                                 {childCount + 1}sh
                               </div>

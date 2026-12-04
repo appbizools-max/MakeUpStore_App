@@ -57,6 +57,12 @@ export const VERIFICATION_STATUSES = {
     badgeColor: '#EA580C',
     badgeBg: '#FFEDD5'
   },
+  expired: {
+    key: 'expired',
+    label: 'Expired',
+    badgeColor: '#6B7280',
+    badgeBg: '#F3F4F6'
+  },
   suspended: {
     key: 'suspended',
     label: 'Suspended',

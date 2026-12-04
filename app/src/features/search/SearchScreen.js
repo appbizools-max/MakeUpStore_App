@@ -68,8 +68,10 @@ export const SearchScreen = () => {
     brands = [],
     isCatalogLoading = false,
     categories = [],
+    selectedCategory: globalSelectedCategory,
     setSelectedCategory: setGlobalSelectedCategory,
     subcategories = [],
+    selectedSubcategory: globalSelectedSubcategory,
     userRole,
     userProfile,
     getRolePrice,
@@ -98,6 +100,12 @@ export const SearchScreen = () => {
   const [query, setQuery] = useState(globalSearchQuery || '');
   const [debouncedQuery, setDebouncedQuery] = useState(globalSearchQuery || '');
 
+  useEffect(() => {
+    const nextQ = globalSearchQuery || '';
+    setQuery(nextQ);
+    setDebouncedQuery(nextQ);
+  }, [globalSearchQuery]);
+
   // 150ms debounce prevents keystroke lag and JS thread choking while typing fast
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -105,8 +113,16 @@ export const SearchScreen = () => {
     }, 150);
     return () => clearTimeout(timer);
   }, [query]);
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedSubcategory, setSelectedSubcategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState(globalSelectedCategory || 'All');
+  const [selectedSubcategory, setSelectedSubcategory] = useState(globalSelectedSubcategory || 'All');
+
+  useEffect(() => {
+    if (globalSelectedCategory) setSelectedCategory(globalSelectedCategory);
+  }, [globalSelectedCategory]);
+
+  useEffect(() => {
+    if (globalSelectedSubcategory) setSelectedSubcategory(globalSelectedSubcategory);
+  }, [globalSelectedSubcategory]);
   const [selectedBrands, setSelectedBrands] = useState([]); // Multi-select brands
   const [selectedPriceRange, setSelectedPriceRange] = useState('all'); // 'all' | 'u500' | '500_1000' | '1000_2000' | 'a2000'
   const [selectedDiscount, setSelectedDiscount] = useState(0);

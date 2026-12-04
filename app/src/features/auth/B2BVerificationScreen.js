@@ -11,16 +11,22 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
-  Modal
+  Modal,
+  Linking
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { useApp } from '../../context/AppContext';
+import { supabase } from '../../config/supabase';
 import {
   ROLE_SHORT_TITLES,
-  STANDARD_DOCUMENT_SLOTS
+  STANDARD_DOCUMENT_SLOTS,
+  uploadVerificationDocument
 } from '../../utils/b2bVerificationService';
+import { formatBytes } from '../../utils/imageOptimizer';
 import { getSafeImageSource } from '../../utils/imageUtils';
 
 export const B2BVerificationScreen = () => {
@@ -117,7 +123,10 @@ export const B2BVerificationScreen = () => {
       return userVerificationRecord.documents.map(d => ({
         type: d.document_type || d.type || 'pan_card',
         url: d.file_url || d.url || '',
-        name: d.file_name || d.name || 'Document'
+        path: d.file_path || d.path || null,
+        name: d.file_name || d.name || 'Document',
+        mimeType: d.mime_type || d.mimeType || ((d.file_url || d.url || '').toLowerCase().includes('.pdf') ? 'application/pdf' : 'image/jpeg'),
+        fileSize: d.file_size || d.fileSize || null
       }));
     }
     return [];
@@ -126,8 +135,8 @@ export const B2BVerificationScreen = () => {
   // Document upload / preview modals
   const [activeUploadSlot, setActiveUploadSlot] = useState(null); // slot object
   const [uploadDocName, setUploadDocName] = useState('');
-  const [uploadDocUrl, setUploadDocUrl] = useState('');
-  const [previewDocUrl, setPreviewDocUrl] = useState(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
@@ -204,29 +213,121 @@ export const B2BVerificationScreen = () => {
   const openUploadModal = (slot) => {
     setActiveUploadSlot(slot);
     setUploadDocName(slot.label);
-    setUploadDocUrl('');
   };
 
-  const handleSaveUploadedDoc = () => {
-    if (!activeUploadSlot) return;
-    const finalUrl = uploadDocUrl.trim() || '';
-    const finalName = uploadDocName.trim() || activeUploadSlot.label;
+  const processAndAttachPickedFile = async (pickedFile) => {
+    if (!activeUploadSlot || !pickedFile) return;
+    setIsUploadingDoc(true);
+    try {
+      const userKey = userProfile?.id || mobile || 'b2b_applicant';
+      const finalName = uploadDocName.trim() || pickedFile.name || activeUploadSlot.label;
+      const res = await uploadVerificationDocument(supabase, pickedFile, userKey, activeUploadSlot.key);
 
-    setDocuments(prev => {
-      const filtered = prev.filter(d => d.type !== activeUploadSlot.key);
-      return [
-        ...filtered,
-        {
-          type: activeUploadSlot.key,
-          name: finalName,
-          url: finalUrl
-        }
-      ];
-    });
+      if (!res?.success) {
+        Alert.alert('Upload Failed', res?.error || 'Could not process the selected file. Please use JPG, JPEG, PNG, or PDF.');
+        return;
+      }
 
-    setActiveUploadSlot(null);
-    setUploadDocName('');
-    setUploadDocUrl('');
+      setDocuments(prev => {
+        const filtered = prev.filter(d => d.type !== activeUploadSlot.key);
+        return [
+          ...filtered,
+          {
+            type: activeUploadSlot.key,
+            name: finalName,
+            url: res.url || res.file_url || pickedFile.uri,
+            path: res.path || res.file_path || null,
+            mimeType: res.mimeType || pickedFile.type || 'image/jpeg',
+            fileSize: res.fileSize || pickedFile.size || null,
+            compression: res.compression || null
+          }
+        ];
+      });
+
+      setActiveUploadSlot(null);
+      setUploadDocName('');
+    } catch (err) {
+      Alert.alert('Upload Error', err?.message || 'Failed to upload document. Please try again.');
+    } finally {
+      setIsUploadingDoc(false);
+    }
+  };
+
+  const handlePickFromCamera = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert('Camera Permission Required', 'Please allow camera access in settings to capture verification documents.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.9,
+        allowsEditing: false
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        await processAndAttachPickedFile({
+          uri: asset.uri,
+          name: asset.fileName || `${activeUploadSlot?.key || 'camera'}_${Date.now()}.jpg`,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize || 0,
+          width: asset.width,
+          height: asset.height
+        });
+      }
+    } catch (err) {
+      Alert.alert('Camera Error', err?.message || 'Unable to open camera.');
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert('Photos Permission Required', 'Please allow photo library access to select verification documents.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.9,
+        allowsEditing: false
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        await processAndAttachPickedFile({
+          uri: asset.uri,
+          name: asset.fileName || `${activeUploadSlot?.key || 'gallery'}_${Date.now()}.jpg`,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize || 0,
+          width: asset.width,
+          height: asset.height
+        });
+      }
+    } catch (err) {
+      Alert.alert('Gallery Error', err?.message || 'Unable to open photo gallery.');
+    }
+  };
+
+  const handlePickFromFileManager = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['image/jpeg', 'image/png', 'application/pdf'],
+        copyToCacheDirectory: true,
+        multiple: false
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        await processAndAttachPickedFile({
+          uri: asset.uri,
+          name: asset.name || `${activeUploadSlot?.key || 'file'}_${Date.now()}`,
+          type: asset.mimeType || '',
+          size: asset.size || 0
+        });
+      }
+    } catch (err) {
+      Alert.alert('File Picker Error', err?.message || 'Unable to open file manager.');
+    }
   };
 
   const handleRemoveDoc = (slotKey) => {
@@ -942,14 +1043,19 @@ export const B2BVerificationScreen = () => {
                   {uploadedDoc ? (
                     <View className="bg-white p-2.5 rounded-lg border border-stone-200 flex-row items-center justify-between">
                       <View className="flex-row items-center gap-2 flex-1 mr-2">
-                        {Boolean(uploadedDoc.url && typeof uploadedDoc.url === 'string' && !uploadedDoc.url.toLowerCase().includes('.pdf')) ? (
+                        {Boolean(
+                          uploadedDoc.url &&
+                          typeof uploadedDoc.url === 'string' &&
+                          uploadedDoc.mimeType !== 'application/pdf' &&
+                          !uploadedDoc.url.toLowerCase().includes('.pdf')
+                        ) ? (
                           <Image
                             source={getSafeImageSource(uploadedDoc.url)}
                             className="w-9 h-9 rounded bg-stone-100"
                             resizeMode="cover"
                           />
                         ) : (
-                          <View className="w-9 h-9 rounded bg-white items-center justify-center border border-[#FCE4EC]">
+                          <View className="w-9 h-9 rounded bg-rose-50 items-center justify-center border border-[#FCE4EC]">
                             <Ionicons name="document-text" size={18} color="#D81B60" />
                           </View>
                         )}
@@ -957,20 +1063,24 @@ export const B2BVerificationScreen = () => {
                           <Text className="text-xs font-bold text-stone-800 truncate" numberOfLines={1}>
                             {uploadedDoc.name}
                           </Text>
-                          <Text className="text-[10px] text-emerald-700 font-bold">✓ Attached</Text>
+                          <Text className="text-[10px] text-emerald-700 font-bold" numberOfLines={1}>
+                            ✓ Attached
+                            {uploadedDoc.fileSize ? ` • ${formatBytes(uploadedDoc.fileSize)}` : ''}
+                            {uploadedDoc.mimeType === 'application/pdf' || (uploadedDoc.url || '').toLowerCase().includes('.pdf') ? ' • PDF' : ''}
+                          </Text>
                         </View>
                       </View>
 
                       <View className="flex-row items-center gap-1">
                         <TouchableOpacity
-                          onPress={() => setPreviewDocUrl(uploadedDoc.url)}
+                          onPress={() => setPreviewDoc(uploadedDoc)}
                           className="px-2 py-1 rounded bg-stone-100"
                         >
                           <Text className="text-[10.5px] font-bold text-stone-700">Preview</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => openUploadModal(slot)}
-                          className="px-2 py-1 rounded bg-white"
+                          className="px-2 py-1 rounded bg-white border border-pink-100"
                         >
                           <Text className="text-[10.5px] font-bold text-[#D81B60]">Replace</Text>
                         </TouchableOpacity>
@@ -1021,20 +1131,28 @@ export const B2BVerificationScreen = () => {
         </Text>
       </ScrollView>
 
-      {/* MODAL: Upload / Attach Document */}
+      {/* MODAL: Upload / Attach Document via Camera, Gallery or File Manager */}
       <Modal
         visible={Boolean(activeUploadSlot)}
         transparent
         animationType="slide"
-        onRequestClose={() => setActiveUploadSlot(null)}
+        onRequestClose={() => !isUploadingDoc && setActiveUploadSlot(null)}
       >
         <View className="flex-1 bg-black/50 justify-end">
           <View className="bg-white rounded-t-3xl p-5 space-y-4">
             <View className="flex-row items-center justify-between pb-2 border-b border-stone-200">
-              <Text className="text-sm font-black text-[#3A2430]">
-                Attach {activeUploadSlot?.label}
-              </Text>
-              <TouchableOpacity onPress={() => setActiveUploadSlot(null)}>
+              <View>
+                <Text className="text-sm font-black text-[#3A2430]">
+                  Upload {activeUploadSlot?.label}
+                </Text>
+                <Text className="text-[10.5px] text-stone-500 mt-0.5">
+                  Supported formats: JPG, JPEG, PNG, PDF (auto-compressed in HD)
+                </Text>
+              </View>
+              <TouchableOpacity
+                disabled={isUploadingDoc}
+                onPress={() => setActiveUploadSlot(null)}
+              >
                 <Ionicons name="close" size={20} color="#3A2430" />
               </TouchableOpacity>
             </View>
@@ -1044,63 +1162,126 @@ export const B2BVerificationScreen = () => {
               <TextInput
                 value={uploadDocName}
                 onChangeText={setUploadDocName}
+                editable={!isUploadingDoc}
                 placeholder="e.g. My PAN Card"
                 placeholderTextColor="#A8929A"
                 className="bg-white border border-stone-300 rounded-xl px-3.5 py-2.5 text-xs text-[#3A2430] font-medium"
               />
             </View>
 
-            <View>
-              <Text className="text-xs font-bold text-stone-700 mb-1">Document Image Link / URL</Text>
-              <TextInput
-                value={uploadDocUrl}
-                onChangeText={setUploadDocUrl}
-                autoCapitalize="none"
-                placeholder="Enter document image URL (https://...)"
-                placeholderTextColor="#A8929A"
-                className="bg-white border border-stone-300 rounded-xl px-3.5 py-2.5 text-xs text-[#3A2430] font-medium"
-              />
-            </View>
+            {isUploadingDoc ? (
+              <View className="py-8 items-center justify-center bg-pink-50/50 rounded-2xl border border-pink-100">
+                <ActivityIndicator size="large" color="#D81B60" />
+                <Text className="text-xs font-bold text-[#3A2430] mt-3">
+                  Optimizing & Uploading Document...
+                </Text>
+                <Text className="text-[10.5px] text-stone-500 mt-1">
+                  Compressing to HD quality for fast verification
+                </Text>
+              </View>
+            ) : (
+              <View className="space-y-2.5">
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handlePickFromCamera}
+                  className="flex-row items-center gap-3 p-3.5 rounded-2xl bg-pink-50/60 border border-[#F8BBD0]"
+                >
+                  <View className="w-10 h-10 rounded-xl bg-[#D81B60] items-center justify-center">
+                    <Ionicons name="camera" size={20} color="#FFFFFF" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xs font-black text-[#3A2430]">Take Photo (Camera)</Text>
+                    <Text className="text-[10.5px] text-stone-500">Capture document directly with your camera</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#D81B60" />
+                </TouchableOpacity>
 
-            <View className="flex-row gap-2.5 pt-2">
-              <TouchableOpacity
-                onPress={() => setActiveUploadSlot(null)}
-                className="flex-1 py-3 rounded-full bg-stone-200 items-center justify-center"
-              >
-                <Text className="text-xs font-bold text-stone-700">Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleSaveUploadedDoc}
-                className="flex-1 py-3 rounded-full bg-[#D81B60] items-center justify-center shadow-sm"
-              >
-                <Text className="text-xs font-black text-white">Save & Attach</Text>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handlePickFromGallery}
+                  className="flex-row items-center gap-3 p-3.5 rounded-2xl bg-stone-50 border border-stone-200"
+                >
+                  <View className="w-10 h-10 rounded-xl bg-purple-600 items-center justify-center">
+                    <Ionicons name="images" size={20} color="#FFFFFF" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xs font-black text-[#3A2430]">Choose from Gallery / Photos</Text>
+                    <Text className="text-[10.5px] text-stone-500">Select JPG, JPEG, or PNG from photo library</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#6B7280" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handlePickFromFileManager}
+                  className="flex-row items-center gap-3 p-3.5 rounded-2xl bg-stone-50 border border-stone-200"
+                >
+                  <View className="w-10 h-10 rounded-xl bg-emerald-600 items-center justify-center">
+                    <Ionicons name="folder-open" size={20} color="#FFFFFF" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xs font-black text-[#3A2430]">Browse File Manager</Text>
+                    <Text className="text-[10.5px] text-stone-500">Upload PDF, JPG, JPEG, or PNG document</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <TouchableOpacity
+              disabled={isUploadingDoc}
+              onPress={() => setActiveUploadSlot(null)}
+              className="w-full py-3 rounded-full bg-stone-200 items-center justify-center mt-1"
+            >
+              <Text className="text-xs font-bold text-stone-700">Cancel</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* MODAL: Full Screen Image Preview */}
+      {/* MODAL: Full Screen Document Preview (Image & PDF) */}
       <Modal
-        visible={Boolean(previewDocUrl)}
+        visible={Boolean(previewDoc)}
         transparent
         animationType="fade"
-        onRequestClose={() => setPreviewDocUrl(null)}
+        onRequestClose={() => setPreviewDoc(null)}
       >
         <View className="flex-1 bg-black/90 justify-center items-center p-4">
           <TouchableOpacity
-            onPress={() => setPreviewDocUrl(null)}
-            className="absolute top-12 right-6 w-10 h-10 rounded-full bg-white/20 items-center justify-center"
+            onPress={() => setPreviewDoc(null)}
+            className="absolute top-12 right-6 w-10 h-10 rounded-full bg-white/20 items-center justify-center z-10"
           >
             <Ionicons name="close" size={24} color="#FFFFFF" />
           </TouchableOpacity>
 
-          {Boolean(previewDocUrl && typeof previewDocUrl === 'string' && previewDocUrl.trim().length > 0) && (
-            <Image
-              source={getSafeImageSource(previewDocUrl)}
-              className="w-full h-4/5 rounded-2xl"
-              resizeMode="contain"
-            />
+          {previewDoc && (previewDoc.mimeType === 'application/pdf' || (previewDoc.url || '').toLowerCase().includes('.pdf')) ? (
+            <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center">
+              <View className="w-16 h-16 rounded-2xl bg-rose-50 items-center justify-center mb-3 border border-rose-200">
+                <Ionicons name="document-text" size={34} color="#D81B60" />
+              </View>
+              <Text className="text-sm font-black text-[#3A2430] text-center mb-1">
+                {previewDoc.name || 'PDF Document'}
+              </Text>
+              <Text className="text-xs text-stone-500 mb-4">
+                PDF Format{previewDoc.fileSize ? ` • ${formatBytes(previewDoc.fileSize)}` : ''}
+              </Text>
+              {Boolean(previewDoc.url) && (
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(previewDoc.url).catch(() => Alert.alert('Unable to Open', 'PDF viewer is not available on this device.'))}
+                  className="w-full py-3 rounded-full bg-[#D81B60] items-center justify-center"
+                >
+                  <Text className="text-xs font-black text-white">Open PDF Document</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : (
+            Boolean(previewDoc?.url && typeof previewDoc.url === 'string' && previewDoc.url.trim().length > 0) && (
+              <Image
+                source={getSafeImageSource(previewDoc.url)}
+                className="w-full h-4/5 rounded-2xl"
+                resizeMode="contain"
+              />
+            )
           )}
         </View>
       </Modal>

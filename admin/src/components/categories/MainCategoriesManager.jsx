@@ -2402,7 +2402,7 @@ export default function MainCategoriesManager({
 
           {/* Search & Filters */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-pink-100/80 shadow-xs flex flex-wrap items-center justify-between gap-3.5">
-            <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 flex-1 min-w-[260px]">
+            <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 flex-1 min-w-0 sm:min-w-[260px] w-full sm:w-auto">
               <Search size={16} className="text-[#D81B60] shrink-0" />
               <input
                 type="text"
@@ -2869,7 +2869,7 @@ export default function MainCategoriesManager({
 
           {/* Subcategories Search & Filter Controls */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-pink-100/80 shadow-xs flex flex-wrap items-center justify-between gap-3.5">
-            <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 flex-1 min-w-[260px]">
+            <div className="flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-pink-100 flex-1 min-w-0 sm:min-w-[260px] w-full sm:w-auto">
               <Search size={16} className="text-[#D81B60] shrink-0" />
               <input
                 type="text"

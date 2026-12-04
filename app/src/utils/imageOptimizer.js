@@ -153,17 +153,96 @@ export async function optimizeImage(source, profile = 'VERIFICATION_DOC', overri
     originalSize = Math.round((source.length * 3) / 4);
   }
 
-  // If in environment without document/canvas (e.g. pure React Native native runtime without DOM),
-  // return safe fallback
+  // React Native native runtime (Android/iOS without DOM canvas):
+  // Use expo-image-manipulator + expo-file-system to compress HD images cleanly
   if (typeof document === 'undefined' || !document.createElement) {
+    const sourceUri = typeof source === 'string'
+      ? source
+      : (source && typeof source === 'object' ? (source.uri || '') : '');
+
+    if (sourceUri && !sourceUri.startsWith('data:application/pdf')) {
+      try {
+        const ImageManipulator = require('expo-image-manipulator');
+        const FileSystem = require('expo-file-system');
+
+        if (FileSystem?.getInfoAsync) {
+          try {
+            const info = await FileSystem.getInfoAsync(sourceUri, { size: true });
+            if (info?.exists && typeof info.size === 'number') {
+              originalSize = info.size;
+            }
+          } catch (_) {}
+        }
+
+        if (ImageManipulator?.manipulateAsync) {
+          const origW = Number(source?.width || 0);
+          const origH = Number(source?.height || 0);
+          const actions = [];
+          if (origW > maxWidth || origH > maxHeight) {
+            const fit = calculateAspectRatioFit(origW, origH, maxWidth, maxHeight);
+            actions.push({ resize: { width: fit.width, height: fit.height } });
+          } else if (!origW || !origH) {
+            actions.push({ resize: { width: maxWidth } });
+          }
+
+          const saveFormat = ImageManipulator.SaveFormat?.JPEG || 'jpeg';
+          const manipulated = await ImageManipulator.manipulateAsync(
+            sourceUri,
+            actions,
+            { compress: quality, format: saveFormat }
+          );
+
+          let optimizedSize = originalSize;
+          if (FileSystem?.getInfoAsync && manipulated?.uri) {
+            try {
+              const outInfo = await FileSystem.getInfoAsync(manipulated.uri, { size: true });
+              if (outInfo?.exists && typeof outInfo.size === 'number') {
+                optimizedSize = outInfo.size;
+              }
+            } catch (_) {}
+          }
+
+          const savingsPercent = calculateStorageSavings(originalSize, optimizedSize);
+          const cleanBase = (filename || 'doc').replace(/\.[^/.]+$/, '');
+          const finalFilename = `${cleanBase}.jpg`;
+          const mimeType = 'image/jpeg';
+
+          return {
+            uri: manipulated.uri,
+            file: { uri: manipulated.uri, name: finalFilename, type: mimeType },
+            blob: null,
+            dataUrl: '',
+            width: manipulated.width || origW,
+            height: manipulated.height || origH,
+            originalWidth: origW,
+            originalHeight: origH,
+            originalSize,
+            optimizedSize,
+            savedPercent: savingsPercent,
+            mimeType,
+            filename: finalFilename,
+            durationMs: Date.now() - startTime,
+            summary: originalSize > 0
+              ? `${formatBytes(originalSize)} → ${formatBytes(optimizedSize)} (${savingsPercent}% reduction, HD preserved)`
+              : `Compressed to ${formatBytes(optimizedSize)} (HD preserved)`
+          };
+        }
+      } catch (nativeOptErr) {
+        console.warn('Native image compression fallback:', nativeOptErr?.message || nativeOptErr);
+      }
+    }
+
     return {
+      uri: sourceUri,
       file: source,
       blob: source instanceof Blob ? source : null,
       dataUrl: typeof source === 'string' ? source : '',
       originalSize,
       optimizedSize: originalSize,
       savedPercent: 0,
-      filename
+      mimeType: source?.type || source?.mimeType || 'image/jpeg',
+      filename,
+      summary: originalSize > 0 ? `${formatBytes(originalSize)}` : 'Original file'
     };
   }
 
