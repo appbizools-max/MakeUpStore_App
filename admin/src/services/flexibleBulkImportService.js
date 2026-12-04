@@ -231,7 +231,17 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       imageStatus: image ? 'ready' : 'pending',
       productActive: isProductActive,
       enabled: isProductActive,
-      status: rawStatus || 'draft'
+      status: rawStatus || 'draft',
+      channelVisibility: (() => {
+        const cv = String(sanitizeCell(raw.channelVisibility || raw.channel_visibility || raw.CHANNEL_VISIBILITY || 'both')).toLowerCase().trim();
+        return ['b2b', 'b2c', 'both'].includes(cv) ? cv : 'both';
+      })(),
+      b2bEnabled: String(raw.b2bEnabled ?? raw.b2b_enabled ?? 'true').toLowerCase() !== 'false',
+      b2cEnabled: String(raw.b2cEnabled ?? raw.b2c_enabled ?? 'true').toLowerCase() !== 'false',
+      isTrending: ['true', 'yes', '1'].includes(String(raw.isTrending ?? raw.is_trending ?? '').toLowerCase().trim()),
+      isFeatured: ['true', 'yes', '1'].includes(String(raw.isFeatured ?? raw.is_featured ?? '').toLowerCase().trim()),
+      isBestSeller: ['true', 'yes', '1'].includes(String(raw.isBestSeller ?? raw.is_bestseller ?? '').toLowerCase().trim()),
+      isTopRecommendation: ['true', 'yes', '1'].includes(String(raw.isTopRecommendation ?? raw.is_top_recommendation ?? '').toLowerCase().trim())
     };
 
     row.draftStatus = computeDraftRowStatus(row);

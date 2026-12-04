@@ -987,6 +987,13 @@ export const createBlankProductRow = (customId = null, parent = null) => ({
   productImageUrl: '',
   productActive: true,
   variantActive: true,
+  channelVisibility: parent ? (parent.channelVisibility || 'both') : 'both',
+  b2bEnabled: parent ? (parent.b2bEnabled !== false) : true,
+  b2cEnabled: parent ? (parent.b2cEnabled !== false) : true,
+  isTrending: Boolean(parent?.isTrending),
+  isFeatured: Boolean(parent?.isFeatured),
+  isBestSeller: Boolean(parent?.isBestSeller),
+  isTopRecommendation: Boolean(parent?.isTopRecommendation),
   description: parent ? (parent.description || '') : '',
   highlights: parent ? (parent.highlights || []) : [],
   attributes: parent ? { ...(parent.attributes || {}) } : {},
@@ -3600,7 +3607,17 @@ export const BulkProductEntryModal = ({
           artistPrice: prices.artistP,
           beauticianPrice: prices.beauticianP,
           gst: primaryRow.gst !== '' && primaryRow.gst !== undefined ? Number(primaryRow.gst) : 18,
-          gstPercent: primaryRow.gst !== '' && primaryRow.gst !== undefined ? Number(primaryRow.gst) : 18
+          gstPercent: primaryRow.gst !== '' && primaryRow.gst !== undefined ? Number(primaryRow.gst) : 18,
+          channelVisibility: primaryRow.channelVisibility || 'both',
+          channel_visibility: primaryRow.channelVisibility || 'both',
+          b2bEnabled: primaryRow.channelVisibility === 'b2c' ? false : (primaryRow.b2bEnabled !== false),
+          b2b_enabled: primaryRow.channelVisibility === 'b2c' ? false : (primaryRow.b2bEnabled !== false),
+          b2cEnabled: primaryRow.channelVisibility === 'b2b' ? false : (primaryRow.b2cEnabled !== false),
+          b2c_enabled: primaryRow.channelVisibility === 'b2b' ? false : (primaryRow.b2cEnabled !== false),
+          isTrending: Boolean(primaryRow.isTrending),
+          isFeatured: Boolean(primaryRow.isFeatured),
+          isBestSeller: Boolean(primaryRow.isBestSeller),
+          isTopRecommendation: Boolean(primaryRow.isTopRecommendation)
         });
       });
 
@@ -3870,7 +3887,7 @@ export const BulkProductEntryModal = ({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {

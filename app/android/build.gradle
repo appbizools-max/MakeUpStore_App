@@ -15,7 +15,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath('com.google.gms:google-services:4.4.2')
+        classpath 'com.google.gms:google-services:4.4.1'
         classpath('com.android.tools.build:gradle')
         classpath('com.facebook.react:react-native-gradle-plugin')
         classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
@@ -38,10 +38,5 @@ allprojects {
         google()
         mavenCentral()
         maven { url 'https://www.jitpack.io' }
-    }
-
-    // Disable library source jar packaging to prevent Gradle 8.8+ implicit dependency validation failure
-    tasks.matching { it.name in ['releaseSourcesJar', 'debugSourcesJar'] }.configureEach {
-        enabled = false
     }
 }

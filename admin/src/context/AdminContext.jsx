@@ -5180,7 +5180,7 @@ export const AdminProvider = ({ children }) => {
             const { isDraftSubmission, ...rest } = p;
             return {
               ...rest,
-              status: (isDraftSubmission && rest.status === 'draft') ? 'ready' : (rest.status || 'ready'),
+              status: (isDraftSubmission && rest.status === 'draft') ? 'published' : (rest.status || 'published'),
               enabled: rest.enabled !== false
             };
           });

@@ -1,6 +1,5 @@
 package com.Salbeau
 
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 
@@ -39,22 +38,6 @@ class MainActivity : ReactActivity() {
               mainComponentName,
               fabricEnabled
           ){})
-  }
-
-  override fun onNewIntent(intent: Intent) {
-      super.onNewIntent(intent)
-      setIntent(intent)
-      val bundle = intent.extras
-      if (bundle != null) {
-          val map = mutableMapOf<String, String>()
-          for (key in bundle.keySet()) {
-              val v = bundle.getString(key) ?: @Suppress("DEPRECATION") bundle.get(key)?.toString()
-              if (v != null) {
-                  map[key] = v
-              }
-          }
-          SalbeauFCMModule.sendNotificationTapped(map)
-      }
   }
 
   /**

@@ -852,7 +852,7 @@ export function canAccessTab(tabId, user) {
     case 'products/new':
       return Boolean(perms.products?.enabled && (perms.products?.actions?.add || perms.products?.actions?.create));
     case 'products/bulk':
-      return Boolean(perms.products?.enabled && perms.products?.actions?.add);
+      return Boolean(perms.products?.enabled && (perms.products?.actions?.add || perms.products?.actions?.create));
     case 'add_brand':
     case 'brands':
       return Boolean(perms.brands?.enabled);

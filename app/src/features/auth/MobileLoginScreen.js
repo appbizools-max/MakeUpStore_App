@@ -154,7 +154,7 @@ export const MobileLoginScreen = () => {
     setCurrentScreen('otp');
   };
 
-  // Continue to Register for unregistered users
+  // Continue to Register for unregistered users — must verify phone via OTP first
   const handleContinueToRegister = () => {
     if (!isValid) return;
     const fullPhone = `+91 ${cleanDigits.slice(0, 5)} ${cleanDigits.slice(5)}`;
@@ -166,12 +166,7 @@ export const MobileLoginScreen = () => {
       isProfileComplete: false,
     }));
 
-    if (setVerifiedPhoneForRegistration) {
-      setVerifiedPhoneForRegistration(fullPhone);
-    }
-
-    // Direct navigation to Account Type Selection Screen without OTP verification
-    setCurrentScreen('onboarding');
+    setCurrentScreen('otp');
   };
 
   return (

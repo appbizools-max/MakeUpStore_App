@@ -2873,10 +2873,10 @@ export const AppProvider = ({ children }) => {
       triggerLoginWelcomeNotification(fullProfile);
     }
 
-    // Direct dashboard navigation based on role
+    // Direct dashboard navigation based on role & strict B2B verification status
     const effectiveRole = (account.role || 'general').toLowerCase();
     if (isB2BRole(effectiveRole)) {
-      if (account.b2bVerified || account.verificationStatus === 'approved') {
+      if (isUserB2BVerified(fullProfile)) {
         setCurrentScreen('home');
       } else {
         setCurrentScreen('b2b_verification');
@@ -2943,7 +2943,7 @@ export const AppProvider = ({ children }) => {
       experience: experience,
       gstNumber: gstNumber,
       role: effectiveRole,
-      isPhoneVerified: true,
+      isPhoneVerified: Boolean(userProfile?.isPhoneVerified || profileInput.isPhoneVerified),
       isProfileComplete: true,
       verificationStatus: initialStatus,
       b2bVerified: isB2BVer

@@ -116,7 +116,6 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0"
-        vectorDrawables.useSupportLibrary = true
     }
     signingConfigs {
         debug {
@@ -125,37 +124,15 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        release {
-            if (project.hasProperty('SALBEAU_RELEASE_STORE_FILE')) {
-                storeFile file(SALBEAU_RELEASE_STORE_FILE)
-                storePassword SALBEAU_RELEASE_STORE_PASSWORD
-                keyAlias SALBEAU_RELEASE_KEY_ALIAS
-                keyPassword SALBEAU_RELEASE_KEY_PASSWORD
-            } else if (System.getenv('SALBEAU_RELEASE_STORE_FILE') != null) {
-                storeFile file(System.getenv('SALBEAU_RELEASE_STORE_FILE'))
-                storePassword System.getenv('SALBEAU_RELEASE_STORE_PASSWORD')
-                keyAlias System.getenv('SALBEAU_RELEASE_KEY_ALIAS')
-                keyPassword System.getenv('SALBEAU_RELEASE_KEY_PASSWORD')
-            } else if (file('release.keystore').exists() && (System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') != null || project.hasProperty('SALBEAU_RELEASE_STORE_PASSWORD'))) {
-                storeFile file('release.keystore')
-                storePassword (System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') ?: project.findProperty('SALBEAU_RELEASE_STORE_PASSWORD'))
-                keyAlias (System.getenv('SALBEAU_RELEASE_KEY_ALIAS') ?: project.findProperty('SALBEAU_RELEASE_KEY_ALIAS') ?: 'salbeau-release-key')
-                keyPassword (System.getenv('SALBEAU_RELEASE_KEY_PASSWORD') ?: System.getenv('SALBEAU_RELEASE_STORE_PASSWORD') ?: project.findProperty('SALBEAU_RELEASE_KEY_PASSWORD'))
-            } else {
-                // Fallback to debug keystore for non-release development builds
-                storeFile file('debug.keystore')
-                storePassword 'android'
-                keyAlias 'androiddebugkey'
-                keyPassword 'android'
-            }
-        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            // Caution! In production, you need to generate your own keystore file.
+            // see https://reactnative.dev/docs/signed-apk-android.
+            signingConfig signingConfigs.debug
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -210,10 +187,6 @@ dependencies {
             implementation("com.facebook.fresco:animated-webp:${reactAndroidLibs.versions.fresco.get()}")
         }
     }
-
-    // Firebase Cloud Messaging (FCM) Native SDK
-    implementation platform('com.google.firebase:firebase-bom:33.1.0')
-    implementation 'com.google.firebase:firebase-messaging'
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
