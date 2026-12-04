@@ -92,7 +92,7 @@ import { ExcelImportModal } from './ExcelImportModal';
 import { BarcodeLookupReviewModal } from './BarcodeLookupReviewModal';
 import BrandFormModal from '../brands/BrandFormModal';
 import { lookupBarcodeData } from '../../services/barcodeLookupService';
-import { extractColorsFromImage, matchBeautyShade } from '../../services/aiColorService';
+import { extractColorsFromImage, matchBeautyShade, extractShadeFromProductName } from '../../services/aiColorService';
 import { optimizeImage } from '../../utils/imageOptimizer';
 import {
   isShadeApplicable,
@@ -918,21 +918,9 @@ export default function AddNewProductPage({
     }
   };
 
-  // Role-Based Google Search Integration: Accessible to BOTH Admin and Employee accounts
+  // Role-Based Google Search Integration: Strictly Brand Name + Product Name only
   const handleSearchGoogleImages = () => {
-    const variantNames = (hasVariants && Array.isArray(formData.shades) && formData.shades.length > 0)
-      ? formData.shades.map(s => s.name || s.color_name).filter(Boolean).slice(0, 2).join(' ')
-      : (formData.shade || '');
-
-    const queryParts = [
-      formData.name,
-      formData.brandName,
-      formData.category,
-      formData.subcategory,
-      variantNames
-    ].filter(Boolean);
-
-    const query = queryParts.join(' ').trim() || 'beauty makeup cosmetics packshot';
+    const query = [formData.brandName, formData.name].filter(Boolean).join(' ').trim() || 'beauty makeup cosmetics';
     const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
     if (typeof window !== 'undefined') {
       window.open(searchUrl, '_blank', 'noopener,noreferrer');
@@ -1772,7 +1760,15 @@ export default function AddNewProductPage({
                     placeholder="e.g. Fit Me Matte + Poreless Foundation"
                     value={formData.name}
                     onChange={(e) => {
-                      setFormData({ ...formData, name: e.target.value });
+                      const nextName = e.target.value;
+                      setFormData(prev => {
+                        const extractedShade = !prev._manualShadeEdited ? extractShadeFromProductName(nextName) : prev.shadeName;
+                        return {
+                          ...prev,
+                          name: nextName,
+                          shadeName: !prev._manualShadeEdited ? extractedShade : prev.shadeName
+                        };
+                      });
                       if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: null }));
                     }}
                     className={`w-full px-3 py-2.5 rounded-xl border outline-none font-semibold text-gray-900 text-xs shadow-2xs transition-all bg-white ${fieldErrors.name
@@ -1969,46 +1965,55 @@ export default function AddNewProductPage({
                         HEX Code
                       </label>
                       <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={formData.hexColor && formData.hexColor.startsWith('#') && formData.hexColor.length === 7 ? formData.hexColor : '#FFFFFF'}
-                          onInput={(e) => {
-                            let val = e.target.value.toUpperCase();
-                            if (val && !val.startsWith('#')) val = '#' + val;
-                            const matched = matchBeautyShade(val);
-                            setFormData(prev => ({
-                              ...prev,
-                              hexColor: val,
-                              rgb: hexToRgbString(val),
-                              shadeName: (!prev._manualShadeEdited || !prev.shadeName) && matched?.name ? matched.name : prev.shadeName
-                            }));
-                          }}
-                          onChange={(e) => {
-                            let val = e.target.value.toUpperCase();
-                            if (val && !val.startsWith('#')) val = '#' + val;
-                            const matched = matchBeautyShade(val);
-                            setFormData(prev => ({
-                              ...prev,
-                              hexColor: val,
-                              rgb: hexToRgbString(val),
-                              shadeName: (!prev._manualShadeEdited || !prev.shadeName) && matched?.name ? matched.name : prev.shadeName
-                            }));
-                          }}
-                          className="w-8 h-8 rounded-lg border border-pink-200 p-0.5 cursor-pointer bg-white"
-                        />
+                        {(() => {
+                          const rawH = String(formData.hexColor || '').trim().toUpperCase();
+                          const withHash = rawH && !rawH.startsWith('#') ? '#' + rawH : rawH;
+                          const expandHex = /^#[0-9A-F]{3}$/.test(withHash)
+                            ? '#' + withHash.slice(1).split('').map(c => c + c).join('')
+                            : (/^#[0-9A-F]{6}$/.test(withHash) ? withHash : null);
+                          return (
+                            <div
+                              className="relative w-9 h-9 rounded-lg border border-pink-200 overflow-hidden shrink-0 shadow-2xs"
+                              style={{ backgroundColor: expandHex || '#FFFFFF' }}
+                              title={expandHex ? `Color preview: ${expandHex}` : 'Pick or enter HEX color'}
+                            >
+                              <input
+                                type="color"
+                                value={expandHex || '#FFFFFF'}
+                                onInput={(e) => {
+                                  let val = e.target.value.toUpperCase();
+                                  if (val && !val.startsWith('#')) val = '#' + val;
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    hexColor: val,
+                                    rgb: hexToRgbString(val)
+                                  }));
+                                }}
+                                onChange={(e) => {
+                                  let val = e.target.value.toUpperCase();
+                                  if (val && !val.startsWith('#')) val = '#' + val;
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    hexColor: val,
+                                    rgb: hexToRgbString(val)
+                                  }));
+                                }}
+                                className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                              />
+                            </div>
+                          );
+                        })()}
                         <input
                           type="text"
-                          placeholder="e.g. #D4A373 (Optional)"
+                          placeholder="e.g. #D4A373 or #F00"
                           value={formData.hexColor}
                           onChange={(e) => {
                             let val = e.target.value.trim().toUpperCase();
                             if (val && !val.startsWith('#')) val = '#' + val;
-                            const matched = matchBeautyShade(val);
                             setFormData(prev => ({
                               ...prev,
                               hexColor: val,
-                              rgb: hexToRgbString(val),
-                              shadeName: (!prev._manualShadeEdited || !prev.shadeName) && matched?.name ? matched.name : prev.shadeName
+                              rgb: hexToRgbString(val)
                             }));
                           }}
                           className="flex-1 px-3 py-2 rounded-xl border border-pink-200 bg-white font-mono font-bold text-gray-900 text-xs outline-none"

@@ -53,3 +53,4 @@ ON CONFLICT (code) DO UPDATE SET
   longitude = EXCLUDED.longitude,
   is_active = true,
   updated_at = NOW();
+\

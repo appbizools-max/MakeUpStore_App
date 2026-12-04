@@ -30,7 +30,8 @@ const HEADER_ALIASES = {
   attributes: ['product attributes', 'product_attributes', 'attributes'],
   shadeName: ['variant information', 'variant_information', 'variant', 'shade name', 'shade_name', 'shade', 'color'],
   hexCode: ['hex & swatch', 'hex_swatch', 'hex', 'color hex', 'swatch'],
-  size: ['size_or_weight', 'size or weight', 'size', 'weight'],
+  size: ['size_or_weight', 'size or weight', 'size', 'weight', 'net_qty', 'net qty', 'net_quantity', 'net quantity', 'volume', 'pack_size', 'pack size', 'quantity'],
+  gst: ['gst_%', 'gst %', 'gst_percent', 'gst', 'gst slab', 'gst_slab'],
   tags: ['tags', 'keywords', 'search keywords'],
   productActive: ['product_active', 'product active', 'active', 'enabled'],
   status: ['status', 'product status'],
@@ -155,9 +156,29 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
     const image = String(resolveMappedValue(raw, 'image') || '').trim();
     const shadeName = String(sanitizeCell(resolveMappedValue(raw, 'shadeName'))).trim();
     const hexCode = String(resolveMappedValue(raw, 'hexCode') || '').trim();
-    const rawSizeStr = String(sanitizeCell(resolveMappedValue(raw, 'size'))).trim();
+    const rawUnitStr = String(sanitizeCell(resolveMappedValue(raw, 'unit'))).trim();
+    let rawSizeStr = String(sanitizeCell(resolveMappedValue(raw, 'size'))).trim();
+    if (!rawSizeStr) {
+      const qtyFallback = String(sanitizeCell(resolveMappedValue(raw, 'stockQty'))).trim();
+      if (qtyFallback && /[a-zA-Z]/.test(qtyFallback)) {
+        rawSizeStr = qtyFallback;
+      }
+    }
+    if (rawSizeStr && /^\d+(?:\.\d+)?$/.test(rawSizeStr) && rawUnitStr) {
+      rawSizeStr = `${rawSizeStr} ${rawUnitStr}`;
+    }
+    if (!rawSizeStr && name) {
+      const nameSizeMatch = name.match(/\b(\d+(?:\.\d+)?\s*(?:mg|g|gm|gms|kg|ml|l|mm|cm|m|pcs|piece|pieces|pack|set|pair))\b/i);
+      if (nameSizeMatch) {
+        rawSizeStr = nameSizeMatch[1];
+      }
+    }
     const parsedSize = parseSizeWeight(rawSizeStr);
     const size = parsedSize.size;
+    const rawGstVal = resolveMappedValue(raw, 'gst');
+    const parsedGst = (rawGstVal !== '' && rawGstVal !== null && rawGstVal !== undefined && !isNaN(Number(rawGstVal)))
+      ? Number(rawGstVal)
+      : 18;
     const barcode = String(sanitizeCell(resolveMappedValue(raw, 'barcode'))).trim();
     const rawStatus = String(resolveMappedValue(raw, 'status') || '').trim().toLowerCase();
     const rawActive = String(resolveMappedValue(raw, 'productActive') || '').trim().toLowerCase();
@@ -193,9 +214,12 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       hexColor: hexCode || '',
       hexCode: hexCode || '',
       size,
+      netQty: size || '',
       size_value: parsedSize.size_value,
       size_unit: parsedSize.size_unit,
       custom_size_unit: parsedSize.custom_size_unit,
+      gst: parsedGst,
+      gstPercent: parsedGst,
       tags: String(sanitizeCell(resolveMappedValue(raw, 'tags'))).trim(),
       sku,
       parentSku: sku,

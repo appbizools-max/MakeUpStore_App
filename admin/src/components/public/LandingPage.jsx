@@ -1,1199 +1,595 @@
 import React, { useState } from 'react';
 import {
-  Sparkles,
-  ShieldCheck,
-  Truck,
   Smartphone,
-  Download,
+  QrCode,
+  User,
+  Store,
+  Sparkles,
+  Heart,
+  ChevronDown,
+  Menu,
+  X,
   CheckCircle2,
-  Star,
   MapPin,
   Phone,
   Mail,
-  Clock,
-  ArrowRight,
-  Lock,
-  Menu,
-  X,
-  ChevronDown,
-  Award,
-  Heart,
-  Package,
-  ExternalLink,
-  ShieldAlert,
   Send,
-  Check,
-  CreditCard,
-  QrCode
+  ShieldCheck,
+  Truck,
+  Award
 } from 'lucide-react';
 
-export default function LandingPage({ onOpenAdmin, onOpenStaff }) {
+export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const handleOpenAdmin = () => {
-    setMobileMenuOpen(false);
-    if (typeof onOpenAdmin === 'function') {
-      onOpenAdmin();
-    } else if (typeof window !== 'undefined') {
-      window.location.hash = 'admin';
-    }
-  };
-
-  const handleOpenStaff = () => {
-    setMobileMenuOpen(false);
-    if (typeof onOpenStaff === 'function') {
-      onOpenStaff();
-    } else if (typeof window !== 'undefined') {
-      window.location.hash = 'staff';
-    }
-  };
-
+  const [openFaq, setOpenFaq] = useState(0);
   const [contactForm, setContactForm] = useState({
     name: '',
     email: '',
     phone: '',
-    subject: 'General Inquiry',
     message: ''
   });
   const [contactSubmitted, setContactSubmitted] = useState(false);
-  const [openFaq, setOpenFaq] = useState(null);
 
-  const toggleFaq = (index) => {
-    setOpenFaq(openFaq === index ? null : index);
+  const scrollToSection = (id) => {
+    setMobileMenuOpen(false);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleContactSubmit = (e) => {
     e.preventDefault();
-    if (!contactForm.name || !contactForm.email || !contactForm.message) return;
+    if (!contactForm.name.trim() || !contactForm.email.trim() || !contactForm.message.trim()) return;
     setContactSubmitted(true);
-    setTimeout(() => {
-      setContactForm({
-        name: '',
-        email: '',
-        phone: '',
-        subject: 'General Inquiry',
-        message: ''
-      });
-    }, 1000);
-  };
-
-  const scrollToSection = (id) => {
-    setMobileMenuOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    setContactForm({ name: '', email: '', phone: '', message: '' });
   };
 
   const faqs = [
     {
-      q: 'Are all cosmetics and beauty products 100% authentic?',
-      a: 'Yes, absolutely. Salbeau operates on a strict zero-counterfeit policy. We source all products directly from authorized brand manufacturers and licensed domestic distributors. Each item carries verified batch codes and tamper-evident security packaging.'
+      q: 'How do I unlock B2B Salon, Makeup Artist, or Beautician pricing?',
+      a: 'Select your trade role during mobile app onboarding and upload your GST or trade certificate. Our team verifies applications in the Admin B2B desk.'
     },
     {
-      q: 'How does doorstep UPI payment work with delivery riders?',
-      a: 'When your order arrives, the delivery partner displays an official Salbeau dynamic UPI QR code or verified merchant standee. You simply scan it using Google Pay, PhonePe, Paytm, BHIM, or any banking app to complete payment instantly.'
+      q: 'Can I pay via UPI or Cash at my doorstep?',
+      a: 'Yes. We offer flexible payment options including Cash on Delivery (COD) and dynamic order-linked UPI QR payments verified in real time.'
     },
     {
-      q: 'Do you offer Cash on Delivery (COD)?',
-      a: 'Yes, Cash on Delivery is available across most serviceable pincodes for retail and trade orders up to the configured limit. You can hand over cash directly to our verified delivery executive.'
+      q: 'Are all cosmetics and salon products 100% authentic?',
+      a: 'Yes. Powered by The Makeup Store (established in 2012 in Visakhapatnam), every product across our 400+ brands and 20,000+ items is sourced directly from authorized channels.'
     },
     {
-      q: 'Can beauty salons and makeup artists access wholesale B2B pricing?',
-      a: 'Yes! Certified beauticians, salon owners, and makeup artists can submit their trade verification on our mobile app to unlock wholesale tier pricing, bulk discounts, and dedicated account support.'
+      q: 'How are delivery charges calculated?',
+      a: 'Delivery fees are calculated transparently per kilometer from your nearest Visakhapatnam branch based on your selected delivery address coordinates.'
+    }
+  ];
+
+  const pricingTiers = [
+    {
+      title: 'General Customer',
+      icon: User,
+      iconColor: 'text-[#C2477A]',
+      desc: 'Instant OTP signup, retail shade selection, BOGO bundles, and doorstep UPI or COD.'
     },
     {
-      q: 'What is your delivery turnaround time?',
-      a: 'Most metropolitan orders are delivered same-day or within 24 to 48 hours directly from our regional fulfillment centers with live GPS tracking.'
+      title: 'Salon Owner',
+      icon: Store,
+      iconColor: 'text-[#D81B60]',
+      desc: 'Verified B2B trade rates, salon-size backbar packs, and automatic volume tier discounts.'
+    },
+    {
+      title: 'Makeup Artist',
+      icon: Sparkles,
+      iconColor: 'text-[#9E2D5B]',
+      desc: 'Pro-artist kit pricing across foundation, lip, and eye shade families with unique SKUs.'
+    },
+    {
+      title: 'Beautician',
+      icon: Heart,
+      iconColor: 'text-[#2A6A3E]',
+      desc: 'Specialized skincare and haircare trade rates with branch-distance delivery calculation.'
     }
   ];
 
   return (
-    <div className="min-h-screen bg-white font-['Manrope',sans-serif] text-gray-900 selection:bg-pink-100 selection:text-[#D81B60]">
-      {/* ── HEADER NAVIGATION ────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-pink-100/80 transition-all shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20">
-            {/* Brand Logo */}
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => scrollToSection('home')}>
-              <img
-                src="/Logo.png"
-                alt="Salbeau Logo"
-                className="h-12 sm:h-14 w-auto object-contain select-none"
-              />
-              <div className="hidden sm:block border-l border-pink-200/80 pl-3">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#D81B60] block">
-                  Pure Order Based App
-                </span>
-                <span className="text-xs font-semibold text-gray-400">
-                  By MakeUp Store
-                </span>
-              </div>
-            </div>
-
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-gray-700">
-              <button
-                type="button"
-                onClick={() => scrollToSection('home')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1"
-              >
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('about')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1"
-              >
-                About Us
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('how-it-works')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1"
-              >
-                How It Works
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('why-choose-us')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1"
-              >
-                Why Choose Us
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('download')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1 flex items-center gap-1 text-[#D81B60]"
-              >
-                <span>Download App</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D81B60] animate-pulse" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('contact')}
-                className="hover:text-[#D81B60] transition-colors cursor-pointer py-1"
-              >
-                Contact Us
-              </button>
-            </nav>
-
-            {/* Header Right Actions: Staff Portal, Admin Login & Download App */}
-            <div className="hidden md:flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleOpenStaff}
-                className="px-3.5 py-2 rounded-xl border border-purple-200 bg-purple-50/90 hover:bg-purple-100 text-purple-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs hover:shadow-xs active:scale-[0.98]"
-                title="Store Staff & Delivery Portal"
-              >
-                <span>Staff Portal</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenAdmin}
-                className="px-3.5 py-2 rounded-xl border border-pink-200 bg-pink-50/90 hover:bg-pink-100 text-[#D81B60] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs hover:shadow-xs active:scale-[0.98]"
-                title="Store Administrator Console"
-              >
-                <Lock size={12} className="text-[#D81B60]" />
-                <span>Admin Login</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => scrollToSection('download')}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#c2185b] hover:to-[#D81B60] text-white text-xs font-black tracking-wide shadow-md shadow-pink-200 hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer flex items-center gap-1.5 ml-1"
-              >
-                <Download size={13} strokeWidth={2.5} />
-                <span>Get App</span>
-              </button>
-            </div>
-
-            {/* Mobile Hamburger Button */}
-            <div className="flex md:hidden items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-xl border border-pink-100 text-gray-700 hover:bg-pink-50"
-              >
-                {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-b border-pink-100 px-5 pt-3 pb-6 space-y-3 animate-fade-in text-sm font-bold text-gray-800 shadow-xl">
-            <button
-              type="button"
-              onClick={() => scrollToSection('home')}
-              className="w-full text-left py-2 hover:text-[#D81B60] flex items-center justify-between"
+    <div className="min-h-screen flex flex-col bg-[#FFF8FA] text-[#1E1118] font-sans antialiased selection:bg-[#FCE4EC] selection:text-[#3E001F]">
+      {/* ── TOP SITE NAVIGATION ────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#F5DCE6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-baseline gap-2.5 text-left cursor-pointer"
+          >
+            <span
+              className="text-[34px] sm:text-[40px] leading-none text-[#9E2D5B] select-none"
+              style={{ fontFamily: '"Great Vibes", cursive' }}
             >
-              <span>Home</span>
-              <ArrowRight size={14} className="text-gray-300" />
-            </button>
+              Salbeau
+            </span>
+            <span className="hidden sm:inline text-xs text-[#705060] font-medium">
+              by The Makeup Store · Est. 2012
+            </span>
+          </button>
+
+          {/* Desktop Navigation */}
+          <nav aria-label="Primary site navigation" className="hidden md:flex items-center gap-6">
             <button
               type="button"
               onClick={() => scrollToSection('about')}
-              className="w-full text-left py-2 hover:text-[#D81B60] flex items-center justify-between"
+              className="text-sm font-semibold text-[#1E1118] hover:text-[#9E2D5B] transition-colors cursor-pointer"
             >
-              <span>About Us</span>
-              <ArrowRight size={14} className="text-gray-300" />
+              About Salbeau
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('pricing-tiers')}
+              className="text-sm font-semibold text-[#1E1118] hover:text-[#9E2D5B] transition-colors cursor-pointer"
+            >
+              4-Tier Pricing
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('how-it-works')}
-              className="w-full text-left py-2 hover:text-[#D81B60] flex items-center justify-between"
+              className="text-sm font-semibold text-[#1E1118] hover:text-[#9E2D5B] transition-colors cursor-pointer"
             >
-              <span>How It Works</span>
-              <ArrowRight size={14} className="text-gray-300" />
+              How It Works
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('why-choose-us')}
-              className="w-full text-left py-2 hover:text-[#D81B60] flex items-center justify-between"
+              onClick={() => scrollToSection('faqs')}
+              className="text-sm font-semibold text-[#1E1118] hover:text-[#9E2D5B] transition-colors cursor-pointer"
             >
-              <span>Why Choose Us</span>
-              <ArrowRight size={14} className="text-gray-300" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('download')}
-              className="w-full text-left py-2 text-[#D81B60] flex items-center justify-between"
-            >
-              <span>Download App (Android & iOS)</span>
-              <ArrowRight size={14} className="text-[#D81B60]" />
+              FAQs
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="w-full text-left py-2 hover:text-[#D81B60] flex items-center justify-between"
+              className="text-sm font-semibold text-[#1E1118] hover:text-[#9E2D5B] transition-colors cursor-pointer"
             >
-              <span>Contact Us</span>
-              <ArrowRight size={14} className="text-gray-300" />
+              Contact
             </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('download')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#9E2D5B] text-white hover:bg-[#D81B60] text-sm font-semibold transition-colors duration-150 cursor-pointer"
+            >
+              Download App
+            </button>
+          </nav>
 
-            <div className="pt-3 border-t border-pink-100 space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenStaff}
-                  className="py-2.5 px-3 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <span>Staff Portal</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenAdmin}
-                  className="py-2.5 px-3 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-[#D81B60] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Lock size={12} className="text-[#D81B60]" />
-                  <span>Admin Login</span>
-                </button>
-              </div>
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(prev => !prev)}
+            aria-label="Toggle navigation menu"
+            className="md:hidden p-2 rounded-lg border border-[#F5DCE6] text-[#1E1118] hover:bg-[#FFF5F8] cursor-pointer"
+          >
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-white border-t border-[#F5DCE6] px-4 py-4 space-y-2">
+            {[
+              { id: 'about', label: 'About Salbeau' },
+              { id: 'pricing-tiers', label: '4-Tier Pricing' },
+              { id: 'how-it-works', label: 'How It Works' },
+              { id: 'faqs', label: 'FAQs' },
+              { id: 'contact', label: 'Contact' }
+            ].map((item) => (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => scrollToSection('download')}
-                className="w-full py-3 rounded-xl bg-[#D81B60] text-white text-xs font-black shadow-md flex items-center justify-center gap-2"
+                onClick={() => scrollToSection(item.id)}
+                className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-[#1E1118] hover:bg-[#FFF5F8] hover:text-[#9E2D5B]"
               >
-                <Download size={14} />
-                <span>Download Salbeau App</span>
+                {item.label}
               </button>
-            </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => scrollToSection('download')}
+              className="w-full mt-2 px-5 py-3 rounded-lg bg-[#9E2D5B] text-white hover:bg-[#D81B60] text-sm font-semibold transition-colors"
+            >
+              Download App
+            </button>
           </div>
         )}
       </header>
 
-      {/* ── HERO SECTION ─────────────────────────────────────────────────── */}
-      <section id="home" className="relative pt-12 pb-20 md:py-24 bg-gradient-to-b from-[#FFF5F8] via-white to-white overflow-hidden">
-        {/* Subtle Decorative Background Blobs */}
-        <div className="absolute top-0 right-0 -mr-24 -mt-24 w-96 h-96 rounded-full bg-pink-100/60 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-24 -mb-24 w-96 h-96 rounded-full bg-purple-100/50 blur-3xl pointer-events-none" />
+      <main className="flex-1 flex flex-col gap-16 pb-16">
+        {/* ── HERO SECTION ─────────────────────────────────────────────────── */}
+        <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-10 lg:pt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-6 flex flex-col gap-5">
+            <span className="inline-flex w-fit px-3.5 py-1 rounded-full bg-[#FCE4EC] text-[#3E001F] text-[11px] font-semibold tracking-wider uppercase">
+              VISAKHAPATNAM · B2B + B2C BEAUTY COMMERCE
+            </span>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Hero Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              {/* Luxury Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-pink-200/80 shadow-2xs">
-                <Sparkles size={14} className="text-[#D81B60]" />
-                <span className="text-[11px] font-black uppercase tracking-wider text-[#D81B60]">
-                  Pure Order Based Luxury Beauty App
-                </span>
+            <h1 className="text-3xl sm:text-4xl lg:text-[44px] lg:leading-[52px] font-bold tracking-[-0.5px] text-[#1E1118]">
+              Salon &amp; Beauty Supply, Ordered Direct.
+            </h1>
+
+            <p className="text-sm sm:text-base text-[#705060] leading-relaxed max-w-xl">
+              An initiative of <strong className="text-[#1E1118] font-semibold">The Makeup Store (Est. 2012)</strong>. Browse 400+ brands and 20,000+ authentic products with tailored pricing for General Customers, Salon Owners, Makeup Artists, and Beauticians.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => scrollToSection('download')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#9E2D5B] text-white hover:bg-[#D81B60] text-sm font-semibold transition-colors duration-150 cursor-pointer"
+              >
+                <Smartphone size={18} />
+                <span>Get Mobile App</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('pricing-tiers')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-white border border-[#D8C0CA] text-[#9E2D5B] hover:bg-[#FCE4EC] text-sm font-semibold transition-colors duration-150 cursor-pointer"
+              >
+                <span>Explore B2B Tiers</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 relative pb-6 lg:pb-0">
+            <div className="rounded-3xl overflow-hidden border border-[#F5DCE6] bg-white">
+              <img
+                src="/banners/hero_layer1.jpg"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/Logo.png';
+                }}
+                alt="Salbeau professional makeup and salon collection"
+                className="w-full h-72 sm:h-96 object-cover"
+              />
+            </div>
+
+            {/* App QR Floating Card */}
+            <div className="sm:absolute sm:-bottom-5 sm:left-6 mt-4 sm:mt-0 rounded-xl bg-white border border-[#D8C0CA] p-3.5 flex items-center gap-3 w-fit shadow-xs">
+              <div className="w-12 h-12 rounded-lg bg-[#FCE4EC] flex items-center justify-center text-[#9E2D5B]">
+                <QrCode size={26} />
               </div>
+              <div>
+                <p className="text-sm font-semibold text-[#1E1118]">Scan to Install Salbeau</p>
+                <p className="text-xs text-[#705060]">iOS &amp; Android · OTP Login</p>
+              </div>
+            </div>
+          </div>
+        </section>
 
-              {/* Headline */}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1E1118] tracking-tight leading-[1.15]">
-                Curated Authentic Cosmetics,{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D81B60] via-[#E25586] to-[#C2185B]">
-                  Direct to Your Doorstep.
-                </span>
-              </h1>
+        {/* ── 4-TIER ROLE PRICING SECTION ──────────────────────────────────── */}
+        <section id="pricing-tiers" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex flex-col gap-6 pt-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-2xl sm:text-[32px] sm:leading-[40px] font-bold tracking-[-0.25px] text-[#1E1118]">
+              4-Tier Role-Based Pricing
+            </h2>
+            <p className="text-sm text-[#705060]">
+              Every product and shade carries dedicated pricing and volume tiers for your exact role.
+            </p>
+          </div>
 
-              {/* Subtitle */}
-              <p className="text-sm sm:text-base text-gray-600 font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Experience India's premier order-based cosmetics platform. 100% verified authentic makeup, salon-grade skincare, and beauty essentials delivered with instant doorstep UPI and Cash on Delivery.
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+            {pricingTiers.map((tier) => {
+              const IconComp = tier.icon;
+              return (
+                <article
+                  key={tier.title}
+                  className="rounded-xl bg-white border border-[#F5DCE6] p-5 flex flex-col gap-2.5 hover:border-[#D8C0CA] transition-colors"
+                >
+                  <IconComp size={22} className={tier.iconColor} />
+                  <h3 className="text-lg font-bold text-[#1E1118]">{tier.title}</h3>
+                  <p className="text-xs leading-relaxed text-[#705060]">{tier.desc}</p>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── HOW IT WORKS ─────────────────────────────────────────────────── */}
+        <section id="how-it-works" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-white border border-[#F5DCE6] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[#D81B60] uppercase">
+                ORDER-BASED MODEL
+              </span>
+              <h3 className="text-lg font-bold text-[#1E1118]">Zero-Stock Freshness</h3>
+              <p className="text-sm text-[#705060] leading-relaxed">
+                Every published product and shade is fulfilled directly to order—no stale warehouse counters.
               </p>
+            </div>
 
-              {/* Trust Badges */}
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 text-xs font-bold text-gray-700">
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck size={16} className="text-emerald-600" />
-                  <span>100% Genuine Brands</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Truck size={16} className="text-[#D81B60]" />
-                  <span>Express Dispatch</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <QrCode size={16} className="text-purple-600" />
-                  <span>Doorstep UPI & COD</span>
-                </div>
-              </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[#D81B60] uppercase">
+                DISTANCE PRICING
+              </span>
+              <h3 className="text-lg font-bold text-[#1E1118]">Transparent Delivery</h3>
+              <p className="text-sm text-[#705060] leading-relaxed">
+                Calculated per kilometer from your nearest Visakhapatnam branch with instant checkout totals.
+              </p>
+            </div>
 
-              {/* Call-to-action Buttons */}
-              <div className="pt-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[#D81B60] uppercase">
+                DOORSTEP VERIFIED
+              </span>
+              <h3 className="text-lg font-bold text-[#1E1118]">Dynamic UPI &amp; COD</h3>
+              <p className="text-sm text-[#705060] leading-relaxed">
+                Pay via dynamic rider UPI QR or Cash on Delivery with instant admin verification.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ── ABOUT SALBEAU SECTION ────────────────────────────────────────── */}
+        <section id="about" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
+          <div className="flex flex-col gap-2 max-w-3xl">
+            <span className="inline-flex w-fit px-3 py-1 rounded-full bg-[#FCE4EC] text-[#3E001F] text-[11px] font-semibold tracking-wider uppercase">
+              ABOUT SALBEAU
+            </span>
+            <h2 className="text-2xl sm:text-[32px] sm:leading-[40px] font-bold tracking-[-0.25px] text-[#1E1118]">
+              India&apos;s Dedicated Salon &amp; Beauty Order-Based App
+            </h2>
+            <p className="text-base font-semibold text-[#9E2D5B]">
+              400+ Brands. 20,000+ Products. One Convenient Ordering Platform.
+            </p>
+            <p className="text-sm italic text-[#705060]">
+              Salbeau – Where Salon Meets Beauty.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-2xl bg-white border border-[#F5DCE6] p-6 sm:p-7 space-y-4 text-sm text-[#705060] leading-relaxed">
+              <p>
+                Salbeau is a dedicated salon and beauty ordering platform, created to make shopping for salon and beauty essentials simpler, easier and more convenient. The name Salbeau is derived from Salon and Beauty, reflecting our commitment to bringing the entire world of salon and beauty products together on one platform.
+              </p>
+              <p>
+                An initiative of The Makeup Store, one of Visakhapatnam&apos;s renowned cosmetic retail destinations established in 2012, Salbeau builds upon years of experience in serving the salon, beauty and cosmetics industry.
+              </p>
+              <p>
+                With an extensive portfolio of over 400 brands and more than 20,000 products, The Makeup Store has established itself as a one-stop destination for professional salon products, makeup essentials, skincare, haircare and beauty requirements.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#F5DCE6] p-6 sm:p-7 space-y-4 text-sm text-[#705060] leading-relaxed">
+              <p>
+                Recognising the changing shopping preferences of customers and the growing demand for convenient doorstep services, we introduced Salbeau to take this extensive product selection beyond the physical store.
+              </p>
+              <p>
+                Salbeau operates on a pure order-based model, exclusively catering to the requirements of salon owners, professional makeup artists, beauticians and individual customers. Customers can conveniently browse through our wide product range, place their orders from anywhere and have their requirements delivered directly to their doorstep, eliminating the need to visit the store.
+              </p>
+              <p>
+                Our objective is simple: to make thousands of salon and beauty products easily accessible through a seamless ordering experience, backed by the trust and experience of The Makeup Store.
+              </p>
+              <p className="font-semibold text-[#1E1118]">
+                For added convenience, we offer flexible payment options, including Cash on Delivery (COD) and UPI payments.
+              </p>
+            </div>
+          </div>
+
+          {/* Our Commitment */}
+          <div className="rounded-3xl bg-[#FFF5F8] border border-[#D8C0CA] p-7 sm:p-9 flex flex-col gap-3">
+            <span className="text-[11px] font-semibold tracking-wider text-[#9E2D5B] uppercase">
+              OUR COMMITMENT
+            </span>
+            <p className="text-sm sm:text-base text-[#1E1118] leading-relaxed max-w-4xl">
+              At Salbeau, we believe that sourcing salon and beauty essentials should never be complicated. We are committed to bringing choice, convenience and accessibility together on one platform, making us a reliable ordering destination for the entire salon and beauty community.
+            </p>
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-[#F5DCE6]">
+              <p className="text-sm font-bold text-[#9E2D5B]">
+                Salbeau – Your Complete Salon &amp; Beauty Needs, Delivered to Your Doorstep.
+              </p>
+              <p className="text-xs font-semibold text-[#705060]">
+                Powered by The Makeup Store | Established in 2012 | Visakhapatnam
+              </p>
+            </div>
+          </div>
+
+          {/* 4 Trust Pillars */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-xl bg-white border border-[#F5DCE6] p-5 space-y-2">
+              <ShieldCheck size={20} className="text-[#9E2D5B]" />
+              <h3 className="text-sm font-bold text-[#1E1118]">400+ Brands, 20,000+ Products</h3>
+              <p className="text-xs text-[#705060] leading-relaxed">
+                Complete portfolio of professional salon, makeup, skincare, and haircare essentials.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#F5DCE6] p-5 space-y-2">
+              <Award size={20} className="text-[#D81B60]" />
+              <h3 className="text-sm font-bold text-[#1E1118]">Trusted Since 2012</h3>
+              <p className="text-xs text-[#705060] leading-relaxed">
+                Backed by Visakhapatnam&apos;s renowned cosmetic destination, The Makeup Store.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#F5DCE6] p-5 space-y-2">
+              <Sparkles size={20} className="text-[#C2477A]" />
+              <h3 className="text-sm font-bold text-[#1E1118]">Pure Order-Based Model</h3>
+              <p className="text-xs text-[#705060] leading-relaxed">
+                Tailored ordering for salon owners, makeup artists, beauticians, and retail shoppers.
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#F5DCE6] p-5 space-y-2">
+              <Truck size={20} className="text-[#2A6A3E]" />
+              <h3 className="text-sm font-bold text-[#1E1118]">Doorstep COD &amp; UPI</h3>
+              <p className="text-xs text-[#705060] leading-relaxed">
+                Order from anywhere with direct doorstep delivery and flexible payment modes.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ── APP DOWNLOAD SECTION ─────────────────────────────────────────── */}
+        <section id="download" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-white border border-[#F5DCE6] p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-8 space-y-3">
+              <span className="inline-flex w-fit px-3 py-1 rounded-full bg-[#FCE4EC] text-[#3E001F] text-[11px] font-semibold tracking-wider uppercase">
+                SALBEAU MOBILE APP
+              </span>
+              <h2 className="text-2xl sm:text-[28px] font-bold text-[#1E1118]">
+                Order Salon &amp; Beauty Essentials Anywhere
+              </h2>
+              <p className="text-sm text-[#705060] max-w-2xl leading-relaxed">
+                Available for Android and iOS with OTP login, shade swatch selection, 4-tier role pricing, and real-time order tracking.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => scrollToSection('download')}
-                  className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#c2185b] hover:to-[#D81B60] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-pink-200 hover:shadow-xl transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                  onClick={() => alert('Salbeau Android App is ready for download. Contact The Makeup Store staff for the direct APK package.')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#9E2D5B] text-white hover:bg-[#D81B60] text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  <Download size={15} />
-                  <span>Download Mobile App</span>
+                  <Smartphone size={17} />
+                  <span>Android App (APK / Play)</span>
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => scrollToSection('how-it-works')}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white hover:bg-pink-50/50 border border-pink-200 text-gray-800 text-xs font-bold shadow-2xs hover:border-[#D81B60] transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  onClick={() => alert('Salbeau iOS App is available via TestFlight / App Store invitation.')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white border border-[#D8C0CA] text-[#9E2D5B] hover:bg-[#FCE4EC] text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  <span>Explore How It Works</span>
-                  <ArrowRight size={14} className="text-[#D81B60]" />
+                  <span>iOS App Store</span>
                 </button>
               </div>
+            </div>
 
-              {/* Metric Counters */}
-              <div className="pt-8 grid grid-cols-3 gap-4 border-t border-pink-100/90 text-center lg:text-left">
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#1E1118]">50,000+</div>
-                  <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Orders Delivered</div>
+            <div className="md:col-span-4 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#FFF8FA] border border-[#F5DCE6] text-center gap-2">
+              <div className="w-20 h-20 rounded-xl bg-[#FCE4EC] flex items-center justify-center text-[#9E2D5B]">
+                <QrCode size={48} />
+              </div>
+              <p className="text-sm font-semibold text-[#1E1118]">Scan to Install Salbeau</p>
+              <p className="text-xs text-[#705060]">iOS &amp; Android · OTP Login</p>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FAQS ─────────────────────────────────────────────────────────── */}
+        <section id="faqs" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 flex flex-col gap-4">
+          <h2 className="text-2xl font-bold text-[#1E1118]">Frequently Asked Questions</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {faqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className="rounded-xl bg-white border border-[#F5DCE6] p-4 flex flex-col gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="flex items-start justify-between gap-3 text-left cursor-pointer"
+                  >
+                    <h3 className="text-base font-semibold text-[#1E1118]">{item.q}</h3>
+                    <ChevronDown
+                      size={18}
+                      className={`text-[#705060] shrink-0 mt-0.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <p className="text-sm text-[#705060] leading-relaxed">{item.a}</p>
+                  )}
                 </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#D81B60]">100%</div>
-                  <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Authenticity Rate</div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── CONTACT SECTION ──────────────────────────────────────────────── */}
+        <section id="contact" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-white border border-[#F5DCE6] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-5 space-y-4">
+              <span className="inline-flex w-fit px-3 py-1 rounded-full bg-[#FCE4EC] text-[#3E001F] text-[11px] font-semibold tracking-wider uppercase">
+                CONTACT &amp; TRADE DESK
+              </span>
+              <h2 className="text-2xl font-bold text-[#1E1118]">Get in Touch with Salbeau</h2>
+              <p className="text-sm text-[#705060] leading-relaxed">
+                Questions about salon trade accounts, bulk orders, or product availability? Reach our Visakhapatnam team directly.
+              </p>
+              <div className="space-y-3 pt-2 text-sm text-[#1E1118]">
+                <div className="flex items-start gap-3">
+                  <MapPin size={18} className="text-[#9E2D5B] shrink-0 mt-0.5" />
+                  <span>The Makeup Store, Waltair Main Rd, Visakhapatnam, Andhra Pradesh 530002</span>
                 </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#1E1118]">4.9 ★</div>
-                  <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-0.5">Customer Rating</div>
+                <div className="flex items-center gap-3">
+                  <Phone size={18} className="text-[#9E2D5B] shrink-0" />
+                  <span>+91 891 274 0012</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mail size={18} className="text-[#9E2D5B] shrink-0" />
+                  <span>support@salbeau.in</span>
                 </div>
               </div>
             </div>
 
-            {/* Right Hero Showcase Cards */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md bg-gradient-to-b from-pink-50/80 to-white p-6 sm:p-8 rounded-3xl border border-pink-200/80 shadow-2xl space-y-6">
-                {/* Floating Top Badge */}
-                <div className="flex items-center justify-between pb-4 border-b border-pink-100">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-[#D81B60] text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                      SB
-                    </div>
-                    <div>
-                      <div className="text-xs font-black text-gray-900">Salbeau Mobile App</div>
-                      <div className="text-[10px] text-gray-400 font-medium">Beauty & Salon Marketplace</div>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
-                    Live Dispatch
-                  </span>
+            <div className="lg:col-span-7">
+              {contactSubmitted ? (
+                <div className="h-full rounded-2xl bg-[#FFF8FA] border border-[#F5DCE6] p-6 flex flex-col items-center justify-center text-center gap-2">
+                  <CheckCircle2 size={32} className="text-[#2A6A3E]" />
+                  <h3 className="text-lg font-bold text-[#1E1118]">Message Received</h3>
+                  <p className="text-sm text-[#705060] max-w-md">
+                    Thank you for contacting Salbeau. Our support desk will get back to you shortly.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setContactSubmitted(false)}
+                    className="mt-2 text-xs font-semibold text-[#9E2D5B] hover:underline cursor-pointer"
+                  >
+                    Send another inquiry
+                  </button>
                 </div>
-
-                {/* Featured Product Preview */}
-                <div className="bg-white p-4 rounded-2xl border border-pink-100 shadow-xs flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-xl bg-pink-50 flex items-center justify-center overflow-hidden p-1 border border-pink-100">
-                    <img
-                      src="/Logo.png"
-                      alt="Brand Seal"
-                      className="max-h-full max-w-full object-contain"
+              ) : (
+                <form onSubmit={handleContactSubmit} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Your Name"
+                      value={contactForm.name}
+                      onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D8C0CA] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
+                    />
+                    <input
+                      type="email"
+                      required
+                      placeholder="Email Address"
+                      value={contactForm.email}
+                      onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D8C0CA] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
                     />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-bold text-[#D81B60] uppercase tracking-wider block">
-                      Guaranteed Genuine
-                    </span>
-                    <h4 className="text-xs font-extrabold text-gray-900 truncate">
-                      Luxury Matte Lipstick & Serum Kits
-                    </h4>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xs font-black text-gray-900">₹799</span>
-                      <span className="text-[10px] text-gray-400 line-through">₹1,299</span>
-                      <span className="text-[10px] font-bold text-emerald-600">38% OFF</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Feature Pill 1: Verified Sourcing */}
-                <div className="bg-white/80 p-3.5 rounded-xl border border-pink-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-pink-100 text-[#D81B60] flex items-center justify-center shrink-0 font-bold">
-                    <ShieldCheck size={18} />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-black text-gray-900">Tamper-Proof Seal</h5>
-                    <p className="text-[11px] text-gray-500 font-medium">Original batch code barcode verification on every box</p>
-                  </div>
-                </div>
-
-                {/* Feature Pill 2: Doorstep UPI */}
-                <div className="bg-white/80 p-3.5 rounded-xl border border-purple-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 font-bold">
-                    <QrCode size={18} />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-black text-purple-950">Scan & Pay at Doorstep</h5>
-                    <p className="text-[11px] text-purple-700/80 font-medium">Riders carry dynamic UPI QR codes for instant digital checkout</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── ABOUT US SECTION ─────────────────────────────────────────────── */}
-      <section id="about" className="py-20 bg-white border-t border-pink-100/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center space-y-3 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-[#D81B60] bg-pink-50 border border-pink-100 px-3.5 py-1 rounded-full inline-block">
-              About Salbeau
-            </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1118] tracking-tight">
-              Pure Order Based Cosmetics. No Counterfeits, No Compromises.
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium leading-relaxed">
-              Founded with the vision to eliminate grey-market replicas and aging warehouse cosmetics, Salbeau connects conscious beauty lovers and licensed salons directly to authorized manufacturers through our pure order-based pipeline.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pillar 1 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60]/40 transition-all hover:shadow-md space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-white text-[#D81B60] border border-pink-200/60 flex items-center justify-center shadow-xs">
-                <ShieldCheck size={22} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Direct Brand Sourcing</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                We eliminate multi-layered intermediaries. Every product comes directly from certified brand manufacturing hubs with tamper-proof batch seals.
-              </p>
-            </div>
-
-            {/* Pillar 2 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60]/40 transition-all hover:shadow-md space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-white text-purple-700 border border-purple-200/60 flex items-center justify-center shadow-xs">
-                <Award size={22} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Fresh Formulation Batch</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Beauty products are climate-sensitive. Our order-based fulfillment ensures active skincare ingredients and pigments never sit idle on dusty shelves.
-              </p>
-            </div>
-
-            {/* Pillar 3 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60]/40 transition-all hover:shadow-md space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-white text-[#D81B60] border border-pink-200/60 flex items-center justify-center shadow-xs">
-                <Sparkles size={22} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Transparent B2B & B2C</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Whether purchasing individual cosmetic items or stocking a professional beauty parlor, our tiered wholesale engine delivers fair, upfront pricing.
-              </p>
-            </div>
-
-            {/* Pillar 4 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60]/40 transition-all hover:shadow-md space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-white text-emerald-600 border border-emerald-200/60 flex items-center justify-center shadow-xs">
-                <Truck size={22} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Dedicated Fleet Care</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Our deliveries are handled by trained, in-house staff equipped with real-time route optimization and doorstep UPI payment hardware.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── HOW IT WORKS SECTION ─────────────────────────────────────────── */}
-      <section id="how-it-works" className="py-20 bg-gradient-to-b from-[#FFF5F8] to-white border-t border-pink-100/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center space-y-3 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-[#D81B60] bg-white border border-pink-100 px-3.5 py-1 rounded-full inline-block shadow-2xs">
-              Simple 4-Step Process
-            </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1118] tracking-tight">
-              How Salbeau Works
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium leading-relaxed">
-              From your initial shade selection on the mobile app to unboxing authentic luxury cosmetics at your doorstep.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 relative">
-            {/* Step 1 */}
-            <div className="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm relative group hover:-translate-y-1 transition-transform">
-              <div className="w-12 h-12 rounded-2xl bg-[#D81B60] text-white flex items-center justify-center font-black text-sm mb-5 shadow-md shadow-pink-200">
-                01
-              </div>
-              <h3 className="text-sm font-black text-gray-900 mb-2">
-                Browse & Pick Shades
-              </h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Explore thousands of lipsticks, foundations, palettes, and serums with high-res swatches and verified customer shade reviews.
-              </p>
-              <div className="mt-4 pt-3 border-t border-pink-50 text-[11px] font-bold text-[#D81B60] flex items-center gap-1">
-                <CheckCircle2 size={13} />
-                <span>Smart Shade Finder</span>
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm relative group hover:-translate-y-1 transition-transform">
-              <div className="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black text-sm mb-5 shadow-md shadow-purple-200">
-                02
-              </div>
-              <h3 className="text-sm font-black text-gray-900 mb-2">
-                Strict Quality Packing
-              </h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Every order is hand-verified, sealed with tamper-evident tape, and packed with protective cushioning in climate-managed stores.
-              </p>
-              <div className="mt-4 pt-3 border-t border-pink-50 text-[11px] font-bold text-purple-700 flex items-center gap-1">
-                <CheckCircle2 size={13} />
-                <span>Barcode Serial Verification</span>
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm relative group hover:-translate-y-1 transition-transform">
-              <div className="w-12 h-12 rounded-2xl bg-[#D81B60] text-white flex items-center justify-center font-black text-sm mb-5 shadow-md shadow-pink-200">
-                03
-              </div>
-              <h3 className="text-sm font-black text-gray-900 mb-2">
-                Express Local Dispatch
-              </h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Assigned delivery riders pick up your order and head directly to your address with live SMS and push notification tracking.
-              </p>
-              <div className="mt-4 pt-3 border-t border-pink-50 text-[11px] font-bold text-[#D81B60] flex items-center gap-1">
-                <CheckCircle2 size={13} />
-                <span>Live Route Tracking</span>
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm relative group hover:-translate-y-1 transition-transform">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black text-sm mb-5 shadow-md shadow-emerald-200">
-                04
-              </div>
-              <h3 className="text-sm font-black text-gray-900 mb-2">
-                Doorstep UPI / COD
-              </h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Inspect your package, scan the rider's dynamic UPI QR code on GPay/PhonePe/Paytm or pay cash on delivery. Instant digital receipt.
-              </p>
-              <div className="mt-4 pt-3 border-t border-pink-50 text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                <CheckCircle2 size={13} />
-                <span>Zero-Contact UPI Scanner</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── WHY CHOOSE US SECTION ────────────────────────────────────────── */}
-      <section id="why-choose-us" className="py-20 bg-white border-t border-pink-100/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center space-y-3 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-[#D81B60] bg-pink-50 border border-pink-100 px-3.5 py-1 rounded-full inline-block">
-              Why Salbeau
-            </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1118] tracking-tight">
-              Designed for Beauty Connoisseurs & Professional Salons
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium leading-relaxed">
-              Here is why tens of thousands of customers and salon professionals trust Salbeau for their beauty supply.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Feature 1 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-pink-100 text-[#D81B60] flex items-center justify-center font-bold">
-                <ShieldCheck size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Zero Counterfeit Pledge</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Every single tube, compact, and serum is backed by manufacturer authentication and original batch numbers.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
-                <QrCode size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Instant Doorstep UPI QR</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Scan and pay in seconds using any UPI application directly on the delivery partner's real-time screen.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-pink-100 text-[#D81B60] flex items-center justify-center font-bold">
-                <Sparkles size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Exclusive Trade Pricing</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Verified B2B beauty parlors and bridal makeup artists receive wholesale margin pricing and priority fulfillment.
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                <Truck size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Rapid Same-Day Delivery</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Fast dispatch from regional fulfillment hubs so you never have to delay an appointment or client styling session.
-              </p>
-            </div>
-
-            {/* Feature 5 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-pink-100 text-[#D81B60] flex items-center justify-center font-bold">
-                <Clock size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Real-Time Dispatch Updates</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Track every stage of fulfillment from packaging to dispatch with accurate rider arrival timestamps.
-              </p>
-            </div>
-
-            {/* Feature 6 */}
-            <div className="p-6 rounded-2xl bg-[#FFF8FA] border border-pink-100 hover:border-[#D81B60] transition-colors shadow-2xs space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
-                <Heart size={20} />
-              </div>
-              <h3 className="text-sm font-black text-gray-900">Dedicated Beauty Support</h3>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">
-                Our responsive customer support team is available via direct phone and WhatsApp for shade guidance and order queries.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── PLAY STORE & APP STORE AVAILABILITY SECTION ──────────────────── */}
-      <section id="download" className="py-20 bg-gradient-to-br from-[#1E1118] via-[#2D1422] to-[#1E1118] text-white relative overflow-hidden">
-        {/* Glow highlights */}
-        <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-96 h-96 rounded-full bg-[#D81B60]/20 blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md">
-                <Smartphone size={14} className="text-pink-300" />
-                <span className="text-[11px] font-black uppercase tracking-wider text-pink-200">
-                  Mobile App Available Now
-                </span>
-              </div>
-
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight">
-                Get the Salbeau App on Google Play & App Store
-              </h2>
-
-              <p className="text-sm sm:text-base text-pink-100/80 font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Unlock app-exclusive flash beauty drops, personalized shade finders, real-time rider dispatch tracking, and 1-tap reordering directly on your Android smartphone or Apple iPhone.
-              </p>
-
-              {/* App Features List */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs font-semibold text-pink-100/90 text-left">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
-                  <span>Instant OTP Login & Permanent Session</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
-                  <span>Real-Time Rider GPS & Arrival Alerts</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
-                  <span>Seamless Doorstep UPI QR Scanning</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
-                  <span>Verified Trade & Salon B2B Accounts</span>
-                </div>
-              </div>
-
-              {/* Download Badges Buttons */}
-              <div className="pt-6 flex flex-wrap items-center justify-center lg:justify-start gap-4">
-                {/* Google Play Store Badge */}
-                <a
-                  href="#download"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert('Salbeau Android App is ready for download! Check your device or contact store staff for direct APK package.');
-                  }}
-                  className="px-6 py-3.5 rounded-2xl bg-white hover:bg-gray-100 text-gray-900 text-xs font-black flex items-center gap-3 shadow-lg hover:shadow-xl transition-all cursor-pointer"
-                >
-                  <div className="w-6 h-6 flex items-center justify-center text-[#D81B60]">
-                    <Download size={20} />
-                  </div>
-                  <div className="text-left">
-                    <span className="text-[9px] font-bold text-gray-500 uppercase block tracking-wider leading-none">
-                      Get it on
-                    </span>
-                    <span className="text-sm font-black text-gray-900 leading-tight">
-                      Google Play
-                    </span>
-                  </div>
-                </a>
-
-                {/* Apple App Store Badge */}
-                <a
-                  href="#download"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert('Salbeau iOS App is in active deployment. TestFlight invitation available via store administrator.');
-                  }}
-                  className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black flex items-center gap-3 backdrop-blur-md transition-all cursor-pointer"
-                >
-                  <div className="w-6 h-6 flex items-center justify-center text-pink-300">
-                    <Smartphone size={20} />
-                  </div>
-                  <div className="text-left">
-                    <span className="text-[9px] font-bold text-pink-200/70 uppercase block tracking-wider leading-none">
-                      Download on
-                    </span>
-                    <span className="text-sm font-black text-white leading-tight">
-                      App Store
-                    </span>
-                  </div>
-                </a>
-              </div>
-            </div>
-
-            {/* Right: Interactive Live QR Code Standee Card */}
-            <div className="lg:col-span-5 flex justify-center">
-              <div className="bg-white/95 backdrop-blur-md text-gray-900 p-7 rounded-3xl border border-pink-200 shadow-2xl max-w-sm w-full text-center space-y-4">
-                <div className="flex items-center justify-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                  <span className="text-[11px] font-black uppercase tracking-wider text-purple-900">
-                    Scan to Install App
-                  </span>
-                </div>
-
-                <div className="p-4 bg-purple-50/70 rounded-2xl border border-purple-100 flex items-center justify-center">
-                  <img
-                    src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fclobeau.com%2Fapp"
-                    alt="Salbeau App Download QR Code"
-                    className="w-44 h-44 object-contain rounded-xl bg-white p-2 shadow-xs"
+                  <input
+                    type="tel"
+                    placeholder="Phone Number (Optional)"
+                    value={contactForm.phone}
+                    onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#D8C0CA] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
                   />
-                </div>
-
-                <div className="space-y-1">
-                  <h4 className="text-xs font-black text-gray-900">Point Camera & Scan</h4>
-                  <p className="text-[11px] text-gray-500 font-medium">
-                    Opens direct download link on your Android or iPhone
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-gray-100 flex items-center justify-center gap-2 text-[11px] font-extrabold text-[#D81B60]">
-                  <Sparkles size={13} />
-                  <span>Use code FIRST50 for ₹50 off first order</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── CONTACT US SECTION ───────────────────────────────────────────── */}
-      <section id="contact" className="py-20 bg-white border-t border-pink-100/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center space-y-3 mb-16">
-            <span className="text-xs font-black uppercase tracking-wider text-[#D81B60] bg-pink-50 border border-pink-100 px-3.5 py-1 rounded-full inline-block">
-              Get in Touch
-            </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#1E1118] tracking-tight">
-              Contact Salbeau Support & Trade Desk
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium leading-relaxed">
-              Have an inquiry about an existing order, brand distribution partnership, or salon verification? Our team is here to assist.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-            {/* Left: Contact Info & Support Channels */}
-            <div className="lg:col-span-5 space-y-6">
-              <div className="bg-[#FFF8FA] p-6 rounded-3xl border border-pink-100 space-y-5">
-                <h3 className="text-base font-black text-[#1E1118]">Official Head Office</h3>
-
-                <div className="space-y-4 text-xs">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-pink-100 text-[#D81B60] flex items-center justify-center shrink-0">
-                      <MapPin size={16} />
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-900 block">Fulfillment Center & Registered Office</span>
-                      <span className="text-gray-500 font-medium leading-relaxed">
-                        Salbeau Beauty Ltd, Luxury Beauty Boulevard, India
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-pink-100 text-[#D81B60] flex items-center justify-center shrink-0">
-                      <Phone size={16} />
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-900 block">Customer Care & WhatsApp Support</span>
-                      <a href="tel:+919876543210" className="text-[#D81B60] font-bold hover:underline">
-                        +91 98765 43210
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-pink-100 text-[#D81B60] flex items-center justify-center shrink-0">
-                      <Mail size={16} />
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-900 block">General & Trade Inquiries</span>
-                      <a href="mailto:support@clobeau.com" className="text-[#D81B60] font-bold hover:underline">
-                        support@clobeau.com
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-pink-100 text-[#D81B60] flex items-center justify-center shrink-0">
-                      <Clock size={16} />
-                    </div>
-                    <div>
-                      <span className="font-bold text-gray-900 block">Operational Support Hours</span>
-                      <span className="text-gray-500 font-medium">Monday – Saturday: 9:00 AM – 9:00 PM IST</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Help & Support Assistance */}
-              <div className="p-5 rounded-2xl bg-pink-50/70 border border-pink-200/80 flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-black text-[#D81B60]">Need Immediate Order Assistance?</h4>
-                  <p className="text-[11px] text-gray-600 font-medium">Connect with our dedicated client concierge on WhatsApp</p>
-                </div>
-                <a
-                  href="https://wa.me/919876543210"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-[#D81B60] hover:bg-[#b0144d] text-white text-xs font-black shadow-xs flex items-center gap-1.5"
-                >
-                  <Send size={12} />
-                  <span>Chat Now</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Right: Contact Form */}
-            <div className="lg:col-span-7">
-              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-pink-100 shadow-sm space-y-5">
-                <div className="border-b border-pink-100 pb-4">
-                  <h3 className="text-base font-black text-gray-900">Send Us a Direct Message</h3>
-                  <p className="text-xs text-gray-500 font-medium">Our client relations executive will respond within 2 hours</p>
-                </div>
-
-                {contactSubmitted ? (
-                  <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2 animate-fade-in">
-                    <CheckCircle2 size={32} className="text-emerald-600 mx-auto" />
-                    <h4 className="text-sm font-black text-emerald-900">Inquiry Received Successfully!</h4>
-                    <p className="text-xs text-emerald-700 font-medium max-w-md mx-auto">
-                      Thank you for contacting Salbeau. A customer support representative will review your message and contact you via phone or email shortly.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setContactSubmitted(false)}
-                      className="mt-3 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer hover:bg-emerald-700"
-                    >
-                      Send Another Message
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleContactSubmit} className="space-y-4 text-xs">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-gray-800 font-bold mb-1.5">Full Name *</label>
-                        <input
-                          type="text"
-                          required
-                          value={contactForm.name}
-                          onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                          placeholder="e.g. Priya Sharma"
-                          className="w-full p-3 rounded-xl border border-gray-200 focus:border-[#D81B60] outline-none font-medium"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-gray-800 font-bold mb-1.5">Phone Number *</label>
-                        <input
-                          type="tel"
-                          required
-                          value={contactForm.phone}
-                          onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                          placeholder="e.g. +91 98765 43210"
-                          className="w-full p-3 rounded-xl border border-gray-200 focus:border-[#D81B60] outline-none font-medium"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-gray-800 font-bold mb-1.5">Email Address *</label>
-                        <input
-                          type="email"
-                          required
-                          value={contactForm.email}
-                          onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                          placeholder="e.g. priya@gmail.com"
-                          className="w-full p-3 rounded-xl border border-gray-200 focus:border-[#D81B60] outline-none font-medium"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-gray-800 font-bold mb-1.5">Subject / Department</label>
-                        <select
-                          value={contactForm.subject}
-                          onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
-                          className="w-full p-3 rounded-xl border border-gray-200 focus:border-[#D81B60] outline-none font-medium cursor-pointer"
-                        >
-                          <option value="General Inquiry">General Inquiry</option>
-                          <option value="Order Tracking & Support">Order Tracking & Support</option>
-                          <option value="Salon B2B Trade Program">Salon B2B Trade Program</option>
-                          <option value="Brand Distribution / Listing">Brand Distribution / Listing</option>
-                          <option value="Delivery Partner Career">Delivery Partner Career</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-gray-800 font-bold mb-1.5">Your Message *</label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={contactForm.message}
-                        onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                        placeholder="Please write your questions or order reference details here..."
-                        className="w-full p-3 rounded-xl border border-gray-200 focus:border-[#D81B60] outline-none font-medium resize-none"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-3.5 bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#c2185b] hover:to-[#D81B60] text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md shadow-pink-200 hover:shadow-lg transition-all active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <Send size={14} />
-                      <span>Submit Inquiry</span>
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* ── FAQ ACCORDION SUB-SECTION ── */}
-          <div className="mt-20 max-w-3xl mx-auto space-y-4">
-            <h3 className="text-xl font-black text-center text-gray-900 mb-6">
-              Frequently Asked Questions
-            </h3>
-
-            {faqs.map((faq, idx) => (
-              <div
-                key={idx}
-                className="border border-pink-100 rounded-2xl bg-white overflow-hidden shadow-2xs transition-all"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleFaq(idx)}
-                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-pink-50/40"
-                >
-                  <span className="text-xs sm:text-sm font-bold text-gray-900">
-                    {faq.q}
-                  </span>
-                  <ChevronDown
-                    size={16}
-                    className={`text-gray-400 shrink-0 transition-transform ${openFaq === idx ? 'rotate-180 text-[#D81B60]' : ''}`}
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="How can we help you?"
+                    value={contactForm.message}
+                    onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#D8C0CA] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
                   />
-                </button>
-                {openFaq === idx && (
-                  <div className="px-5 pb-4 pt-1 text-xs text-gray-600 font-medium leading-relaxed border-t border-pink-50 bg-[#FFF8FA]/40">
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FOOTER ───────────────────────────────────────────────────────── */}
-      <footer className="bg-[#180E14] text-white pt-16 pb-12 border-t border-pink-900/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-white/10">
-            {/* Col 1: Brand Info */}
-            <div className="lg:col-span-2 space-y-4">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/Logo.png"
-                  alt="Salbeau"
-                  className="h-10 w-auto object-contain select-none bg-white/90 p-1 rounded-lg"
-                />
-                <div>
-                  <span className="text-xs font-black uppercase tracking-wider text-pink-400 block">
-                    Salbeau MakeUp Store
-                  </span>
-                  <span className="text-[11px] text-gray-400">Pure Order Based Cosmetics</span>
-                </div>
-              </div>
-              <p className="text-xs text-gray-400 font-medium leading-relaxed max-w-sm">
-                India's authentic luxury cosmetics distribution platform. Direct brand partnerships, guaranteed batch freshness, and doorstep payment collection.
-              </p>
-              <div className="flex items-center gap-3 pt-1 text-xs text-pink-200">
-                <span className="flex items-center gap-1 font-bold">
-                  <ShieldCheck size={14} className="text-emerald-400" /> 100% Genuine
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1 font-bold">
-                  <Truck size={14} className="text-pink-400" /> Fast Delivery
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1 font-bold">
-                  <QrCode size={14} className="text-purple-400" /> UPI on Delivery
-                </span>
-              </div>
-            </div>
-
-            {/* Col 2: Quick Links */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-pink-300">Navigation</h4>
-              <ul className="space-y-2 text-xs text-gray-400 font-medium">
-                <li>
-                  <button type="button" onClick={() => scrollToSection('home')} className="hover:text-white transition-colors cursor-pointer">
-                    Home
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#9E2D5B] text-white hover:bg-[#D81B60] text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <Send size={15} />
+                    <span>Send Inquiry</span>
                   </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('about')} className="hover:text-white transition-colors cursor-pointer">
-                    About Us
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('how-it-works')} className="hover:text-white transition-colors cursor-pointer">
-                    How It Works
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('why-choose-us')} className="hover:text-white transition-colors cursor-pointer">
-                    Why Choose Us
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('download')} className="hover:text-white transition-colors cursor-pointer">
-                    Download App
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('contact')} className="hover:text-white transition-colors cursor-pointer">
-                    Contact Us
-                  </button>
-                </li>
-                <li className="pt-2 border-t border-white/10">
-                  <button type="button" onClick={handleOpenStaff} className="text-purple-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5">
-                    <span>Staff Portal</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={handleOpenAdmin} className="text-pink-400 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5">
-                    <Lock size={11} className="text-pink-400" />
-                    <span>Admin Login</span>
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 3: Customer Care & Policies */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-pink-300">Customer Care</h4>
-              <ul className="space-y-2 text-xs text-gray-400 font-medium">
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Authenticity Guarantee</span>
-                </li>
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Order Tracking & Dispatch</span>
-                </li>
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Return & Replacement Policy</span>
-                </li>
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Terms of Service</span>
-                </li>
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Privacy & Data Security</span>
-                </li>
-                <li>
-                  <span className="hover:text-white transition-colors cursor-pointer">Salon B2B Trade Program</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Col 4: Verified Logistics & Quality */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-pink-300">Customer Assurance</h4>
-              <p className="text-xs text-gray-400 font-medium leading-relaxed">
-                Direct authorized sourcing, tamper-evident seals, and instant doorstep UPI payments for seamless salon deliveries.
-              </p>
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
-                <span className="text-[10px] uppercase tracking-wider font-extrabold text-pink-400 block">Verified Logistics</span>
-                <span className="text-xs text-gray-300 font-bold block">100% Genuine Certified</span>
-              </div>
+                </form>
+              )}
             </div>
           </div>
+        </section>
+      </main>
 
-          {/* Bottom Copyright & Disclaimer */}
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500 font-medium">
-            <div>
-              © {new Date().getFullYear()} Salbeau Beauty Ltd. All rights reserved. Pure Order Based App by MakeUp Store.
-            </div>
-            <div className="flex items-center gap-4 text-[11px]">
-              <button type="button" onClick={handleOpenStaff} className="text-purple-400 hover:text-purple-300 font-semibold cursor-pointer">
-                Staff Portal
-              </button>
-              <span>•</span>
-              <button type="button" onClick={handleOpenAdmin} className="text-pink-400 hover:text-pink-300 font-semibold cursor-pointer">
-                Admin Console
-              </button>
-              <span>•</span>
-              <span className="hover:text-gray-300 cursor-pointer">Security & Compliance</span>
-              <span>•</span>
-              <span className="hover:text-gray-300 cursor-pointer">GST Invoicing</span>
-              <span>•</span>
-              <span className="text-gray-400 hover:text-gray-300 cursor-pointer">
-                Privacy Policy
-              </span>
-            </div>
-          </div>
+      {/* ── FOOTER ─────────────────────────────────────────────────────────── */}
+      <footer className="bg-white border-t border-[#F5DCE6] py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#705060]">
+          <span>© {new Date().getFullYear()} Salbeau · An Initiative of The Makeup Store, Visakhapatnam (Est. 2012)</span>
+          <span>support@salbeau.in · +91 891 274 0012</span>
         </div>
       </footer>
     </div>

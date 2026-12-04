@@ -31,28 +31,44 @@ import {
   countPermissionsSummary
 } from '../../../utils/permissionEngine';
 
+const EMPLOYEE_DRAFT_KEY = 'salbeau_add_employee_draft_v1';
+
+const createEmptyEmployeeForm = (employeesList = []) => ({
+  fullName: '',
+  employeeCode: generateEmployeeCode(employeesList),
+  email: '',
+  password: '',
+  countryCode: '+91',
+  phone: '',
+  profilePhoto: '',
+  branch: '',
+  branchId: '',
+  workLocation: '',
+  designation: 'manager',
+  rolePreset: 'manager',
+  status: 'active'
+});
+
 export default function AddEmployeePage({ onNavigate }) {
   const { employees = [], branches = [], createEmployee } = useAdmin();
 
   // Step 1 = Identity & Contact Info, Step 2 = Granular Access Matrix
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Clean Form State: Strictly the requested fields
-  const [formData, setFormData] = useState(() => ({
-    fullName: '',
-    employeeCode: generateEmployeeCode(employees),
-    email: '',
-    password: '',
-    countryCode: '+91',
-    phone: '',
-    profilePhoto: '',
-    branch: '',
-    branchId: '',
-    workLocation: '',
-    designation: 'manager',
-    rolePreset: 'manager',
-    status: 'active'
-  }));
+  // Clean Form State: restores silent draft if present, otherwise empty fields
+  const [formData, setFormData] = useState(() => {
+    const base = createEmptyEmployeeForm(employees);
+    try {
+      const saved = localStorage.getItem(EMPLOYEE_DRAFT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          return { ...base, ...parsed, employeeCode: parsed.employeeCode || base.employeeCode };
+        }
+      }
+    } catch (_) { }
+    return base;
+  });
 
   // Auto-sync next employee ID if employees list loaded after mount
   React.useEffect(() => {
@@ -81,6 +97,21 @@ export default function AddEmployeePage({ onNavigate }) {
   const [successMessage, setSuccessMessage] = useState(null);
   const [createdEmployeeResult, setCreatedEmployeeResult] = useState(null);
   const [isCopiedPassword, setIsCopiedPassword] = useState(false);
+
+  // Silently persist entered fields while registering (without showing any draft badge/text)
+  React.useEffect(() => {
+    if (createdEmployeeResult) return;
+    try {
+      const hasAnyValue = Boolean(
+        formData.fullName || formData.email || formData.phone || formData.branch || formData.profilePhoto
+      );
+      if (hasAnyValue) {
+        localStorage.setItem(EMPLOYEE_DRAFT_KEY, JSON.stringify(formData));
+      } else {
+        localStorage.removeItem(EMPLOYEE_DRAFT_KEY);
+      }
+    } catch (_) { }
+  }, [formData, createdEmployeeResult]);
 
   // When designation changes, automatically update baseline permissions and role preset
   const handleDesignationChange = (newDesig) => {
@@ -111,8 +142,9 @@ export default function AddEmployeePage({ onNavigate }) {
 
   // Copy password helper
   const handleCopyPassword = () => {
-    if (!formData.password) return;
-    navigator.clipboard.writeText(formData.password);
+    const passToCopy = createdEmployeeResult?.password || formData.password;
+    if (!passToCopy) return;
+    navigator.clipboard.writeText(passToCopy);
     setIsCopiedPassword(true);
     setTimeout(() => setIsCopiedPassword(false), 2000);
   };
@@ -233,16 +265,8 @@ export default function AddEmployeePage({ onNavigate }) {
       setErrorMessage(`Employee ID Code "${formData.employeeCode}" is already taken.`);
       return;
     }
-    if (!formData.email.trim() || !formData.email.includes('@')) {
-      setErrorMessage('Please enter a valid email address.');
-      return;
-    }
-    if (isDuplicateEmail) {
-      setErrorMessage(`An employee with email "${formData.email}" already exists.`);
-      return;
-    }
-    if (!formData.password || !formData.password.trim()) {
-      setErrorMessage('Please provide a login password.');
+    if (!formData.password || String(formData.password).trim().length < 4) {
+      setErrorMessage('Please enter a password (at least 4 characters).');
       return;
     }
 
@@ -280,8 +304,22 @@ export default function AddEmployeePage({ onNavigate }) {
 
       const result = await createEmployee(submissionPayload);
 
-      setCreatedEmployeeResult(result?.employee || submissionPayload);
-      setSuccessMessage(`Employee "${formData.fullName}" created successfully with ${formData.designation} access!`);
+      const createdSummary = {
+        ...(result?.employee || {}),
+        fullName: submissionPayload.fullName,
+        employeeCode: result?.employee?.employee_code || result?.employee?.employeeCode || submissionPayload.employeeCode,
+        email: submissionPayload.email,
+        designation: submissionPayload.designation,
+        password: submissionPayload.password
+      };
+
+      setCreatedEmployeeResult(createdSummary);
+      setSuccessMessage(`Employee "${submissionPayload.fullName}" created successfully with ${submissionPayload.designation} access!`);
+
+      // Clear silent draft and empty all form fields immediately for the next employee
+      try { localStorage.removeItem(EMPLOYEE_DRAFT_KEY); } catch (_) { }
+      setFormData(createEmptyEmployeeForm([...(employees || []), createdSummary]));
+      setPermissions(applyPreset('manager'));
     } catch (err) {
       console.error('Error creating employee:', err);
       setErrorMessage(err.message || 'Failed to create employee account. Please check inputs.');
@@ -370,25 +408,25 @@ export default function AddEmployeePage({ onNavigate }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                 <span className="text-gray-400 font-bold block text-[10px]">EMPLOYEE NAME</span>
-                <span className="font-extrabold text-gray-900 text-sm">{formData.fullName}</span>
+                <span className="font-extrabold text-gray-900 text-sm">{createdEmployeeResult.fullName || createdEmployeeResult.full_name}</span>
               </div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                 <span className="text-gray-400 font-bold block text-[10px]">EMPLOYEE ID CODE</span>
-                <span className="font-mono font-bold text-[#D81B60] text-sm">{formData.employeeCode}</span>
+                <span className="font-mono font-bold text-[#D81B60] text-sm">{createdEmployeeResult.employeeCode || createdEmployeeResult.employee_code}</span>
               </div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                <span className="text-gray-400 font-bold block text-[10px]">LOGIN EMAIL</span>
-                <span className="font-mono font-bold text-gray-900 text-xs">{formData.email}</span>
+                <span className="text-gray-400 font-bold block text-[10px]">PHONE NUMBER</span>
+                <span className="font-mono font-bold text-gray-900 text-xs">{createdEmployeeResult.phone || 'Not provided'}</span>
               </div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
                 <span className="text-gray-400 font-bold block text-[10px]">DESIGNATION</span>
-                <span className="font-extrabold text-[#D81B60] uppercase text-xs">{formData.designation}</span>
+                <span className="font-extrabold text-[#D81B60] uppercase text-xs">{createdEmployeeResult.designation}</span>
               </div>
               <div className="sm:col-span-2 p-3.5 rounded-xl bg-white border border-pink-200 flex items-center justify-between">
                 <div>
                   <span className="text-gray-500 font-bold block text-[10px]">TEMPORARY PASSWORD</span>
                   <span className="font-mono font-bold text-gray-900 text-sm">
-                    {showPassword ? formData.password : '••••••••••••'}
+                    {showPassword ? (createdEmployeeResult.password || '') : '••••••••••••'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -435,18 +473,8 @@ export default function AddEmployeePage({ onNavigate }) {
               onClick={() => {
                 setSuccessMessage(null);
                 setCreatedEmployeeResult(null);
-                setFormData({
-                  fullName: '',
-                  employeeCode: generateEmployeeCode(employees),
-                  email: '',
-                  password: '',
-                  countryCode: '+91',
-                  phone: '',
-                  profilePhoto: '',
-                  designation: 'manager',
-                  rolePreset: 'manager',
-                  status: 'active'
-                });
+                try { localStorage.removeItem(EMPLOYEE_DRAFT_KEY); } catch (_) { }
+                setFormData(createEmptyEmployeeForm(employees));
                 setPermissions(applyPreset('manager'));
                 setCurrentStep(1);
               }}
@@ -481,8 +509,12 @@ export default function AddEmployeePage({ onNavigate }) {
                   type="text"
                   required
                   autoComplete="off"
+                  data-no-uppercase="true"
                   value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData((prev) => ({ ...prev, fullName: val }));
+                  }}
                   placeholder="Enter employee full name"
                   className="w-full p-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 outline-none bg-white transition-all shadow-2xs"
                 />
@@ -523,67 +555,33 @@ export default function AddEmployeePage({ onNavigate }) {
               </div>
             </div>
 
-            {/* Row 2: Mail ID & Password */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                  Mail ID (Login Email) <span className="text-[#D81B60]">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    required
-                    autoComplete="off"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="Enter login email address"
-                    className={`w-full p-3.5 pl-10 rounded-xl border text-xs font-semibold outline-none bg-white transition-all shadow-2xs ${
-                      isDuplicateEmail
-                        ? 'border-rose-400 text-rose-700 bg-rose-50/30'
-                        : 'border-gray-200 text-gray-900 focus:border-[#D81B60]'
-                    }`}
-                  />
-                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                </div>
-                {isDuplicateEmail && (
-                  <span className="text-[10px] text-rose-600 font-bold block mt-1">
-                    ⚠️ An employee with this email already exists.
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-gray-700">
-                    Password <span className="text-[#D81B60]">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleGenerateStrongPassword}
-                    className="text-[11px] font-bold text-[#D81B60] hover:text-[#b83760] flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles size={11} /> Auto-Generate
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Enter password (min 6 chars)"
-                    className="w-full p-3.5 pl-10 pr-10 rounded-xl border border-gray-200 text-xs font-mono font-bold text-gray-900 focus:border-[#D81B60] outline-none bg-white shadow-2xs"
-                  />
-                  <Key size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
+            {/* Row 2: Password (Manual Entry, Case-Insensitive & No Auto-Uppercase) */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                Password <span className="text-[#D81B60]">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  data-no-uppercase="true"
+                  value={formData.password}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData((prev) => ({ ...prev, password: val }));
+                  }}
+                  placeholder="Enter password manually"
+                  className="w-full p-3.5 pl-10 pr-10 rounded-xl border border-gray-200 text-xs font-mono font-bold text-gray-900 focus:border-[#D81B60] outline-none bg-white shadow-2xs"
+                />
+                <Key size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
 

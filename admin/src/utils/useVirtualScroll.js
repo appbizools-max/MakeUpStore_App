@@ -46,7 +46,7 @@ export function useVirtualScroll({
       resizeObserver.disconnect();
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-  }, [containerRef]);
+  }, [containerRef, count]);
 
   // Listen to scroll events with requestAnimationFrame throttling for 60fps
   useEffect(() => {
@@ -65,7 +65,7 @@ export function useVirtualScroll({
       container.removeEventListener('scroll', handleScroll);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-  }, [containerRef]);
+  }, [containerRef, count]);
 
   const totalHeight = count * actualHeight;
 
@@ -76,8 +76,8 @@ export function useVirtualScroll({
     container.scrollTo({ top: targetScroll, behavior });
   }, [containerRef, totalHeight, containerHeight, actualHeight]);
 
-  // For smaller datasets (<= 40 rows), avoid virtualization gaps entirely for 100% instant reactivity & visibility
-  if (count <= 40) {
+  // Render all rows directly up to 250 items for instant full-table visibility; virtualize larger sheets
+  if (count <= 250) {
     return {
       startIndex: 0,
       endIndex: count,

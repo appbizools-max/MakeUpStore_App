@@ -47,8 +47,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
       32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
       329.8,                                                                     // 19. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 21. STATUS
+      18,                                                                        // 20. GST_%
+      'TRUE',                                                                    // 21. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 22. STATUS
     ],
     // Sample 2: FACES Compact Powder Variant 2 (Natural)
     [
@@ -71,8 +72,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
       32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
       329.8,                                                                     // 19. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 21. STATUS
+      18,                                                                        // 20. GST_%
+      'TRUE',                                                                    // 21. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 22. STATUS
     ],
     // Sample 3: FACES Compact Powder Variant 3 (Tan)
     [
@@ -95,8 +97,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       315.25,                                                                    // 17. MAKEUP_ARTIST_PRICE
       32,                                                                        // 18. BEAUTICIAN_DISCOUNT_%
       329.8,                                                                     // 19. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 21. STATUS
+      18,                                                                        // 20. GST_%
+      'TRUE',                                                                    // 21. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 22. STATUS
     ],
     // Sample 4: Parent-Child Variant Row 1 (Lakmé Liquid Lipstick - Shade 01 Red Carpet)
     [
@@ -119,8 +122,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       260,                                                                       // 17. MAKEUP_ARTIST_PRICE
       38.6,                                                                      // 18. BEAUTICIAN_DISCOUNT_%
       245,                                                                       // 19. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 21. STATUS
+      18,                                                                        // 20. GST_%
+      'TRUE',                                                                    // 21. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 22. STATUS
     ],
     // Sample 5: Standalone Single Product (Face Serum without shades)
     [
@@ -143,8 +147,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       680,                                                                       // 17. MAKEUP_ARTIST_PRICE
       35.94,                                                                     // 18. BEAUTICIAN_DISCOUNT_%
       640,                                                                       // 19. BEAUTICIAN_PRICE
-      'TRUE',                                                                    // 20. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 21. STATUS
+      18,                                                                        // 20. GST_%
+      'TRUE',                                                                    // 21. PRODUCT_ACTIVE
+      'ACTIVE'                                                                   // 22. STATUS
     ]
   ];
 
@@ -174,16 +179,17 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     { wch: 22 }, // 17. MAKEUP_ARTIST_PRICE
     { wch: 22 }, // 18. BEAUTICIAN_DISCOUNT_%
     { wch: 18 }, // 19. BEAUTICIAN_PRICE
-    { wch: 16 }, // 20. PRODUCT_ACTIVE
-    { wch: 14 }  // 21. STATUS
+    { wch: 12 }, // 20. GST_%
+    { wch: 16 }, // 21. PRODUCT_ACTIVE
+    { wch: 14 }  // 22. STATUS
   ];
 
   // Freeze top header row
   wsTemplate['!views'] = [{ state: 'frozen', ySplit: 1 }];
   wsTemplate['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft', state: 'frozen' };
 
-  // Auto-filter across all 21 headers
-  wsTemplate['!autofilter'] = { ref: `A1:U${sampleRows.length + 1}` };
+  // Auto-filter across all 22 headers
+  wsTemplate['!autofilter'] = { ref: `A1:V${sampleRows.length + 1}` };
 
   // ---------------------------------------------------------------------------
   // SHEET 2: Field Guide (Notes & Formatting Rules - Ignored during import)
@@ -193,7 +199,7 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     ['NOTE: This sheet is a reference guide only and is completely ignored by the import engine.'],
     ['All product data must be placed in the "Bulk Product Upload" sheet.'],
     [''],
-    ['21 FIXED REQUIRED COLUMNS REFERENCE (IN EXACT SEQUENCE):'],
+    ['22 FIXED REQUIRED COLUMNS REFERENCE (IN EXACT SEQUENCE):'],
     ['Column Header', 'Required?', 'Sample Value', 'Description & Rules'],
     ['BARCODE', 'Optional', '8901030383811', 'EAN-13, UPC, or custom barcode for scanner checkout. Format as text.'],
     ['BRAND', 'REQUIRED', 'Lakmé', 'Brand name matching your catalog (Brand placed before Image).'],
@@ -204,7 +210,7 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     ['SUBCATEGORY', 'Optional', 'Lips', 'Subcategory under category (e.g. Lips, Eyes, Face).'],
     ['SHADE_NAME', 'Optional / Variant', '01 Red Carpet', 'Variant shade or color name (e.g. 01 Red Carpet, Passionate Pink, Ivory Beige).'],
     ['HEX & SWATCH', 'Optional / Variant', '#C71585', 'Hex color code (#RRGGBB) or shade name for swatch circle (e.g. #C71585, #DE98AB, #FFF1E6).'],
-    ['SIZE_OR_WEIGHT', 'Optional', '5.6 ml', 'Volume or net weight (e.g. 5.6 ml, 30 ml, 50 g, 1 kg, 2 pcs).'],
+    ['SIZE_OR_WEIGHT', 'Optional', '5.6 ml', 'Size, weight, volume, or quantity (e.g. 5.6 ml, 30 ml, 50 g, 1 kg, 2 pcs, 5 pack).'],
     ['MRP', 'REQUIRED', '399', 'Maximum Retail Price in rupees (must be > 0).'],
     ['GENERAL_DISCOUNT_%', 'Optional', '10', 'Discount % for retail shoppers (leave blank if entering GENERAL_USER_PRICE directly).'],
     ['GENERAL_USER_PRICE', 'Optional', '349', 'Selling price for retail shoppers (auto-calculated if GENERAL_DISCOUNT_% is given).'],
@@ -214,6 +220,7 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
     ['MAKEUP_ARTIST_PRICE', 'Optional', '260', 'Selling price for verified makeup artists (auto-calculated if MAKEUP_ARTIST_DISCOUNT_% is given).'],
     ['BEAUTICIAN_DISCOUNT_%', 'Optional', '32', 'Discount % for verified beauticians (leave blank if entering BEAUTICIAN_PRICE directly).'],
     ['BEAUTICIAN_PRICE', 'Optional', '245', 'Selling price for verified beauticians (auto-calculated if BEAUTICIAN_DISCOUNT_% is given).'],
+    ['GST_%', 'Optional', '18', 'GST tax slab percentage (0, 5, 12, 18, or 28). Defaults to 18 if blank.'],
     ['PRODUCT_ACTIVE', 'Optional', 'TRUE', 'TRUE or FALSE. Controls product catalog visibility.'],
     ['STATUS', 'Optional', 'ACTIVE', 'ACTIVE, PUBLISHED, or DRAFT.']
   ];
@@ -414,6 +421,7 @@ export const exportStagedProductsToExcel = (stagedRows = [], options = {}) => {
         'MAKEUP_ARTIST_PRICE': artistP,
         'BEAUTICIAN_DISCOUNT_%': r.beauticianDiscount !== '' && r.beauticianDiscount !== undefined ? Number(r.beauticianDiscount) : (numMrp > 0 && beauticianP <= numMrp ? Math.round(((numMrp - beauticianP) / numMrp) * 10000) / 100 : 0),
         'BEAUTICIAN_PRICE': beauticianP,
+        'GST_%': r.gst !== '' && r.gst !== undefined ? Number(r.gst) : (r.gstPercent !== '' && r.gstPercent !== undefined ? Number(r.gstPercent) : 18),
         'PRODUCT_ACTIVE': (r.status !== 'draft' && r.productActive !== false) ? 'TRUE' : 'FALSE',
         'STATUS': (r.status || 'ACTIVE').toUpperCase()
       });
@@ -433,12 +441,17 @@ export const exportStagedProductsToExcel = (stagedRows = [], options = {}) => {
     { wch: 16 }, // 9. HEX & SWATCH
     { wch: 16 }, // 10. SIZE_OR_WEIGHT
     { wch: 12 }, // 11. MRP
-    { wch: 20 }, // 12. GENERAL_USER_PRICE
-    { wch: 16 }, // 13. SALON_PRICE
-    { wch: 22 }, // 14. MAKEUP_ARTIST_PRICE
-    { wch: 18 }, // 15. BEAUTICIAN_PRICE
-    { wch: 16 }, // 16. PRODUCT_ACTIVE
-    { wch: 14 }  // 17. STATUS
+    { wch: 18 }, // 12. GENERAL_DISCOUNT_%
+    { wch: 20 }, // 13. GENERAL_USER_PRICE
+    { wch: 18 }, // 14. SALON_DISCOUNT_%
+    { wch: 16 }, // 15. SALON_PRICE
+    { wch: 24 }, // 16. MAKEUP_ARTIST_DISCOUNT_%
+    { wch: 22 }, // 17. MAKEUP_ARTIST_PRICE
+    { wch: 22 }, // 18. BEAUTICIAN_DISCOUNT_%
+    { wch: 18 }, // 19. BEAUTICIAN_PRICE
+    { wch: 12 }, // 20. GST_%
+    { wch: 16 }, // 21. PRODUCT_ACTIVE
+    { wch: 14 }  // 22. STATUS
   ];
 
   const workbook = XLSX.utils.book_new();

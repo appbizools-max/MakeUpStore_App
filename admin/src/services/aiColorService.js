@@ -258,3 +258,55 @@ export const extractColorsFromImage = (imageSource) => {
     img.src = imageSource;
   });
 };
+
+/**
+ * Extracts a shade name from a product name ONLY if an explicit shade is present.
+ * Returns '' if no shade is found (never guesses from a hex code).
+ */
+export const extractShadeFromProductName = (productName) => {
+  if (!productName || typeof productName !== 'string') return '';
+  const clean = productName.trim();
+  if (!clean) return '';
+
+  const SIZE_OR_NOISE_RE = /^(?:\d+(?:\.\d+)?\s*(?:ml|g|gm|gms|kg|l|oz|fl\.?\s*oz|pcs?|pack|set|kit|mm|cm|in|hrs?|spf\d*)|pack\s+of\s+\d+|combo|refill|mini|travel\s+size)$/i;
+
+  // 1. Trailing parenthetical shade e.g. "Matte Lipstick (Ruby Woo)" or "(02 Natural)"
+  const parenMatch = clean.match(/\(([^()]{2,32})\)\s*$/);
+  if (parenMatch) {
+    const candidate = parenMatch[1].trim();
+    if (candidate && !SIZE_OR_NOISE_RE.test(candidate) && /[a-zA-Z]{2,}/.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  // 2. Explicit separator at end e.g. "Fit Me Foundation - 220 Natural Beige" or "Lipstick | Ruby Red"
+  const sepMatch = clean.match(/(?:\s+-\s+|\s+\|\s+|:\s+)([A-Za-z0-9][A-Za-z0-9\s'&-]{1,32})$/);
+  if (sepMatch) {
+    const candidate = sepMatch[1].trim();
+    if (candidate && !SIZE_OR_NOISE_RE.test(candidate) && /[a-zA-Z]{2,}/.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  // 3. Numbered shade code + shade words at end e.g. "Lakme Foundation 02 Natural"
+  const numberedShadeMatch = clean.match(/\b(\d{1,3}\s+[A-Za-z]{3,}(?:\s+[A-Za-z]{2,}){0,2})$/);
+  if (numberedShadeMatch) {
+    const candidate = numberedShadeMatch[1].trim();
+    if (candidate && !SIZE_OR_NOISE_RE.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  // 4. Whole-phrase match against known beauty shade dictionary
+  const lower = clean.toLowerCase();
+  for (const shade of BEAUTY_SHADE_DICTIONARY) {
+    const shadeLower = shade.name.toLowerCase();
+    const escaped = shadeLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRe = new RegExp(`(^|\\b)${escaped}(\\b|$)`, 'i');
+    if (wordRe.test(lower)) {
+      return shade.name;
+    }
+  }
+
+  return '';
+};

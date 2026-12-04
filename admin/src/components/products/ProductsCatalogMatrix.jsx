@@ -1054,17 +1054,19 @@ export default function ProductsCatalogMatrix({
               Clear Selection
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setBulkDeleteError(null);
-                setIsBulkDeleteModalOpen(true);
-              }}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white text-xs font-extrabold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
-            >
-              <Trash2 size={15} />
-              <span>Delete Selected ({selectedProductIds.size})</span>
-            </button>
+            {canDeleteProduct && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkDeleteError(null);
+                  setIsBulkDeleteModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white text-xs font-extrabold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <Trash2 size={15} />
+                <span>Delete Selected ({selectedProductIds.size})</span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -2841,14 +2843,7 @@ export default function ProductsCatalogMatrix({
                                                   <button
                                                     type="button"
                                                     onClick={() => {
-                                                      const queryParts = [
-                                                        p.brandName || p.brand,
-                                                        p.name,
-                                                        p.category,
-                                                        p.subcategory,
-                                                        shade.name || shade.title || shade.color_name || ''
-                                                      ].filter(Boolean);
-                                                      const query = queryParts.join(' ').trim();
+                                                      const query = [p.brandName || p.brand, p.name].filter(Boolean).join(' ').trim();
                                                       const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
                                                       window.open(searchUrl, 'salbeau_google_search', 'noopener,noreferrer');
                                                     }}
@@ -2918,19 +2913,21 @@ export default function ProductsCatalogMatrix({
                                                 <BadgePercent size={11} />
                                                 <span>Pricing & Tiers</span>
                                               </button>
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  if (confirm(`Remove variant "${shade.name}"?`)) {
-                                                    setProductShadesLocal((prev) => prev.filter((_, i) => i !== sIdx));
-                                                  }
-                                                }}
-                                                className="w-7 h-7 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center transition-all cursor-pointer"
-                                                title="Delete variant"
-                                                aria-label="Delete variant"
-                                              >
-                                                <Trash2 size={12} />
-                                              </button>
+                                              {canDeleteProduct && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (confirm(`Remove variant "${shade.name}"?`)) {
+                                                      setProductShadesLocal((prev) => prev.filter((_, i) => i !== sIdx));
+                                                    }
+                                                  }}
+                                                  className="w-7 h-7 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center transition-all cursor-pointer"
+                                                  title="Delete variant"
+                                                  aria-label="Delete variant"
+                                                >
+                                                  <Trash2 size={12} />
+                                                </button>
+                                              )}
                                             </div>
                                           </td>
                                         </tr>
@@ -3435,7 +3432,7 @@ export default function ProductsCatalogMatrix({
       )}
 
       {/* 7. BULK DELETE CONFIRMATION MODAL */}
-      {isBulkDeleteModalOpen && (
+      {canDeleteProduct && isBulkDeleteModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-scale-up">
             {/* Modal Header */}

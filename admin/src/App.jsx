@@ -174,7 +174,7 @@ import {
   getTotalQuantityTiersCount
 } from './utils/quantityTiersUtils';
 import { getProductAttributeSuggestions } from './utils/attributeMasterData';
-import { canAccessTab, getFirstAccessibleTab, isEmployeeUser } from './utils/permissionEngine';
+import { canAccessTab, getFirstAccessibleTab, isEmployeeUser, hasActionPermission } from './utils/permissionEngine';
 
 // Smart attribute placeholder helper for dynamic variant inputs
 const getDynamicAttributePlaceholder = (attrName) => {
@@ -304,7 +304,7 @@ const AdminDashboard = () => {
       const saved = localStorage.getItem('salbeau_auth_session');
       if (saved) {
         const parsed = JSON.parse(saved);
-        return Boolean(parsed && parsed.id && parsed.email);
+        return Boolean(parsed && parsed.id && (parsed.email || parsed.employeeCode || parsed.phone || parsed.role));
       }
     } catch (e) { }
     return false;
@@ -483,12 +483,15 @@ const AdminDashboard = () => {
     return () => window.removeEventListener('salbeau:navigate-tab', handleNavEvent);
   }, [currentAuthUser]);
 
-  // Automatic Role-Based Access & URL Prefix Enforcer:
-  // If employee: ensures URL is /employee/${tab} and user is strictly on an authorized tab
-  // If admin: ensures URL is /admin/${tab}
+  // Automatic Role-Based Access & URL Prefix Enforcer (strictly scoped to active portal):
+  // Never hijacks '/' (landing) and never cross-redirects /admin <-> /employee on portal mismatch.
   useEffect(() => {
+    if (authView === 'landing') return;
     if (isAuthenticated && currentAuthUser) {
       const isEmployee = isEmployeeUser(currentAuthUser);
+      if (authView === 'admin' && isEmployee) return;
+      if (authView === 'staff' && !isEmployee) return;
+
       const expectedPrefix = isEmployee ? '/employee' : '/admin';
 
       if (isEmployee) {
@@ -504,27 +507,21 @@ const AdminDashboard = () => {
         }
       }
 
-      // Synchronize URL prefix if mismatched (e.g. employee loaded on /admin/products)
+      // Synchronize URL prefix within the matching portal
       if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
         const currentPath = (window.location.pathname || '').toLowerCase();
-        if (isEmployee && currentPath.startsWith('/admin/')) {
-          const newPath = currentPath.replace(/^\/admin/, '/employee');
-          window.history.replaceState({ tab: activeTab }, '', newPath);
-        } else if (!isEmployee && currentPath.startsWith('/employee/')) {
-          const newPath = currentPath.replace(/^\/employee/, '/admin');
-          window.history.replaceState({ tab: activeTab }, '', newPath);
-        } else if (isEmployee && (currentPath === '/admin' || currentPath === '/employee' || currentPath === '/staff')) {
-          window.history.replaceState({ tab: activeTab }, '', `${expectedPrefix}/${activeTab}`);
-        } else if (!isEmployee && (currentPath === '/admin' || currentPath === '/employee' || currentPath === '/staff')) {
-          window.history.replaceState({ tab: activeTab }, '', `${expectedPrefix}/${activeTab}`);
+        if (!isEmployee && (currentPath === '/admin' || currentPath === '/admin/')) {
+          window.history.replaceState({ tab: activeTab }, '', `/admin/${activeTab}`);
+        } else if (isEmployee && (currentPath === '/employee' || currentPath === '/employee/' || currentPath === '/staff' || currentPath === '/staff/')) {
+          window.history.replaceState({ tab: activeTab }, '', `/employee/${activeTab}`);
         }
       }
     }
-  }, [isAuthenticated, currentAuthUser, activeTab]);
+  }, [authView, isAuthenticated, currentAuthUser, activeTab]);
 
-  // When unauthenticated, ensure browser URL bar is cleanly preserved for /admin, /staff, or /employee, and '/' for landing
+  // When unauthenticated (or on landing), keep invalid unknown paths clean at '/' while preserving /admin, /staff, /employee
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || authView === 'landing') {
       if (typeof window !== 'undefined') {
         const path = (window.location.pathname || '').toLowerCase();
         if (path !== '/' && !path.startsWith('/admin') && !path.startsWith('/staff') && !path.startsWith('/employee')) {
@@ -534,7 +531,7 @@ const AdminDashboard = () => {
         }
       }
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authView]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -2169,7 +2166,7 @@ const AdminDashboard = () => {
   };
 
   const handleSearchGoogleImages = () => {
-    const query = newProduct.name?.trim();
+    const query = [newProduct.brandName || newProduct.brand, newProduct.name].filter(Boolean).join(' ').trim();
     if (!query) {
       setImageSearchError('Please enter a product name first.');
       return;
@@ -2581,6 +2578,11 @@ const AdminDashboard = () => {
   };
 
   const handleOpenDeleteProduct = (product, variant = null) => {
+    if (isEmployeeUser(currentAuthUser) && !hasActionPermission(currentAuthUser?.permissions, 'products', 'delete', currentAuthUser)) {
+      setDashboardToast('Permission denied: You do not have permission to delete products.');
+      setTimeout(() => setDashboardToast(null), 3500);
+      return;
+    }
     const parentProd = product.isVariantChild && product.parentProduct ? product.parentProduct : product;
     setProductToDelete(parentProd);
     if (variant) {
@@ -2596,6 +2598,11 @@ const AdminDashboard = () => {
 
   const handleConfirmDeleteProduct = async () => {
     if (!productToDelete) return;
+    if (isEmployeeUser(currentAuthUser) && !hasActionPermission(currentAuthUser?.permissions, 'products', 'delete', currentAuthUser)) {
+      setIsDeleteProductModalOpen(false);
+      alert('Permission denied: You do not have permission to delete products.');
+      return;
+    }
     setIsDeletingProduct(true);
     try {
       if (deleteModeChoice === 'variant' && selectedVariantToDelete) {
@@ -2894,7 +2901,14 @@ const AdminDashboard = () => {
   const productStartIndex = (effectiveProductPage - 1) * productRecordsPerPage;
   const paginatedProducts = filteredProducts.slice(productStartIndex, productStartIndex + productRecordsPerPage);
 
-  if (!isAuthenticated) {
+  const currentIsEmployee = isEmployeeUser(currentAuthUser);
+  const isPortalMismatch = Boolean(
+    isAuthenticated &&
+    currentAuthUser &&
+    ((authView === 'admin' && currentIsEmployee) || (authView === 'staff' && !currentIsEmployee))
+  );
+
+  if (authView === 'landing' || !isAuthenticated || isPortalMismatch) {
     if (authView === 'landing') {
       return (
         <LandingPage
@@ -2962,11 +2976,13 @@ const AdminDashboard = () => {
                   const trimmedId = (staffLoginCredentials.identifier || '').trim();
                   const res = await loginUser(trimmedId, staffLoginCredentials.password);
                   if (res?.success) {
+                    const loggedInIsEmployee = isEmployeeUser(res.user);
                     setIsAuthenticated(true);
+                    setAuthView(loggedInIsEmployee ? 'staff' : 'admin');
                     const targetTab = getFirstAccessibleTab(res.user);
                     setActiveTab(targetTab);
                     if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                      const prefix = res.user?.role === 'employee' ? '/employee' : '/admin';
+                      const prefix = loggedInIsEmployee ? '/employee' : '/admin';
                       window.history.replaceState({ tab: targetTab }, '', `${prefix}/${targetTab}`);
                     }
                   }
@@ -3070,11 +3086,13 @@ const AdminDashboard = () => {
               try {
                 const res = await loginUser(loginCredentials.email, loginCredentials.password);
                 if (res?.success) {
+                  const loggedInIsEmployee = isEmployeeUser(res.user);
                   setIsAuthenticated(true);
+                  setAuthView(loggedInIsEmployee ? 'staff' : 'admin');
                   const targetTab = getFirstAccessibleTab(res.user);
                   setActiveTab(targetTab);
                   if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                    const prefix = res.user?.role === 'employee' ? '/employee' : '/admin';
+                    const prefix = loggedInIsEmployee ? '/employee' : '/admin';
                     window.history.replaceState({ tab: targetTab }, '', `${prefix}/${targetTab}`);
                   }
                 }

@@ -15,7 +15,7 @@ import {
   updateVerificationStatus as updateB2BVerificationStatusApi
 } from '../utils/b2bVerificationService';
 import { toSupabaseProductPayload, chunkedBulkSave, mergeNonBlankRecord, safeProductDbWrite } from '../services/productEngineService';
-import { generateEmployeeCode, ensurePermissionDependencies, validatePasswordPolicy } from '../utils/permissionEngine';
+import { generateEmployeeCode, ensurePermissionDependencies, validatePasswordPolicy, hasActionPermission, isEmployeeUser } from '../utils/permissionEngine';
 import {
   INITIAL_SEED_BRANDS,
   INITIAL_SEED_CATEGORIES,
@@ -876,9 +876,12 @@ export const AdminProvider = ({ children }) => {
     } catch (_) { }
   }, []);
 
-  // Keep products state continuously synchronized to persistent storage cache
+  // Track whether products have been synced from Supabase in this session
+  const hasSyncedProductsRef = React.useRef(false);
+
+  // Keep products state continuously synchronized to persistent storage cache (including empty [] after deleting all)
   useEffect(() => {
-    if (products && Array.isArray(products) && products.length > 0) {
+    if (Array.isArray(products) && (products.length > 0 || hasSyncedProductsRef.current)) {
       setCachedData('salbeau_admin_cache_products', products);
     }
   }, [products]);
@@ -904,9 +907,9 @@ export const AdminProvider = ({ children }) => {
           if (res && res.data !== undefined && res.data !== null && !res.error) {
             return res;
           }
-          return fallback;
+          return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
         } catch (err) {
-          return fallback;
+          return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
         }
       };
 
@@ -1136,27 +1139,11 @@ export const AdminProvider = ({ children }) => {
           setCachedData('salbeau_admin_cache_brands', regularBrands);
         }
       }
-      if (productsRes.data && Array.isArray(productsRes.data)) {
+      if (productsRes && !productsRes._fetchFailed && Array.isArray(productsRes.data)) {
         const dbList = productsRes.data.map(mapProductFromDb);
-        setProducts(prev => {
-          if (!prev || prev.length === 0) {
-            setCachedData('salbeau_admin_cache_products', dbList);
-            return dbList;
-          }
-          const dbMap = new Map();
-          dbList.forEach(p => {
-            if (p.id) dbMap.set(p.id, p);
-            if (p.barcode) dbMap.set(`bc_${p.barcode}`, p);
-          });
-          const retained = prev.filter(p => {
-            const hasId = p.id && dbMap.has(p.id);
-            const hasBc = p.barcode && dbMap.has(`bc_${p.barcode}`);
-            return !hasId && !hasBc;
-          });
-          const combined = [...retained, ...dbList];
-          setCachedData('salbeau_admin_cache_products', combined);
-          return combined;
-        });
+        hasSyncedProductsRef.current = true;
+        setProducts(dbList);
+        setCachedData('salbeau_admin_cache_products', dbList);
       }
 
       // Direct set for customer_search_requests (fetched in parallel above)
@@ -2635,6 +2622,36 @@ export const AdminProvider = ({ children }) => {
   const saveBulkProducts = async (productsArray, onProgress, options = {}) => {
     if (!Array.isArray(productsArray) || productsArray.length === 0) {
       return { success: true, count: 0, total: 0, inserted: 0, updated: 0, skipped: 0, failed: 0 };
+    }
+
+    // If actor is an employee without direct admin write override, stage entire batch as Draft in Approval Center
+    if (isEmployeeUser(currentAuthUser) && !options.isDirectAdminWrite) {
+      const draftBatch = productsArray.map(p => ({
+        ...p,
+        status: 'draft',
+        isDraftSubmission: true
+      }));
+      const staged = await stageEmployeeOperation({
+        operationType: 'BULK_CREATE_PRODUCTS',
+        module: 'products',
+        entityType: 'product_batch',
+        entityId: `batch_${Date.now()}`,
+        recordTitle: `Bulk Catalog Submission (${productsArray.length} product${productsArray.length === 1 ? '' : 's'})`,
+        oldData: null,
+        newData: draftBatch
+      });
+      return {
+        success: true,
+        staged: true,
+        count: productsArray.length,
+        total: productsArray.length,
+        inserted: 0,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        message: 'Products saved as Draft and submitted to Admin Approval Center for verification.',
+        operation: staged.operation
+      };
     }
 
     const res = await chunkedBulkSave(productsArray, {
@@ -4141,6 +4158,9 @@ export const AdminProvider = ({ children }) => {
   };
 
   const deleteProduct = async (productId, isDirectAdminWrite = false) => {
+    if (isEmployeeUser(currentAuthUser) && !isDirectAdminWrite && !hasActionPermission(currentAuthUser?.permissions, 'products', 'delete', currentAuthUser)) {
+      throw new Error('Permission denied: You do not have permission to delete products.');
+    }
     const targetProduct = products.find(p => p.id === productId);
     if (!targetProduct) return;
 
@@ -4157,8 +4177,13 @@ export const AdminProvider = ({ children }) => {
       return { success: true, staged: true, message: 'Product deletion submitted to Approval Center for Administrator review.', operation: staged.operation };
     }
 
-    // Optimistically remove from state
-    setProducts(prev => prev.filter(p => p.id !== productId));
+    // Optimistically remove from state and persistent cache
+    hasSyncedProductsRef.current = true;
+    setProducts(prev => {
+      const next = prev.filter(p => p.id !== productId);
+      setCachedData('salbeau_admin_cache_products', next);
+      return next;
+    });
 
     try {
       // Delete record from Supabase database
@@ -4192,6 +4217,9 @@ export const AdminProvider = ({ children }) => {
   };
 
   const bulkDeleteProducts = async (productIds = [], isDirectAdminWrite = false) => {
+    if (isEmployeeUser(currentAuthUser) && !isDirectAdminWrite && !hasActionPermission(currentAuthUser?.permissions, 'products', 'delete', currentAuthUser)) {
+      throw new Error('Permission denied: You do not have permission to delete products.');
+    }
     if (!Array.isArray(productIds) || productIds.length === 0) {
       return { success: true, deletedCount: 0 };
     }
@@ -4229,6 +4257,7 @@ export const AdminProvider = ({ children }) => {
     }
 
     // 1. Optimistically remove from state and cache
+    hasSyncedProductsRef.current = true;
     setProducts(prev => {
       const next = prev.filter(p => !productIdSet.has(p.id));
       setCachedData('salbeau_admin_cache_products', next);
@@ -4280,7 +4309,10 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
-  const deleteProductVariant = async (productId, variantIdOrIndex) => {
+  const deleteProductVariant = async (productId, variantIdOrIndex, isDirectAdminWrite = false) => {
+    if (isEmployeeUser(currentAuthUser) && !isDirectAdminWrite && !hasActionPermission(currentAuthUser?.permissions, 'products', 'delete', currentAuthUser)) {
+      throw new Error('Permission denied: You do not have permission to delete product variants.');
+    }
     const targetProduct = products.find(p => p.id === productId);
     if (!targetProduct || !Array.isArray(targetProduct.shades)) return;
 
@@ -5150,7 +5182,17 @@ export const AdminProvider = ({ children }) => {
 
       // Apply approved changes to production tables based on module & operation type
       if (op.module === 'products') {
-        if ((op.operation_type === 'CREATE_PRODUCT' || op.operation_type === 'ADD_PRODUCT') && op.new_data) {
+        if ((op.operation_type === 'BULK_CREATE_PRODUCTS' || op.operation_type === 'BULK_IMPORT_PRODUCTS') && Array.isArray(op.new_data)) {
+          const publishBatch = op.new_data.map(p => {
+            const { isDraftSubmission, ...rest } = p;
+            return {
+              ...rest,
+              status: (isDraftSubmission && rest.status === 'draft') ? 'ready' : (rest.status || 'ready'),
+              enabled: rest.enabled !== false
+            };
+          });
+          await saveBulkProducts(publishBatch, null, { isDirectAdminWrite: true });
+        } else if ((op.operation_type === 'CREATE_PRODUCT' || op.operation_type === 'ADD_PRODUCT') && op.new_data) {
           await addProduct(op.new_data, true);
         } else if ((op.operation_type === 'UPDATE_PRODUCT' || op.operation_type === 'EDIT_PRODUCT') && op.new_data) {
           await updateProduct(op.entity_id, op.new_data, true);
@@ -5359,12 +5401,9 @@ export const AdminProvider = ({ children }) => {
       } = employeeData;
 
       const normalizedEmail = (email || '').trim().toLowerCase();
-      if (!normalizedEmail || !normalizedEmail.includes('@')) {
-        throw new Error('A valid email address is required.');
-      }
 
-      // 1. Check for duplicate email in local state and Supabase
-      if (employees.some(e => (e.email || '').toLowerCase() === normalizedEmail)) {
+      // 1. Check for duplicate email only if an email was provided
+      if (normalizedEmail && employees.some(e => (e.email || '').toLowerCase() === normalizedEmail)) {
         throw new Error(`An employee with email "${normalizedEmail}" already exists.`);
       }
 
@@ -5388,42 +5427,44 @@ export const AdminProvider = ({ children }) => {
         invitationExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
         authUserId = 'auth_pending_' + Date.now();
       } else {
-        // Temporary password policy verification
-        const passCheck = validatePasswordPolicy(password);
-        if (!passCheck.isValid) {
-          throw new Error('Password does not satisfy policy: ' + passCheck.errors.join(', '));
+        if (!password || String(password).trim().length < 4) {
+          throw new Error('Password must be at least 4 characters long.');
         }
 
-        try {
-          if (supabaseAdmin?.auth?.admin) {
-            const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-              email: normalizedEmail,
-              password,
-              email_confirm: true,
-              user_metadata: {
-                full_name: fullName,
-                role: rolePreset || 'Staff',
-                department,
-                designation,
-                employee_code: employeeCode
-              }
-            });
-            if (authError) throw authError;
-            authUserId = authData?.user?.id;
-          } else {
-            const { data: authData, error: authError } = await supabase.auth.signUp({
-              email: normalizedEmail,
-              password,
-              options: {
-                data: { full_name: fullName, role: 'employee', employee_code: employeeCode }
-              }
-            });
-            if (authError) throw authError;
-            authUserId = authData?.user?.id;
+        if (normalizedEmail) {
+          try {
+            if (supabaseAdmin?.auth?.admin) {
+              const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+                email: normalizedEmail,
+                password,
+                email_confirm: true,
+                user_metadata: {
+                  full_name: fullName,
+                  role: rolePreset || 'Staff',
+                  department,
+                  designation,
+                  employee_code: employeeCode
+                }
+              });
+              if (authError) throw authError;
+              authUserId = authData?.user?.id;
+            } else {
+              const { data: authData, error: authError } = await supabase.auth.signUp({
+                email: normalizedEmail,
+                password,
+                options: {
+                  data: { full_name: fullName, role: 'employee', employee_code: employeeCode }
+                }
+              });
+              if (authError) throw authError;
+              authUserId = authData?.user?.id;
+            }
+          } catch (authErr) {
+            console.warn('Supabase Auth user creation note:', authErr);
+            authUserId = authUserId || 'auth_' + Date.now();
           }
-        } catch (authErr) {
-          console.warn('Supabase Auth user creation note:', authErr);
-          authUserId = authUserId || 'auth_' + Date.now();
+        } else {
+          authUserId = 'emp_local_' + Date.now();
         }
       }
 
@@ -6237,7 +6278,10 @@ export const AdminProvider = ({ children }) => {
       await supabase.auth.signOut();
     } catch (e) { }
     setCurrentAuthUser(null);
-    try { localStorage.removeItem('salbeau_auth_session'); } catch (e) { }
+    try {
+      localStorage.removeItem('salbeau_auth_session');
+      localStorage.removeItem('salbeau_admin_cache_products');
+    } catch (e) { }
   };
 
   // Home Banners Management Operations

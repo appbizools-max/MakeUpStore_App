@@ -143,28 +143,27 @@ export default function HexColorPicker({
     setRawText(input);
     const formatted = normalizeHex(input);
     if (isValidHex(formatted) && onChange) {
-      const shadeName = getBeautyShadeName(formatted);
-      onChange(formatted, shadeName);
+      onChange(formatted);
     }
   };
 
   const handleSelectPreset = (preset) => {
     setRawText(preset.hex);
-    if (onChange) onChange(preset.hex, preset.name);
+    if (onChange) onChange(preset.hex);
   };
 
   const handleHueChange = (e) => {
     const newH = Number(e.target.value);
     const newHex = hslToHex(newH, Math.max(hsl.s, 40), Math.max(hsl.l, 35));
     setRawText(newHex);
-    if (onChange) onChange(newHex, getBeautyShadeName(newHex));
+    if (onChange) onChange(newHex);
   };
 
   const handleLightnessChange = (e) => {
     const newL = Number(e.target.value);
     const newHex = hslToHex(hsl.h, hsl.s, newL);
     setRawText(newHex);
-    if (onChange) onChange(newHex, getBeautyShadeName(newHex));
+    if (onChange) onChange(newHex);
   };
 
   // Support native eye dropper API if available (Chrome / Edge)
@@ -176,7 +175,7 @@ export default function HexColorPicker({
         if (result && result.sRGBHex) {
           const hex = result.sRGBHex.toUpperCase();
           setRawText(hex);
-          if (onChange) onChange(hex, getBeautyShadeName(hex));
+          if (onChange) onChange(hex);
         }
       } catch (e) {
         // User canceled eye dropper

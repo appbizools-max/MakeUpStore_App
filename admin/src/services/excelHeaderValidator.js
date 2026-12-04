@@ -8,7 +8,7 @@
  */
 
 import * as XLSX from 'xlsx';
-import { matchBeautyShade } from './aiColorService.js';
+import { matchBeautyShade, extractShadeFromProductName } from './aiColorService.js';
 
 export const hexToRgbString = (hex) => {
   if (!hex || typeof hex !== 'string') return '';
@@ -54,6 +54,7 @@ export const REQUIRED_HEADERS = Object.freeze([
   'MAKEUP_ARTIST_PRICE',
   'BEAUTICIAN_DISCOUNT_%',
   'BEAUTICIAN_PRICE',
+  'GST_%',
   'PRODUCT_ACTIVE',
   'STATUS'
 ]);
@@ -66,6 +67,10 @@ export const OPTIONAL_LEGACY_HEADERS = new Set([
   'PRODUCT TYPE',
   'LEAF_CATEGORY',
   'ITEM_TYPE',
+  'GST',
+  'GST %',
+  'GST_PERCENT',
+  'GST_SLAB',
   'GENERAL_DISCOUNT',
   'GENERAL_PERCENTAGE',
   'SALON_DISCOUNT',
@@ -437,7 +442,8 @@ export const normalizeStrictImportRow = (rawRow, headerIndexMap, rowIndex = 0) =
   const subcategory = getCell('SUBCATEGORY');
   const brand = getCell('BRAND');
   const rawVariantSku = getCell('VARIANT_SKU');
-  const shadeName = getCell('SHADE_NAME');
+  const rawShadeName = getCell('SHADE_NAME');
+  const shadeName = rawShadeName || extractShadeFromProductName(productName);
   const hexAndSwatch = getCell('HEX & SWATCH');
   const sizeOrWeight = getCell('SIZE_OR_WEIGHT');
 
@@ -481,20 +487,18 @@ export const normalizeStrictImportRow = (rawRow, headerIndexMap, rowIndex = 0) =
   const statusStr = getCell('STATUS').toLowerCase();
   const status = ['published', 'active', 'ready'].includes(statusStr) ? 'published' : 'draft';
 
-  // Hex color extraction: only if explicitly provided in sheet or resolved from known shade name
+  // Hex color extraction: strictly from explicit HEX & SWATCH column (independent of Shade Name)
   const isNonShadeText = (t) => !t || /^(n\/?a|non[-\s]?shade|none|standard|default|null|undefined)$/i.test(String(t).trim());
   const hexPattern = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
   let hexColor = '';
-  if (hexAndSwatch && !isNonShadeText(hexAndSwatch) && hexPattern.test(hexAndSwatch.trim())) {
-    hexColor = hexAndSwatch.trim();
-  } else if (hexAndSwatch && !isNonShadeText(hexAndSwatch)) {
-    const matched = matchBeautyShade(hexAndSwatch.trim());
-    if (matched && matched.matchedStandardHex) hexColor = matched.matchedStandardHex;
-  }
-  
-  if (!hexColor && shadeName && !isNonShadeText(shadeName)) {
-    const matched = matchBeautyShade(shadeName.trim());
-    if (matched && matched.matchedStandardHex) hexColor = matched.matchedStandardHex;
+  if (hexAndSwatch && !isNonShadeText(hexAndSwatch)) {
+    const rawHex = hexAndSwatch.trim().toUpperCase();
+    const normalized = rawHex.startsWith('#') ? rawHex : `#${rawHex}`;
+    if (hexPattern.test(normalized)) {
+      hexColor = normalized.length === 4
+        ? `#${normalized[1]}${normalized[1]}${normalized[2]}${normalized[2]}${normalized[3]}${normalized[3]}`
+        : normalized;
+    }
   }
   // No hardcoded fallback hexColor; non-shade products remain empty
 
@@ -519,7 +523,10 @@ export const normalizeStrictImportRow = (rawRow, headerIndexMap, rowIndex = 0) =
     rgb: hexColor ? hexToRgbString(hexColor) : '',
     size: sizeOrWeight,
     variantBarcode: barcode,
-    gst: getCell('GST') || '',
+    gst: (() => {
+      const g = getNumCell('GST_%') ?? getNumCell('GST') ?? getNumCell('GST_PERCENT') ?? getNumCell('GST %');
+      return g !== null ? g : '';
+    })(),
     netQty: sizeOrWeight || '',
     mrp: mrp !== '' && mrp > 0 ? mrp : '',
     generalPrice: generalPrice !== '' && generalPrice > 0 ? generalPrice : '',

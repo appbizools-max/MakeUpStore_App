@@ -397,8 +397,8 @@ export default function ProductImageGalleryManager({
   };
 
   const handleGoogleImagesSearch = () => {
-    const query = [productName, brandName, category, subcategory].filter(Boolean).join(' ');
-    const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query || 'cosmetics product packshot')}`;
+    const query = [brandName, productName].filter(Boolean).join(' ').trim();
+    const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query || 'cosmetics product')}`;
     window.open(searchUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -509,10 +509,9 @@ export default function ProductImageGalleryManager({
     onChangeVariants(updatedVariants);
   };
 
-  const handleVariantGoogleSearch = (variant) => {
-    const varName = variant.name || variant.color_name || variant.shadeName || '';
-    const query = [productName, brandName, varName, 'swatch packshot'].filter(Boolean).join(' ');
-    const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
+  const handleVariantGoogleSearch = () => {
+    const query = [brandName, productName].filter(Boolean).join(' ').trim();
+    const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query || 'cosmetics product')}`;
     window.open(searchUrl, '_blank', 'noopener,noreferrer');
   };
 

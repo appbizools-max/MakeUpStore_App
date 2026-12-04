@@ -89,7 +89,7 @@ test('parseFlexibleExcelRows populates structured size_value, size_unit, and cus
   assert.equal(rows[2].size, '');
 });
 
-test('REQUIRED_HEADERS matches exact 21-column Bulk Product Entry table order & round-trip import', () => {
+test('REQUIRED_HEADERS matches exact 22-column Bulk Product Entry table order & round-trip import', () => {
   assert.deepEqual([...REQUIRED_HEADERS], [
     'BARCODE',
     'BRAND',
@@ -110,6 +110,7 @@ test('REQUIRED_HEADERS matches exact 21-column Bulk Product Entry table order & 
     'MAKEUP_ARTIST_PRICE',
     'BEAUTICIAN_DISCOUNT_%',
     'BEAUTICIAN_PRICE',
+    'GST_%',
     'PRODUCT_ACTIVE',
     'STATUS'
   ]);

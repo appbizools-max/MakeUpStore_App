@@ -22,8 +22,11 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
-  Tag
+  Tag,
+  Download,
+  FileSpreadsheet
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { useAdmin } from '../../context/AdminContext';
 
 export default function ApprovalCenterPage({ onNavigate }) {
@@ -51,6 +54,68 @@ export default function ApprovalCenterPage({ onNavigate }) {
     }
     setTimeout(() => setIsRefreshing(false), 500);
   };
+
+  // Flatten single or bulk product operation payloads into verifiable rows (including child shades)
+  const extractProductVerificationList = (op) => {
+    if (!op || (op.module || '').toLowerCase() !== 'products') return [];
+    const raw = op.new_data;
+    if (!raw) return [];
+    return Array.isArray(raw) ? raw : [raw];
+  };
+
+  const buildExcelRowsForOperations = (opsList) => {
+    const excelRows = [];
+    opsList.forEach((op) => {
+      const items = extractProductVerificationList(op);
+      items.forEach((p) => {
+        const shades = Array.isArray(p.shades) && p.shades.length > 0 ? p.shades : [null];
+        shades.forEach((sh) => {
+          excelRows.push({
+            'Operation ID': op.id,
+            'Approval Status': (op.status || 'pending').toUpperCase(),
+            'Submitted By': op.employee_name || 'Staff Member',
+            'Submitted At': op.created_at ? new Date(op.created_at).toLocaleString('en-IN') : '',
+            'Product Name': p.name || op.record_title || '',
+            'Brand': p.brandName || p.brand_name || p.brand || '',
+            'Category': p.category || '',
+            'Subcategory': p.subcategory || '',
+            'Parent SKU': p.sku || p.parentSku || '',
+            'Variant / Shade': sh ? (sh.name || '') : 'Standard',
+            'Variant SKU': sh ? (sh.sku || '') : (p.sku || ''),
+            'Barcode': sh ? (sh.barcode || p.barcode || '') : (p.barcode || ''),
+            'MRP (₹)': Number(sh?.mrp ?? p.mrp ?? 0),
+            'General Price (₹)': Number(sh?.generalPrice ?? p.generalPrice ?? p.general_price ?? 0),
+            'Salon Price (₹)': Number(sh?.salonPrice ?? p.salonPrice ?? p.salon_price ?? 0),
+            'Artist Price (₹)': Number(sh?.artistPrice ?? p.artistPrice ?? p.artist_price ?? 0),
+            'Beautician Price (₹)': Number(sh?.beauticianPrice ?? p.beauticianPrice ?? p.beautician_price ?? 0),
+            'Size / Weight': p.size || p.netQty || '',
+            'Catalog Status': p.status || 'draft',
+            'Image URL': sh?.image || p.imageUrl || p.image || ''
+          });
+        });
+      });
+    });
+    return excelRows;
+  };
+
+  const handleDownloadVerificationExcel = (opsToExport, filenamePrefix = 'employee_products_verification') => {
+    const rows = buildExcelRowsForOperations(opsToExport);
+    if (rows.length === 0) {
+      alert('No product rows available to export in the selected operations.');
+      return;
+    }
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, 'Physical Verification');
+    const stamp = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `${filenamePrefix}_${stamp}.xlsx`);
+  };
+
+  const pendingProductOps = useMemo(() => {
+    return employeeOperations.filter(
+      op => op.status === 'pending' && (op.module || '').toLowerCase() === 'products' && op.new_data
+    );
+  }, [employeeOperations]);
 
   const metrics = useMemo(() => {
     const total = employeeOperations.length;
@@ -227,7 +292,18 @@ export default function ApprovalCenterPage({ onNavigate }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          {pendingProductOps.length > 0 && (
+            <button
+              type="button"
+              onClick={() => handleDownloadVerificationExcel(pendingProductOps, 'all_pending_products_verification')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+              title="Download all pending employee-submitted products as Excel for physical verification"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Download Pending Excel ({pendingProductOps.length})</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRefresh}
@@ -437,14 +513,25 @@ export default function ApprovalCenterPage({ onNavigate }) {
                     </div>
 
                     {/* Status & Actions */}
-                    <div className="flex items-center gap-2 shrink-0 self-end lg:self-center">
+                    <div className="flex items-center gap-2 shrink-0 self-end lg:self-center flex-wrap">
+                      {(op.module || '').toLowerCase() === 'products' && op.new_data && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadVerificationExcel([op], `verify_${(op.employee_name || 'staff').replace(/[^a-zA-Z0-9]/g, '_')}`)}
+                          className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all"
+                          title="Download Excel sheet for physical verification"
+                        >
+                          <Download size={12} />
+                          <span>Excel</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setExpandedOpId(isExpanded ? null : op.id)}
                         className="px-3 py-1.5 rounded-xl border border-[#FCE4EC] hover:border-[#D81B60] text-xs font-bold text-black bg-white flex items-center gap-1 cursor-pointer transition-all"
                       >
                         <Eye size={12} className="text-[#D81B60]" />
-                        <span>{isExpanded ? 'Hide Diff' : 'View Diff'}</span>
+                        <span>{isExpanded ? 'Hide Details' : 'Verify Catalog'}</span>
                         {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                       </button>
 
@@ -484,14 +571,77 @@ export default function ApprovalCenterPage({ onNavigate }) {
                     </div>
                   </div>
 
-                  {/* Expanded Diff Viewer */}
+                  {/* Expanded Diff & Product Catalog Verification Table */}
                   {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-[#FCE4EC]/60 animate-fade-in">
-                      <div className="text-xs font-bold text-black mb-1 flex items-center gap-1">
-                        <FileText size={13} className="text-[#D81B60]" />
-                        <span>Data Payload Diff Inspection:</span>
+                    <div className="mt-3 pt-3 border-t border-[#FCE4EC]/60 animate-fade-in space-y-3">
+                      {(op.module || '').toLowerCase() === 'products' && extractProductVerificationList(op).length > 0 && (
+                        <div className="rounded-xl border border-[#FCE4EC] overflow-hidden bg-white">
+                          <div className="px-3 py-2 bg-[#FFF5F8] border-b border-[#FCE4EC] flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#9E2D5B] flex items-center gap-1.5">
+                              <Package size={13} />
+                              <span>Submitted Product Catalog ({extractProductVerificationList(op).length} item{extractProductVerificationList(op).length === 1 ? '' : 's'})</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadVerificationExcel([op], `verify_${op.id}`)}
+                              className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <FileSpreadsheet size={12} />
+                              <span>Download Excel for Physical Check</span>
+                            </button>
+                          </div>
+                          <div className="overflow-x-auto max-h-72">
+                            <table className="w-full text-left text-[11px]">
+                              <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-100 sticky top-0">
+                                <tr>
+                                  <th className="px-3 py-2">Product</th>
+                                  <th className="px-3 py-2">Brand / Category</th>
+                                  <th className="px-3 py-2">SKU / Barcode</th>
+                                  <th className="px-3 py-2">Variants</th>
+                                  <th className="px-3 py-2">MRP</th>
+                                  <th className="px-3 py-2">General / Salon / Artist / Beautician</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {extractProductVerificationList(op).map((item, idx) => (
+                                  <tr key={`${op.id}_item_${idx}`} className="hover:bg-[#FFF8FA]">
+                                    <td className="px-3 py-2 font-bold text-black">
+                                      <div className="flex items-center gap-2">
+                                        {(item.imageUrl || item.image) && (
+                                          <img src={item.imageUrl || item.image} alt="" className="w-7 h-7 rounded object-cover border border-pink-100 shrink-0" />
+                                        )}
+                                        <span>{item.name || op.record_title || 'Unnamed'}</span>
+                                      </div>
+                                    </td>
+                                    <td className="px-3 py-2 text-gray-700">
+                                      <div>{item.brandName || item.brand_name || item.brand || '-'}</div>
+                                      <div className="text-[10px] text-gray-500">{item.category || '-'} {item.subcategory ? `› ${item.subcategory}` : ''}</div>
+                                    </td>
+                                    <td className="px-3 py-2 font-mono text-[10px] text-gray-700">
+                                      <div>{item.sku || item.parentSku || '-'}</div>
+                                      <div className="text-gray-500">{item.barcode || '-'}</div>
+                                    </td>
+                                    <td className="px-3 py-2 text-gray-700">
+                                      {Array.isArray(item.shades) && item.shades.length > 0 ? `${item.shades.length} shades` : 'Standard'}
+                                    </td>
+                                    <td className="px-3 py-2 font-bold text-black">₹{Number(item.mrp || 0)}</td>
+                                    <td className="px-3 py-2 font-mono text-[10px] text-gray-700">
+                                      ₹{Number(item.generalPrice ?? item.general_price ?? 0)} / ₹{Number(item.salonPrice ?? item.salon_price ?? 0)} / ₹{Number(item.artistPrice ?? item.artist_price ?? 0)} / ₹{Number(item.beauticianPrice ?? item.beautician_price ?? 0)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <div className="text-xs font-bold text-black mb-1 flex items-center gap-1">
+                          <FileText size={13} className="text-[#D81B60]" />
+                          <span>Data Payload Diff Inspection:</span>
+                        </div>
+                        {renderDataDiff(op.old_data, op.new_data)}
                       </div>
-                      {renderDataDiff(op.old_data, op.new_data)}
                     </div>
                   )}
                 </div>

@@ -59,7 +59,7 @@ import { parseSizeWeight } from '../../utils/sizeWeightUtils';
 import { buildBrandLookupMap, matchBrandMaster, normalizeBrandKey, normalizeBrandName } from '../../utils/brandUtils';
 import { APPROVED_BRAND_MASTER } from '../../utils/brandMasterApprovedData';
 import { lookupBarcodeData, detectBarcodeFormat } from '../../services/barcodeLookupService';
-import { extractColorsFromImage, matchBeautyShade, BEAUTY_SHADE_DICTIONARY } from '../../services/aiColorService';
+import { extractColorsFromImage, matchBeautyShade, extractShadeFromProductName, BEAUTY_SHADE_DICTIONARY } from '../../services/aiColorService';
 import { uploadOptimizedImage } from '../../services/imageStorageService';
 import {
   generateProductDescription,
@@ -899,9 +899,10 @@ export const DEFAULT_COLUMN_CONFIG = [
   { key: 'salonPrice', label: 'Salon Price', canonicalCol: 13, canonicalName: 'Salon_Price', group: 'Role Pricing', visible: true, mandatory: false },
   { key: 'artistPrice', label: 'Makeup Artist Price', canonicalCol: 14, canonicalName: 'Makeup_Artist_Price', group: 'Role Pricing', visible: true, mandatory: false },
   { key: 'beauticianPrice', label: 'Beautician Price', canonicalCol: 15, canonicalName: 'Beautician_Price', group: 'Role Pricing', visible: true, mandatory: false },
-  { key: 'productActive', label: 'Product Active', canonicalCol: 16, canonicalName: 'Product_Active', group: 'Publication', visible: true, mandatory: false },
-  { key: 'status', label: 'Status', canonicalCol: 17, canonicalName: 'Status', group: 'Publication', visible: true, mandatory: false },
-  { key: 'actions', label: 'Actions', canonicalCol: 18, canonicalName: 'Actions', group: 'Controls', visible: true, mandatory: true },
+  { key: 'gst', label: 'GST %', canonicalCol: 16, canonicalName: 'GST_%', group: 'Role Pricing', visible: true, mandatory: false },
+  { key: 'productActive', label: 'Product Active', canonicalCol: 17, canonicalName: 'Product_Active', group: 'Publication', visible: true, mandatory: false },
+  { key: 'status', label: 'Status', canonicalCol: 18, canonicalName: 'Status', group: 'Publication', visible: true, mandatory: false },
+  { key: 'actions', label: 'Actions', canonicalCol: 19, canonicalName: 'Actions', group: 'Controls', visible: true, mandatory: true },
 
   // Non-default / secondary attributes (toggleable via Column Manager or accessible in All Details)
   { key: 'description', label: 'Product Description', canonicalCol: null, canonicalName: 'Product_Description', group: 'Product Master', visible: false, mandatory: false },
@@ -1137,6 +1138,8 @@ export const BulkProductEntryModal = ({
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
   const [draftSessions, setDraftSessions] = useState([]);
   const [isDraftManagerOpen, setIsDraftManagerOpen] = useState(false);
+  const [activeImageMenu, setActiveImageMenu] = useState(null);
+  const [imagePreviewModal, setImagePreviewModal] = useState(null);
   const [isFetchingImages, setIsFetchingImages] = useState(false);
   const pendingChunksRef = useRef(null);
 
@@ -2275,6 +2278,13 @@ export const BulkProductEntryModal = ({
         }
       }
 
+      if (field === 'hexColor') {
+        let cleanHex = String(value || '').trim().toUpperCase();
+        if (cleanHex && !cleanHex.startsWith('#')) cleanHex = '#' + cleanHex;
+        updated.hexColor = cleanHex;
+        updated.rgb = hexToRgbString(cleanHex);
+      }
+
       // Bi-directional MRP & Rupee price / Discount % synchronization
       if (field === 'mrp') {
         const numMrp = Number(value) || 0;
@@ -2354,10 +2364,10 @@ export const BulkProductEntryModal = ({
         if (cleanHex && !cleanHex.startsWith('#')) cleanHex = '#' + cleanHex;
         updated.hexColor = cleanHex;
         updated.rgb = hexToRgbString(cleanHex);
-        const matched = matchBeautyShade(cleanHex);
-        if (!updated._manualShadeEdited || !updated.shade) {
-          updated.shade = matched?.name || '';
-        }
+      }
+
+      if (field === 'name' && !updated._manualShadeEdited) {
+        updated.shade = extractShadeFromProductName(value);
       }
 
       if (field === 'barcode') {
@@ -2592,23 +2602,18 @@ export const BulkProductEntryModal = ({
     setBulkNotice({ type: 'success', text: 'All products marked as verified by Admin.' });
   };
 
-  // Real-Time Color Swatch Interaction Handler (Hex, RGB & Auto Shade Name Generation)
+  // Real-Time Color Swatch Interaction Handler (Hex & RGB only — shade name stays manual or from product name)
   const handleColorSwatchChange = (rowId, newHex) => {
     let cleanHex = String(newHex || '').trim().toUpperCase();
     if (cleanHex && !cleanHex.startsWith('#')) cleanHex = '#' + cleanHex;
     const cleanRgb = hexToRgbString(cleanHex);
-    const matched = matchBeautyShade(cleanHex);
-    const autoShadeName = matched?.name || '';
 
     setRows(prev => prev.map(r => {
       if (r._id !== rowId) return r;
-      // Preserve manually entered shade name only if user explicitly typed a custom one
-      const shouldUpdateShadeName = !r._manualShadeEdited || !r.shade;
       return {
         ...r,
         hexColor: cleanHex,
         rgb: cleanRgb,
-        shade: shouldUpdateShadeName ? autoShadeName : r.shade,
         updatedAt: new Date().toISOString()
       };
     }));
@@ -2676,9 +2681,9 @@ export const BulkProductEntryModal = ({
     }));
   };
 
-  // Google Images Search (Product Name + Category + Variant/Shade)
+  // Google Images Search (Strictly Brand Name + Product Name only)
   const handleSearchGoogleImages = (row) => {
-    const query = [row.brand, row.name, row.category, row.variant || row.shade].filter(Boolean).join(' ');
+    const query = [row.brand, row.name].filter(Boolean).join(' ').trim();
     const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query || 'cosmetics beauty product')}`;
     window.open(searchUrl, '_blank', 'noopener,noreferrer');
   };
@@ -3499,16 +3504,31 @@ export const BulkProductEntryModal = ({
           generalPrice: prices.genP,
           salonPrice: prices.salonP,
           artistPrice: prices.artistP,
-          beauticianPrice: prices.beauticianP
+          beauticianPrice: prices.beauticianP,
+          gst: primaryRow.gst !== '' && primaryRow.gst !== undefined ? Number(primaryRow.gst) : 18,
+          gstPercent: primaryRow.gst !== '' && primaryRow.gst !== undefined ? Number(primaryRow.gst) : 18
         });
       });
 
-      // 3. Save to database
+      // 3. Save to database (or stage as Draft for Admin Approval if Employee)
       let saveRes = null;
+      const isEmp = adminCtx?.currentAuthUser?.role === 'employee';
       if (onSubmitBulk) {
         saveRes = await onSubmitBulk(consolidatedProducts, (p) => setSubmissionProgress(p));
       } else if (ctxSaveBulk) {
         saveRes = await ctxSaveBulk(consolidatedProducts, (p) => setSubmissionProgress(p));
+      } else if (isEmp && typeof adminCtx?.stageEmployeeOperation === 'function') {
+        const draftBatch = consolidatedProducts.map(p => ({ ...p, status: 'draft', isDraftSubmission: true }));
+        const staged = await adminCtx.stageEmployeeOperation({
+          operationType: 'BULK_CREATE_PRODUCTS',
+          module: 'products',
+          entityType: 'product_batch',
+          entityId: `batch_${Date.now()}`,
+          recordTitle: `Bulk Catalog Submission (${consolidatedProducts.length} products)`,
+          oldData: null,
+          newData: draftBatch
+        });
+        saveRes = { success: true, staged: true, count: consolidatedProducts.length, inserted: 0, failed: 0, operation: staged.operation };
       } else {
         saveRes = await chunkedBulkSave(consolidatedProducts, {
           onProgress: (p) => setSubmissionProgress(p),
@@ -3551,7 +3571,9 @@ export const BulkProductEntryModal = ({
 
       setBulkNotice({
         type: failedCount > 0 ? 'warning' : 'success',
-        text: `Successfully saved ${insertedCount} product(s) (${readyRows.length} variant rows) to store catalog. All items are now active on the Products page.`
+        text: saveRes?.staged
+          ? `Submitted ${consolidatedProducts.length} product(s) (${readyRows.length} variant rows) as Draft to the Admin Approval Center. They will reflect in the User App only after Admin verification & approval.`
+          : `Successfully saved ${insertedCount} product(s) (${readyRows.length} variant rows) to store catalog. All items are now active on the Products page.`
       });
 
       // Update submission progress to 100% finished state for premium circular loader
@@ -3770,6 +3792,22 @@ export const BulkProductEntryModal = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (draftInfo?.data?.length) {
+                    const todayStr = new Date().toISOString().slice(0, 10);
+                    exportStagedProductsToExcel(draftInfo.data, {
+                      filename: `Salbeau_Draft_Products_${todayStr}.xlsx`
+                    });
+                  }
+                }}
+                className="px-3 py-1.5 bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Download this saved draft as an Excel file"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Draft Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   refreshDraftSessionsList();
                   setIsDraftManagerOpen(true);
                 }}
@@ -3958,8 +3996,18 @@ export const BulkProductEntryModal = ({
               </div>
             </div>
 
-            {/* Right Action Button: Submit Products */}
+            {/* Right Action Buttons: Download Draft Excel & Submit Products */}
             <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={rows.length === 0}
+                className="px-3.5 py-2 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                title="Download uploaded / draft rows as Excel (.xlsx)"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Draft Excel ({selectedRowIds.size > 0 ? selectedRowIds.size : rows.length})</span>
+              </button>
               <button
                 type="button"
                 onClick={handleSubmitProducts}
@@ -4480,6 +4528,16 @@ export const BulkProductEntryModal = ({
                         <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">BEAUTICIAN PRICE</span>
                       </div>
                       <div className="text-[11px] font-bold text-purple-700">₹ Beautician Rate</div>
+                    </th>
+                  )}
+
+                  {/* Column 16B: GST % */}
+                  {isColVisible('gst') && (
+                    <th className="w-28 min-w-[105px] px-2.5 text-center bg-[#FAF5FF] text-[#581C87]">
+                      <div className="flex items-center justify-center gap-1">
+                        <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">GST %</span>
+                      </div>
+                      <div className="text-[11px] font-bold text-purple-700">Tax Slab</div>
                     </th>
                   )}
 
@@ -5048,13 +5106,10 @@ export const BulkProductEntryModal = ({
                                   setRows(prev => prev.map(r => r._id === row._id ? {
                                     ...r,
                                     shade: shadeObj.name,
-                                    hexColor: shadeObj.hex || r.hexColor,
-                                    rgb: shadeObj.hex ? hexToRgbString(shadeObj.hex) : r.rgb,
-                                    images: shadeObj.image && (!r.images || r.images.length === 0) ? [shadeObj.image] : r.images,
                                     _manualShadeEdited: true,
                                     updatedAt: new Date().toISOString()
                                   } : r));
-                                  setBulkNotice({ type: 'success', text: `Loaded shade details for "${shadeObj.name}"` });
+                                  setBulkNotice({ type: 'success', text: `Updated shade name to "${shadeObj.name}" (HEX preserved)` });
                                 }}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'shade')}
                                 existingProducts={existingProducts}
@@ -5072,22 +5127,43 @@ export const BulkProductEntryModal = ({
                           <td className="min-w-[180px] px-3 py-2 bg-white">
                             {rowHasShades ? (
                               <div className="flex items-center gap-2">
-                                <input
-                                  id={`cell_swatch_${row._id}`}
-                                  type="color"
-                                  value={row.hexColor && row.hexColor.startsWith('#') && row.hexColor.length === 7 ? row.hexColor : '#FFFFFF'}
-                                  onChange={(e) => handleCellChange(row._id, 'hexColor', e.target.value)}
-                                  className="w-8 h-8 rounded-lg border border-slate-300 p-0.5 cursor-pointer bg-white"
-                                  title="Pick HEX color swatch"
-                                />
-                                <input
-                                  type="text"
-                                  value={row.hexColor || ''}
-                                  onChange={(e) => handleCellChange(row._id, 'hexColor', e.target.value)}
-                                  onKeyDown={(e) => handleCellKeyDown(e, row._id, 'hexColor')}
-                                  placeholder="e.g. #D4A373"
-                                  className="w-24 h-8 px-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none uppercase focus:border-pink-500"
-                                />
+                                {(() => {
+                                  const rawH = String(row.hexColor || '').trim().toUpperCase();
+                                  const withHash = rawH && !rawH.startsWith('#') ? '#' + rawH : rawH;
+                                  const previewHex = /^#[0-9A-F]{3}$/.test(withHash)
+                                    ? '#' + withHash.slice(1).split('').map(c => c + c).join('')
+                                    : (/^#[0-9A-F]{6}$/.test(withHash) ? withHash : null);
+                                  const isInvalidHex = Boolean(rawH) && !previewHex;
+                                  return (
+                                    <>
+                                      <div
+                                        className="relative w-8 h-8 rounded-lg border border-slate-300 overflow-hidden shrink-0 shadow-2xs"
+                                        style={{ backgroundColor: previewHex || '#FFFFFF' }}
+                                        title={previewHex ? `Color preview: ${previewHex}` : 'Pick HEX color swatch'}
+                                      >
+                                        <input
+                                          id={`cell_swatch_${row._id}`}
+                                          type="color"
+                                          value={previewHex || '#FFFFFF'}
+                                          onChange={(e) => handleCellChange(row._id, 'hexColor', e.target.value)}
+                                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                                        />
+                                      </div>
+                                      <input
+                                        type="text"
+                                        value={row.hexColor || ''}
+                                        onChange={(e) => handleCellChange(row._id, 'hexColor', e.target.value)}
+                                        onKeyDown={(e) => handleCellKeyDown(e, row._id, 'hexColor')}
+                                        placeholder="e.g. #D4A373"
+                                        className={`w-24 h-8 px-2 bg-white border rounded-lg text-xs font-mono font-bold outline-none uppercase ${
+                                          isInvalidHex
+                                            ? 'border-rose-400 text-rose-700 bg-rose-50/40'
+                                            : 'border-slate-300 text-slate-800 focus:border-pink-500'
+                                        }`}
+                                      />
+                                    </>
+                                  );
+                                })()}
                               </div>
                             ) : (
                               <div className="h-9 px-2.5 py-1.5 bg-slate-100 rounded-lg border border-slate-200 text-xs font-semibold text-slate-400 flex items-center justify-center italic">
@@ -5280,6 +5356,28 @@ export const BulkProductEntryModal = ({
                                 />
                               </div>
                             </div>
+                          </td>
+                        )}
+
+                        {/* Column 16B: GST % */}
+                        {isColVisible('gst') && (
+                          <td className="w-28 min-w-[105px] px-2 py-2 text-center bg-[#FAF5FF]">
+                            <select
+                              id={`cell_gst_${row._id}`}
+                              value={row.gst !== '' && row.gst !== undefined ? String(row.gst) : '18'}
+                              onChange={(e) => handleCellChange(row._id, 'gst', e.target.value === '' ? '' : Number(e.target.value))}
+                              className="w-full h-9 px-2 bg-white border border-purple-200 rounded-lg text-xs font-mono font-bold text-purple-950 outline-none focus:border-purple-600 cursor-pointer"
+                              title="GST Percentage Slab"
+                            >
+                              <option value="0">0%</option>
+                              <option value="5">5%</option>
+                              <option value="12">12%</option>
+                              <option value="18">18%</option>
+                              <option value="28">28%</option>
+                              {![0, 5, 12, 18, 28, ''].includes(row.gst) && !['0', '5', '12', '18', '28', ''].includes(String(row.gst)) && (
+                                <option value={String(row.gst)}>{row.gst}%</option>
+                              )}
+                            </select>
                           </td>
                         )}
 
@@ -6008,21 +6106,64 @@ export const BulkProductEntryModal = ({
                                   </div>
 
                                   <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                                    {(row.images || []).map((imgUrl, imgIdx) => (
-                                      <div key={imgIdx} className="relative w-16 h-16 rounded-xl border border-slate-200 overflow-hidden shrink-0 group bg-white shadow-2xs">
-                                        <img src={imgUrl} alt={`Thumbnail ${imgIdx + 1}`} className="w-full h-full object-cover" />
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setRows(prev => prev.map(r => r._id === row._id ? { ...r, images: r.images.filter((_, i) => i !== imgIdx) } : r));
-                                          }}
-                                          className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                                          title="Delete image"
-                                        >
-                                          <Trash2 className="w-4 h-4" />
-                                        </button>
-                                      </div>
-                                    ))}
+                                    {(row.images || []).map((imgUrl, imgIdx) => {
+                                      const isMenuOpen = activeImageMenu?.rowId === row._id && activeImageMenu?.imgIdx === imgIdx;
+                                      return (
+                                        <div key={imgIdx} className="relative w-20 h-20 rounded-xl border border-slate-200 overflow-hidden shrink-0 group bg-white shadow-2xs">
+                                          <img
+                                            src={imgUrl}
+                                            alt={`Thumbnail ${imgIdx + 1}`}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setActiveImageMenu(isMenuOpen ? null : { rowId: row._id, imgIdx, imgUrl });
+                                            }}
+                                            className="w-full h-full object-cover cursor-pointer"
+                                            title="Click for View / Remove options"
+                                          />
+                                          <div
+                                            className={`absolute inset-0 bg-black/65 flex flex-col items-center justify-center gap-1 p-1 transition-opacity ${
+                                              isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                                            }`}
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActiveImageMenu(null);
+                                                setImagePreviewModal({
+                                                  url: imgUrl,
+                                                  title: `${row.name || 'Product'} — Image ${imgIdx + 1}`,
+                                                  rowId: row._id,
+                                                  imgIdx
+                                                });
+                                              }}
+                                              className="w-full py-1 px-1.5 rounded-md bg-white hover:bg-indigo-50 text-slate-900 text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                                              title="View full image"
+                                            >
+                                              <Eye className="w-3 h-3 text-indigo-600" />
+                                              <span>View</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActiveImageMenu(null);
+                                                setRows(prev => prev.map(r => r._id === row._id ? {
+                                                  ...r,
+                                                  images: (r.images || []).filter((_, i) => i !== imgIdx),
+                                                  productImageUrl: imgIdx === 0 ? ((r.images || [])[1] || '') : r.productImageUrl
+                                                } : r));
+                                              }}
+                                              className="w-full py-1 px-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                                              title="Remove image"
+                                            >
+                                              <Trash2 className="w-3 h-3" />
+                                              <span>Remove</span>
+                                            </button>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -7229,6 +7370,65 @@ export const BulkProductEntryModal = ({
             }
           }}
         />
+
+        {/* Full-Size Product Image Preview Modal */}
+        {imagePreviewModal && (
+          <div
+            className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setImagePreviewModal(null)}
+          >
+            <div
+              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Eye className="w-4 h-4 text-[#D81B60] shrink-0" />
+                  <h4 className="text-sm font-bold text-slate-900 truncate">{imagePreviewModal.title}</h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImagePreviewModal(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="bg-slate-50 p-6 flex items-center justify-center max-h-[70vh]">
+                <img
+                  src={imagePreviewModal.url}
+                  alt={imagePreviewModal.title}
+                  className="max-h-[60vh] w-auto object-contain rounded-xl shadow-sm bg-white"
+                />
+              </div>
+              <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2 bg-white">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const { rowId, imgIdx } = imagePreviewModal;
+                    setRows(prev => prev.map(r => r._id === rowId ? {
+                      ...r,
+                      images: (r.images || []).filter((_, i) => i !== imgIdx),
+                      productImageUrl: imgIdx === 0 ? ((r.images || [])[1] || '') : r.productImageUrl
+                    } : r));
+                    setImagePreviewModal(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Image</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImagePreviewModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

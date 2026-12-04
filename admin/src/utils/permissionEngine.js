@@ -416,25 +416,43 @@ export function hasModuleAccess(permissions, moduleKey, userRole = null) {
  */
 export function isEmployeeUser(user) {
   if (!user) return false;
-  // If explicitly designated root admin, never employee
-  if (user.id === 'admin_root' || user.email === 'admin@salbeau.com') return false;
-
-  // Explicit employee code or flag
-  if (Boolean(user.employeeCode || user.employee_code || user.isEmployee)) return true;
+  const emailLower = String(user.email || '').toLowerCase().trim();
+  // Explicitly designated root/super administrators are never treated as employees
+  if (
+    user.id === 'admin_root' ||
+    emailLower === 'admin@salbeau.com' ||
+    emailLower === 'admin@clobeau.com'
+  ) {
+    return false;
+  }
 
   const roleStr = String(user.role || '').toLowerCase().trim();
   const desigStr = String(user.designation || '').toLowerCase().trim();
   const rolePresetStr = String(user.rolePreset || '').toLowerCase().trim();
 
+  if (['super_admin', 'superadmin', 'admin', 'owner'].includes(roleStr) && !user.employeeCode && !user.employee_code && !user.isEmployee) {
+    return false;
+  }
+
+  // Explicit employee code or flag
+  if (Boolean(user.employeeCode || user.employee_code || user.isEmployee)) return true;
+
   if (['employee', 'staff', 'operations', 'manager', 'associate', 'rider', 'partner'].includes(roleStr)) return true;
   if (['employee', 'staff', 'operations', 'manager', 'associate', 'rider', 'partner'].includes(rolePresetStr)) return true;
 
   // Check designation string
-  if (desigStr && !desigStr.includes('super admin') && !desigStr.includes('administrator') && !desigStr.includes('owner') && desigStr !== 'admin') {
+  if (
+    desigStr &&
+    !desigStr.includes('super admin') &&
+    !desigStr.includes('administrator') &&
+    !desigStr.includes('owner') &&
+    desigStr !== 'admin' &&
+    desigStr !== '(admin)'
+  ) {
     return true;
   }
 
-  return roleStr !== 'admin';
+  return !['admin', 'super_admin', 'superadmin', 'owner'].includes(roleStr);
 }
 
 /**
