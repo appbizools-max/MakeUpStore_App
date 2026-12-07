@@ -181,8 +181,6 @@ export async function optimizeImage(source, profile = 'VERIFICATION_DOC', overri
           if (origW > maxWidth || origH > maxHeight) {
             const fit = calculateAspectRatioFit(origW, origH, maxWidth, maxHeight);
             actions.push({ resize: { width: fit.width, height: fit.height } });
-          } else if (!origW || !origH) {
-            actions.push({ resize: { width: maxWidth } });
           }
 
           const saveFormat = ImageManipulator.SaveFormat?.JPEG || 'jpeg';

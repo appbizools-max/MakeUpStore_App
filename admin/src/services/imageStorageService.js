@@ -46,13 +46,21 @@ export async function uploadOptimizedImage(source, profileType = 'PRODUCT', opti
 
   if (!source) return null;
 
-  // If already an existing persistent CDN/storage URL and not a data URL, return as-is
+  // If already an existing persistent Supabase Storage URL, return as-is
   if (typeof source === 'string' && source.startsWith('http') && !source.includes('localhost') && !source.startsWith('data:')) {
-    // If it's an external URL to be imported and optimized (e.g. from Excel or web search), fetch it
-    if (options.downloadRemote) {
+    const isAlreadySupabaseAsset = source.includes('.supabase.co/storage/v1/object/public/');
+    const shouldCompressRemote = options.downloadRemote !== false && !isAlreadySupabaseAsset;
+    if (shouldCompressRemote) {
       const blob = await fetchImageUrlAsBlob(source);
       if (blob) {
         source = blob;
+      } else {
+        return {
+          url: source,
+          masterUrl: source,
+          variants: {},
+          stats: { savingsPercent: 0, originalSize: 0, optimizedSize: 0 }
+        };
       }
     } else {
       return {

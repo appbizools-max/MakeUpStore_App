@@ -26,7 +26,7 @@ async function fetchWikiImages(queryTerm, limit = 12) {
   const seenUrls = new Set();
   const results = [];
   try {
-    const wikiEndpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(queryTerm)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|mime|thumburl&iiurlwidth=600&format=json&origin=*`;
+    const wikiEndpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(queryTerm)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|mime|thumburl&iiurlwidth=1200&format=json&origin=*`;
     const res = await fetch(wikiEndpoint, { headers: { 'Accept': 'application/json' } });
     if (!res.ok) return [];
 
@@ -41,7 +41,7 @@ async function fetchWikiImages(queryTerm, limit = 12) {
           seenUrls.add(info.thumburl);
           results.push({
             id: `wiki_${page.pageid}`,
-            url: info.url || info.thumburl,
+            url: info.thumburl || info.url,
             thumb: info.thumburl,
             title: (page.title || '').replace(/^File:/i, '').replace(/\.[^/.]+$/, ''),
             source: 'Wikimedia Commons'
