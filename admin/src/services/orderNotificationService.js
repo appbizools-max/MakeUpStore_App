@@ -323,9 +323,24 @@ async function sendFcmPush({ userIdentifier, title, body, data = {} }) {
       return { sent: false, reason: 'no_token' };
     }
 
-    // Deliver via Firebase Cloud Messaging or backend proxy
-    console.log(`[FCM] Push dispatched to token ${fcmToken.slice(0, 10)}... Title: "${title}" Body: "${body}"`);
-    return { sent: true };
+    // Deliver via Supabase Edge Function (send-fcm-push) which holds FCM v1 service-account credentials securely
+    if (typeof supabase?.functions?.invoke === 'function') {
+      const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-fcm-push', {
+        body: {
+          token: fcmToken,
+          title,
+          body,
+          data
+        }
+      });
+      if (fnErr) {
+        console.warn('[sendFcmPush] Edge function send-fcm-push warning:', fnErr.message || fnErr);
+        return { sent: false, reason: 'edge_function_error', error: fnErr.message };
+      }
+      return { sent: true, response: fnData };
+    }
+
+    return { sent: false, reason: 'functions_unavailable' };
   } catch (e) {
     console.warn('[sendFcmPush] Non-blocking push notification error:', e);
     return { sent: false, error: e.message };
