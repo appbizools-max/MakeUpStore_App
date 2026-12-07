@@ -98,15 +98,64 @@ import { STATUS_META, computeOverallOrderStatus } from '../utils/orderStatusEngi
 import { dispatchOrderNotification, isValidStatusTransition } from '../services/orderNotificationService';
 export { STATUS_META, computeOverallOrderStatus };
 
+const parseItemDescriptionFallback = (desc, defaultStatus = 'placed') => {
+  if (!desc || typeof desc !== 'string') return [];
+  const trimmed = desc.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'cosmetics package') return [];
+  return trimmed
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const qtyMatch = part.match(/\(x(\d+)\)\s*$/i);
+      const quantity = qtyMatch ? Math.max(1, Number(qtyMatch[1])) : 1;
+      const withoutQty = qtyMatch ? part.slice(0, qtyMatch.index).trim() : part;
+      const dashIdx = withoutQty.lastIndexOf(' - ');
+      const name = dashIdx > 0 ? withoutQty.slice(0, dashIdx).trim() : withoutQty;
+      const shadeName = dashIdx > 0 ? withoutQty.slice(dashIdx + 3).trim() : '';
+      return {
+        name,
+        shadeName,
+        shade: shadeName ? { name: shadeName } : null,
+        quantity,
+        status: defaultStatus
+      };
+    });
+};
+
 const mapOrderFromDb = (o) => {
   if (!o) return null;
   let rawItems = o.items || [];
-  if (typeof rawItems === 'string') {
-    try { rawItems = JSON.parse(rawItems); } catch (e) { rawItems = []; }
+  let parseDepth = 0;
+  while (typeof rawItems === 'string' && parseDepth < 3) {
+    try { rawItems = JSON.parse(rawItems); } catch (e) { rawItems = []; break; }
+    parseDepth++;
   }
   if (!Array.isArray(rawItems)) rawItems = [];
 
   const dbStatus = (o.status || 'placed').toLowerCase().trim();
+
+  // Parse shipments safely
+  let parsedShipments = {};
+  if (o.shipments) {
+    if (typeof o.shipments === 'object' && !Array.isArray(o.shipments)) {
+      parsedShipments = o.shipments;
+    } else if (Array.isArray(o.shipments) && o.shipments.length > 0 && typeof o.shipments[0] === 'object') {
+      parsedShipments = o.shipments[0];
+    } else if (typeof o.shipments === 'string') {
+      try { parsedShipments = JSON.parse(o.shipments); } catch (e) { parsedShipments = {}; }
+    }
+  }
+
+  if (rawItems.length === 0) {
+    if (Array.isArray(parsedShipments?.items) && parsedShipments.items.length > 0) {
+      rawItems = parsedShipments.items;
+    } else if (Array.isArray(parsedShipments?.orderItems) && parsedShipments.orderItems.length > 0) {
+      rawItems = parsedShipments.orderItems;
+    } else {
+      rawItems = parseItemDescriptionFallback(o.item_description || o.itemDescription, dbStatus);
+    }
+  }
 
   const itemsWithStatus = rawItems.map(item => {
     if (!item) return { status: 'placed', quantity: 1 };
@@ -131,18 +180,6 @@ const mapOrderFromDb = (o) => {
     if (Array.isArray(o.status_history)) parsedHistory = o.status_history;
     else if (typeof o.status_history === 'string') {
       try { parsedHistory = JSON.parse(o.status_history); } catch (e) { parsedHistory = []; }
-    }
-  }
-
-  // Parse shipments safely
-  let parsedShipments = {};
-  if (o.shipments) {
-    if (typeof o.shipments === 'object' && !Array.isArray(o.shipments)) {
-      parsedShipments = o.shipments;
-    } else if (Array.isArray(o.shipments) && o.shipments.length > 0 && typeof o.shipments[0] === 'object') {
-      parsedShipments = o.shipments[0];
-    } else if (typeof o.shipments === 'string') {
-      try { parsedShipments = JSON.parse(o.shipments); } catch (e) { parsedShipments = {}; }
     }
   }
 
@@ -988,7 +1025,37 @@ export const AdminProvider = ({ children }) => {
       ]);
 
       if (ordersRes && Array.isArray(ordersRes.data) && !ordersRes._fetchFailed) {
-        const mappedOrders = ordersRes.data.map(mapOrderFromDb);
+        let mappedOrders = ordersRes.data.map(mapOrderFromDb);
+        const missingItemOrderIds = mappedOrders.filter(o => !Array.isArray(o.items) || o.items.length === 0).map(o => o.id);
+        if (missingItemOrderIds.length > 0) {
+          try {
+            const histRes = await safeDbFetch(
+              adminClient.from('order_items_history').select('*').in('order_id', missingItemOrderIds)
+            );
+            if (histRes?.data && Array.isArray(histRes.data) && histRes.data.length > 0) {
+              const byOrder = new Map();
+              histRes.data.forEach(row => {
+                if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
+                byOrder.get(row.order_id).push({
+                  productId: row.product_id,
+                  name: row.product_name || 'Cosmetic Item',
+                  brandName: row.brand_name || '',
+                  shadeName: row.shade_name || '',
+                  shade: row.shade_name ? { name: row.shade_name } : null,
+                  sku: row.sku || '',
+                  quantity: Number(row.quantity || 1),
+                  unitPrice: Number(row.unit_price || 0),
+                  status: 'placed'
+                });
+              });
+              mappedOrders = mappedOrders.map(o =>
+                (!o.items || o.items.length === 0) && byOrder.has(o.id)
+                  ? { ...o, items: byOrder.get(o.id) }
+                  : o
+              );
+            }
+          } catch (_) { }
+        }
         setOrders(mappedOrders);
         setCachedData('salbeau_admin_cache_orders', mappedOrders);
       }

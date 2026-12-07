@@ -1083,33 +1083,34 @@ export const OrderManagementTable = ({
                           <div className="space-y-2.5">
                             {displayedItems.map((item, itIdx) => {
                               const prod = item.product || {};
-                              const rawName = prod.name || item.name || 'Cosmetic Item';
-                              const itemPid = prod.id || item.productId || item.id;
+                              const rawName = String(prod.name || item.name || item.product_name || 'Cosmetic Item').trim();
+                              const itemPid = prod.id || item.productId || item.product_id || item.id;
                               const itemBarcode = prod.barcode || item.barcode;
                               const itemSku = prod.sku || item.sku;
                               const catalogProd = catalogProducts.find(cp =>
                                 (itemPid && cp.id === itemPid) ||
                                 (itemBarcode && cp.barcode === itemBarcode) ||
                                 (itemSku && cp.sku === itemSku) ||
-                                (rawName && String(cp.name || '').toLowerCase() === String(rawName).toLowerCase())
+                                (rawName && rawName !== 'Cosmetic Item' && String(cp.name || '').trim().toLowerCase() === rawName.toLowerCase())
                               );
                               const pName = rawName !== 'Cosmetic Item' ? rawName : (catalogProd?.name || rawName);
-                              const shadeName = item.shade?.name || item.shade?.color_name || item.shadeName || catalogProd?.shade || '';
+                              const shadeObj = (item.shade && typeof item.shade === 'object') ? item.shade : null;
+                              const shadeName = shadeObj?.name || shadeObj?.color_name || (typeof item.shade === 'string' ? item.shade : '') || item.shadeName || item.shade_name || catalogProd?.shade || '';
                               const matchedShade = shadeName && Array.isArray(catalogProd?.shades)
-                                ? catalogProd.shades.find(s => String(s.name || s.color_name || '').toLowerCase() === String(shadeName).toLowerCase())
+                                ? catalogProd.shades.find(s => String(s.name || s.color_name || '').trim().toLowerCase() === String(shadeName).trim().toLowerCase())
                                 : null;
-                              const shadeHex = item.shade?.hex || item.shade?.hexColor || item.hexColor || matchedShade?.hex || matchedShade?.hexColor || catalogProd?.hexColor || '';
+                              const shadeHex = shadeObj?.hex || shadeObj?.hexColor || item.hexColor || matchedShade?.hex || matchedShade?.hexColor || catalogProd?.hexColor || '';
                               const img =
-                                item.shade?.image ||
+                                shadeObj?.image ||
                                 matchedShade?.image ||
                                 prod.image ||
                                 item.image ||
                                 (Array.isArray(prod.images) ? prod.images[0] : null) ||
                                 catalogProd?.image ||
                                 (Array.isArray(catalogProd?.images) ? catalogProd.images[0] : null);
-                              const sizeStr = item.size || prod.size || catalogProd?.size || '';
-                              const brandStr = prod.brandName || prod.brand || catalogProd?.brandName || '';
-                              const skuOrBarcode = itemBarcode || itemSku || catalogProd?.barcode || catalogProd?.sku || '';
+                              const sizeStr = item.size || prod.size || prod.size_value || catalogProd?.size || (catalogProd?.size_value ? `${catalogProd.size_value}${catalogProd.size_unit || ''}` : '');
+                              const brandStr = prod.brandName || prod.brand || item.brandName || item.brand_name || catalogProd?.brandName || '';
+                              const skuOrBarcode = itemBarcode || itemSku || matchedShade?.sku || matchedShade?.barcode || catalogProd?.barcode || catalogProd?.sku || '';
                               const descStr = prod.description || item.description || catalogProd?.description || '';
 
                               return (

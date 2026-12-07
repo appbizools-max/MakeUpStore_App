@@ -93,8 +93,8 @@ const MainShell = () => {
       supabaseAnonKey: SUPABASE_ANON_KEY,
       supabaseClient: supabase,
       storage: AsyncStorage,
-      retries: 1,
-      timeoutMs: 6000
+      retries: 0,
+      timeoutMs: 3000
     });
     setStartupHealth({
       status: res.canStart ? 'ready' : 'blocked',
@@ -104,7 +104,7 @@ const MainShell = () => {
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setFontTimeoutPassed(true), 2500);
+    const t = setTimeout(() => setFontTimeoutPassed(true), 1200);
     return () => clearTimeout(t);
   }, []);
 

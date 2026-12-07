@@ -833,7 +833,7 @@ export const AppProvider = ({ children }) => {
         ]);
         const [savedAuth, savedProfile, savedStaff, savedLastScreen, savedNavHistory] = await Promise.race([
           readSessions,
-          new Promise(resolve => setTimeout(() => resolve([null, null, null, null, null]), 2500))
+          new Promise(resolve => setTimeout(() => resolve([null, null, null, null, null]), 1200))
         ]);
 
         const RESTORABLE_CUSTOMER_SCREENS = new Set([

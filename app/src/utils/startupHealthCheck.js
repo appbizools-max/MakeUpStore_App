@@ -106,11 +106,14 @@ export async function runStartupHealthCheck({
     }
   }
 
-  // 3. CRITICAL: Backend Auth Health Endpoint (with controlled retry)
+  // Run network checks (3, 4, 5, 6) in parallel so startup is never delayed sequentially
   let networkUnavailable = false;
-  if (!fetchFn || !hasValidUrl) {
-    record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, 'Network fetch or backend URL unavailable');
-  } else {
+
+  const checkAuthHealth = async () => {
+    if (!fetchFn || !hasValidUrl) {
+      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, 'Network fetch or backend URL unavailable');
+      return;
+    }
     let lastAuthErr = null;
     let authOk = false;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -135,15 +138,16 @@ export async function runStartupHealthCheck({
       record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.PASS, 'Supabase Auth endpoint reachable');
     } else {
       const msg = lastAuthErr?.message || 'Backend auth health check failed';
-      networkUnavailable = isNetworkFailureMessage(msg);
-      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, msg, { networkUnavailable });
+      if (isNetworkFailureMessage(msg)) networkUnavailable = true;
+      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, msg, { networkUnavailable: isNetworkFailureMessage(msg) });
     }
-  }
+  };
 
-  // 4. CRITICAL: Database Connectivity
-  if (!supabaseClient || typeof supabaseClient.from !== 'function') {
-    record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, 'Supabase client not initialized');
-  } else {
+  const checkDbConnectivity = async () => {
+    if (!supabaseClient || typeof supabaseClient.from !== 'function') {
+      record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, 'Supabase client not initialized');
+      return;
+    }
     let dbOk = false;
     let lastDbErr = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -166,16 +170,16 @@ export async function runStartupHealthCheck({
     } else {
       const msg = lastDbErr?.message || 'Database connectivity failed';
       if (isNetworkFailureMessage(msg)) networkUnavailable = true;
-      record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, msg, { networkUnavailable });
+      record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, msg, { networkUnavailable: isNetworkFailureMessage(msg) });
     }
-  }
+  };
 
-  // 5. REQUIRED: Catalog Read Check (Non-fatal warning if temporary network issue)
-  if (supabaseClient && typeof supabaseClient.from === 'function') {
+  const checkCatalogApi = async () => {
+    if (!supabaseClient || typeof supabaseClient.from !== 'function') return;
     try {
       const { error } = await withTimeout(
         () => supabaseClient.from('products').select('id').limit(1),
-        timeoutMs
+        Math.min(timeoutMs, 2500)
       );
       if (!error) {
         record('catalog_api', 'Product Catalog API', CHECK_TIER.REQUIRED, 'features/home', CHECK_STATUS.PASS, 'Catalog endpoint responsive');
@@ -185,23 +189,31 @@ export async function runStartupHealthCheck({
     } catch (err) {
       record('catalog_api', 'Product Catalog API', CHECK_TIER.REQUIRED, 'features/home', CHECK_STATUS.WARNING, err?.message || 'Catalog check timed out');
     }
-  }
+  };
 
-  // 6. OPTIONAL: Push Notifications / Storage (Never blocks app startup)
-  if (supabaseClient?.storage && typeof supabaseClient.storage.listBuckets === 'function') {
-    try {
-      const { error } = await withTimeout(() => supabaseClient.storage.listBuckets(), 4000);
-      if (!error) {
-        record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.PASS, 'Storage service reachable');
-      } else {
-        record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.WARNING, error.message || 'Storage limited');
+  const checkMediaStorage = async () => {
+    if (supabaseClient?.storage && typeof supabaseClient.storage.listBuckets === 'function') {
+      try {
+        const { error } = await withTimeout(() => supabaseClient.storage.listBuckets(), 2500);
+        if (!error) {
+          record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.PASS, 'Storage service reachable');
+        } else {
+          record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.WARNING, error.message || 'Storage limited');
+        }
+      } catch (err) {
+        record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.WARNING, err?.message || 'Storage check skipped');
       }
-    } catch (err) {
-      record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.WARNING, err?.message || 'Storage check skipped');
+    } else {
+      record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.NOT_CONFIGURED, 'Storage check not applicable in current runtime');
     }
-  } else {
-    record('media_storage', 'Media Storage Service', CHECK_TIER.OPTIONAL, 'utils/imageOptimizer', CHECK_STATUS.NOT_CONFIGURED, 'Storage check not applicable in current runtime');
-  }
+  };
+
+  await Promise.all([
+    checkAuthHealth(),
+    checkDbConnectivity(),
+    checkCatalogApi(),
+    checkMediaStorage()
+  ]);
 
   const criticalFailures = checks.filter(c => c.tier === CHECK_TIER.CRITICAL && c.status === CHECK_STATUS.FAILED);
   const warnings = checks.filter(c => c.status === CHECK_STATUS.WARNING);
