@@ -101,6 +101,11 @@ import {
   hexToRgbString,
   rgbToHex
 } from '../../services/productEngineService';
+import {
+  SIZE_UNIT_GROUPS,
+  parseSizeWeight,
+  formatSizeWeight
+} from '../../utils/sizeWeightUtils';
 
 export default function AddNewProductPage({
   onNavigateBack,
@@ -158,6 +163,9 @@ export default function AddNewProductPage({
     hexColor: '',
     rgb: '',
     size: '',
+    sizeValue: '',
+    sizeUnit: '',
+    customSizeUnit: '',
     gstPercent: '',
     netQty: '',
     categoryAttributes: {},
@@ -473,10 +481,22 @@ export default function AddNewProductPage({
         benefits: Array.isArray(editingProduct.benefits) ? editingProduct.benefits : [],
         highlights: Array.isArray(editingProduct.highlights) ? editingProduct.highlights : [],
         variantType: editingProduct.variantType || editingProduct.additionalInfo?.variantType || 'Standard',
-        shadeName: editingProduct.shadeName || editingProduct.shades?.[0]?.name || '',
-        hexColor: editingProduct.hexColor || editingProduct.shades?.[0]?.hexColor || '',
-        rgb: editingProduct.rgb || hexToRgbString(editingProduct.hexColor || editingProduct.shades?.[0]?.hexColor || ''),
-        size: editingProduct.size || editingProduct.specifications?.size || editingProduct.additionalInfo?.size || '',
+        shadeName: editingProduct.shadeName || editingProduct.shade || editingProduct.shades?.[0]?.name || '',
+        hexColor: editingProduct.hexColor || editingProduct.additionalInfo?.hexColor || editingProduct.shades?.[0]?.hexColor || editingProduct.shades?.[0]?.hex || '',
+        rgb: editingProduct.rgb || hexToRgbString(editingProduct.hexColor || editingProduct.shades?.[0]?.hexColor || editingProduct.shades?.[0]?.hex || ''),
+        ...(() => {
+          const rawSz = editingProduct.size || editingProduct.volume || editingProduct.specifications?.size || editingProduct.additionalInfo?.size || editingProduct.netQty || '';
+          const parsed = parseSizeWeight(rawSz);
+          const sv = editingProduct.size_value ?? editingProduct.sizeValue ?? editingProduct.additionalInfo?.size_value ?? parsed.size_value ?? '';
+          const su = editingProduct.size_unit ?? editingProduct.sizeUnit ?? editingProduct.additionalInfo?.size_unit ?? parsed.size_unit ?? '';
+          const csu = editingProduct.custom_size_unit ?? editingProduct.customSizeUnit ?? editingProduct.additionalInfo?.custom_size_unit ?? parsed.custom_size_unit ?? '';
+          return {
+            size: rawSz || formatSizeWeight({ size_value: sv, size_unit: su, custom_size_unit: csu }),
+            sizeValue: String(sv || ''),
+            sizeUnit: String(su || ''),
+            customSizeUnit: String(csu || '')
+          };
+        })(),
         gstPercent: String(editingProduct.gst ?? editingProduct.gst_percent ?? editingProduct.specifications?.gst ?? editingProduct.additionalInfo?.gst ?? '18'),
         netQty: editingProduct.net_qty || editingProduct.netQty || editingProduct.specifications?.netQty || editingProduct.additionalInfo?.netQty || '',
         categoryAttributes: editingProduct.categoryAttributes || editingProduct.additionalInfo?.categoryAttributes || {},
@@ -1393,43 +1413,67 @@ export default function AddNewProductPage({
       b2cEnabled: (formData.channelVisibility || 'both') !== 'b2b',
       purchaseOptions: Array.isArray(formData.purchaseOptions) ? formData.purchaseOptions : [],
       shades: sanitizedShades,
-      size: formData.size ? formData.size.trim() : undefined,
-      gst: Number(formData.gstPercent) || 18,
-      net_qty: formData.netQty ? formData.netQty.trim() : undefined,
-      variantType: formData.variantType || 'Standard',
-      searchKeywords: formData.searchKeywords || [],
-      searchAliases: formData.searchAliases || [],
-      keyPoints: formData.keyPoints || [],
-      benefits: formData.benefits || [],
-      highlights: formData.highlights || [],
-      specifications: {
-        ...(formData.specifications || {}),
-        ...(formData.categoryAttributes || {}),
-        size: formData.size ? formData.size.trim() : undefined,
-        netQty: formData.netQty ? formData.netQty.trim() : undefined,
-        gst: formData.gstPercent || '18',
-        variantType: formData.variantType || 'Standard',
-        shadeName: shadeApplicable && formData.shadeName ? formData.shadeName : undefined,
-        hexColor: shadeApplicable && formData.hexColor ? formData.hexColor : undefined,
-        rgb: shadeApplicable && formData.rgb ? formData.rgb : undefined
-      },
-      additionalInfo: {
-        ...(formData.additionalInfo || {}),
-        size: formData.size ? formData.size.trim() : undefined,
-        netQty: formData.netQty ? formData.netQty.trim() : undefined,
-        gst: formData.gstPercent || '18',
-        variantType: formData.variantType || 'Standard',
-        categoryAttributes: formData.categoryAttributes || {},
-        shadeName: shadeApplicable && formData.shadeName ? formData.shadeName : null,
-        hexColor: shadeApplicable && formData.hexColor ? formData.hexColor : null,
-        rgb: shadeApplicable && formData.rgb ? formData.rgb : null,
-        status: finalStatus,
-        isParentProduct: Boolean(isParentProduct || childProducts.length > 0),
-        isFeatured: Boolean(formData.isFeatured),
-        isTrending: Boolean(formData.isTrending),
-        isRecommended: Boolean(formData.isRecommended),
-        showInNewArrivals: formData.showInNewArrivals !== false
-      },
+      ...(() => {
+        const resolvedSizeStr = formatSizeWeight({
+          size_value: formData.sizeValue,
+          size_unit: formData.sizeUnit,
+          custom_size_unit: formData.customSizeUnit,
+          size: formData.size
+        }) || (formData.size ? formData.size.trim() : '');
+        const cleanHex = formData.hexColor ? formData.hexColor.trim().toUpperCase() : '';
+        const cleanRgb = cleanHex ? (formData.rgb || hexToRgbString(cleanHex)) : '';
+        return {
+          size: resolvedSizeStr || undefined,
+          size_value: formData.sizeValue || '',
+          size_unit: formData.sizeUnit || '',
+          custom_size_unit: formData.customSizeUnit || '',
+          hexColor: cleanHex || undefined,
+          rgb: cleanRgb || undefined,
+          gst: Number(formData.gstPercent) || 18,
+          net_qty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+          variantType: formData.variantType || 'Standard',
+          searchKeywords: formData.searchKeywords || [],
+          searchAliases: formData.searchAliases || [],
+          keyPoints: formData.keyPoints || [],
+          benefits: formData.benefits || [],
+          highlights: formData.highlights || [],
+          specifications: {
+            ...(formData.specifications || {}),
+            ...(formData.categoryAttributes || {}),
+            size: resolvedSizeStr || undefined,
+            size_value: formData.sizeValue || undefined,
+            size_unit: formData.sizeUnit || undefined,
+            custom_size_unit: formData.customSizeUnit || undefined,
+            netQty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+            gst: formData.gstPercent || '18',
+            variantType: formData.variantType || 'Standard',
+            shadeName: formData.shadeName ? formData.shadeName : undefined,
+            hexColor: cleanHex || undefined,
+            rgb: cleanRgb || undefined
+          },
+          additionalInfo: {
+            ...(formData.additionalInfo || {}),
+            size: resolvedSizeStr || undefined,
+            size_value: formData.sizeValue || undefined,
+            size_unit: formData.sizeUnit || undefined,
+            custom_size_unit: formData.customSizeUnit || undefined,
+            netQty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+            gst: formData.gstPercent || '18',
+            variantType: formData.variantType || 'Standard',
+            categoryAttributes: formData.categoryAttributes || {},
+            shadeName: formData.shadeName ? formData.shadeName : null,
+            hexColor: cleanHex || null,
+            hex_color: cleanHex || null,
+            rgb: cleanRgb || null,
+            status: finalStatus,
+            isParentProduct: Boolean(isParentProduct || childProducts.length > 0),
+            isFeatured: Boolean(formData.isFeatured),
+            isTrending: Boolean(formData.isTrending),
+            isRecommended: Boolean(formData.isRecommended),
+            showInNewArrivals: formData.showInNewArrivals !== false
+          }
+        };
+      })(),
       discountPercentages: {
         general: Number(roleDiscounts.general) || 0,
         salon: Number(roleDiscounts.salon) || 0,
@@ -1923,6 +1967,170 @@ export default function AddNewProductPage({
                     valueKey="name"
                     disabled={!formData.category}
                   />
+                </div>
+              </div>
+
+              {/* ALWAYS VISIBLE: Product Volume / Size, Unit & Hex Color Code */}
+              <div className="mt-4 p-4 rounded-2xl bg-[#FFFBFD] border border-pink-100 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles size={15} className="text-[#E11D48]" />
+                    <span className="text-xs font-extrabold text-gray-900">
+                      Product Volume / Size &amp; Hex Color Code
+                    </span>
+                  </div>
+                  {(formData.sizeValue || formData.size) && (
+                    <span className="text-[11px] font-bold text-[#E11D48] bg-pink-50 border border-pink-200 px-2 py-0.5 rounded-full">
+                      {formatSizeWeight({
+                        size_value: formData.sizeValue,
+                        size_unit: formData.sizeUnit,
+                        custom_size_unit: formData.customSizeUnit,
+                        size: formData.size
+                      }) || formData.size}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {/* Product Volume / Size Value */}
+                  <div>
+                    <label className="block text-gray-800 font-bold mb-1 text-[11px]">
+                      Product Volume / Size
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 50, 100, 30"
+                      value={formData.sizeValue}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData(prev => {
+                          const nextSize = formatSizeWeight({
+                            size_value: val,
+                            size_unit: prev.sizeUnit,
+                            custom_size_unit: prev.customSizeUnit
+                          });
+                          return { ...prev, sizeValue: val, size: nextSize || val };
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  {/* Volume / Size Unit */}
+                  <div>
+                    <label className="block text-gray-800 font-bold mb-1 text-[11px]">
+                      Volume / Size Unit
+                    </label>
+                    <select
+                      value={formData.sizeUnit}
+                      onChange={(e) => {
+                        const unitVal = e.target.value;
+                        setFormData(prev => {
+                          const nextSize = formatSizeWeight({
+                            size_value: prev.sizeValue,
+                            size_unit: unitVal,
+                            custom_size_unit: prev.customSizeUnit
+                          });
+                          return { ...prev, sizeUnit: unitVal, size: nextSize || prev.size };
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48] cursor-pointer"
+                    >
+                      <option value="">Select Unit...</option>
+                      {SIZE_UNIT_GROUPS.map(grp => (
+                        <optgroup key={grp.label} label={grp.label}>
+                          {grp.units.map(u => (
+                            <option key={u} value={u}>{u}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                      <option value="custom">Custom Unit</option>
+                    </select>
+                    {formData.sizeUnit === 'custom' && (
+                      <input
+                        type="text"
+                        placeholder="Custom unit (e.g. drops)"
+                        value={formData.customSizeUnit}
+                        onChange={(e) => {
+                          const cu = e.target.value;
+                          setFormData(prev => ({
+                            ...prev,
+                            customSizeUnit: cu,
+                            size: formatSizeWeight({
+                              size_value: prev.sizeValue,
+                              size_unit: 'custom',
+                              custom_size_unit: cu
+                            })
+                          }));
+                        }}
+                        className="mt-1.5 w-full px-3 py-1.5 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none"
+                      />
+                    )}
+                  </div>
+
+                  {/* Hex Color Code (Color Picker + Manual Input) */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-gray-800 font-bold mb-1 text-[11px]">
+                      Hex Color Code (e.g. #FF5733, #FFFFFF)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {(() => {
+                        const rawH = String(formData.hexColor || '').trim().toUpperCase();
+                        const withHash = rawH && !rawH.startsWith('#') ? '#' + rawH : rawH;
+                        const expandHex = /^#[0-9A-F]{3}$/.test(withHash)
+                          ? '#' + withHash.slice(1).split('').map(c => c + c).join('')
+                          : (/^#[0-9A-F]{6}$/.test(withHash) ? withHash : null);
+                        return (
+                          <div
+                            className="relative w-9 h-9 rounded-lg border border-pink-200 overflow-hidden shrink-0 shadow-2xs"
+                            style={{ backgroundColor: expandHex || '#FFFFFF' }}
+                            title={expandHex ? `Color preview: ${expandHex}` : 'Pick or enter HEX color'}
+                          >
+                            <input
+                              type="color"
+                              value={expandHex || '#FFFFFF'}
+                              onInput={(e) => {
+                                let val = e.target.value.toUpperCase();
+                                if (val && !val.startsWith('#')) val = '#' + val;
+                                setFormData(prev => ({ ...prev, hexColor: val, rgb: hexToRgbString(val) }));
+                              }}
+                              onChange={(e) => {
+                                let val = e.target.value.toUpperCase();
+                                if (val && !val.startsWith('#')) val = '#' + val;
+                                setFormData(prev => ({ ...prev, hexColor: val, rgb: hexToRgbString(val) }));
+                              }}
+                              className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                            />
+                          </div>
+                        );
+                      })()}
+                      <input
+                        type="text"
+                        placeholder="e.g. #FF5733 or #FFFFFF"
+                        value={formData.hexColor}
+                        onChange={(e) => {
+                          let val = e.target.value.trim().toUpperCase();
+                          if (val && !val.startsWith('#')) val = '#' + val;
+                          setFormData(prev => ({
+                            ...prev,
+                            hexColor: val,
+                            rgb: val ? hexToRgbString(val) : ''
+                          }));
+                        }}
+                        className="flex-1 px-3 py-2 rounded-xl border border-pink-200 bg-white font-mono font-bold text-gray-900 text-xs outline-none focus:border-[#E11D48]"
+                      />
+                      {formData.hexColor && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, hexColor: '', rgb: '' }))}
+                          className="px-2.5 py-2 rounded-xl border border-gray-200 text-gray-500 hover:text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer"
+                          title="Clear HEX"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2538,22 +2746,40 @@ export default function AddNewProductPage({
                   <label className="block text-gray-800 font-bold mb-1.5 text-xs">
                     GST Rate (%) <span className="text-[#E11D48]">*</span>
                   </label>
-                  <div className="relative">
-                    <select
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <select
+                        value={['0', '5', '12', '18', '28'].includes(String(formData.gstPercent)) ? String(formData.gstPercent) : ''}
+                        onChange={(e) => setFormData(prev => ({ ...prev, gstPercent: e.target.value }))}
+                        className={`w-full px-3 py-2.5 rounded-xl border border-pink-100 bg-white ${formData.gstPercent !== '' ? 'font-bold text-gray-900' : 'font-normal text-gray-400'} text-xs outline-none focus:border-[#E11D48] focus:ring-2 focus:ring-[#E11D48]/15 appearance-none cursor-pointer`}
+                      >
+                        <option value="" disabled className="text-gray-400 font-normal">Select Slab...</option>
+                        <option value="18" className="text-gray-900 font-medium">18% (Standard Beauty &amp; Cosmetics GST)</option>
+                        <option value="12" className="text-gray-900 font-medium">12% (Ayurvedic / Specialized Skincare)</option>
+                        <option value="5" className="text-gray-900 font-medium">5% (Essential Healthcare / Herbal)</option>
+                        <option value="28" className="text-gray-900 font-medium">28% (Luxury / Premium Fragrance)</option>
+                        <option value="0" className="text-gray-900 font-medium">0% (Nil / Exempted)</option>
+                      </select>
+                      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                    </div>
+                    <input
+                      type="number"
+                      min="0"
+                      max="28"
+                      step="0.5"
+                      placeholder="%"
                       value={formData.gstPercent}
-                      onChange={(e) => setFormData(prev => ({ ...prev, gstPercent: e.target.value }))}
-                      className={`w-full px-3 py-2.5 rounded-xl border border-pink-100 bg-white ${formData.gstPercent ? 'font-bold text-gray-900' : 'font-normal text-gray-400'} text-xs outline-none focus:border-[#E11D48] focus:ring-2 focus:ring-[#E11D48]/15 appearance-none cursor-pointer`}
-                    >
-                      <option value="" disabled className="text-gray-400 font-normal">Select GST Rate...</option>
-                      <option value="18" className="text-gray-900 font-medium">18% (Standard Beauty &amp; Cosmetics GST)</option>
-                      <option value="12" className="text-gray-900 font-medium">12% (Ayurvedic / Specialized Skincare)</option>
-                      <option value="5" className="text-gray-900 font-medium">5% (Essential Healthcare / Herbal)</option>
-                      <option value="28" className="text-gray-900 font-medium">28% (Luxury / Premium Fragrance)</option>
-                      <option value="0" className="text-gray-900 font-medium">0% (Nil / Exempted)</option>
-                    </select>
-                    <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '' || (Number(raw) >= 0 && Number(raw) <= 28)) {
+                          setFormData(prev => ({ ...prev, gstPercent: raw }));
+                        }
+                      }}
+                      className="w-20 px-2.5 py-2.5 rounded-xl border border-pink-100 bg-white font-mono font-bold text-gray-900 text-xs text-center outline-none focus:border-[#E11D48]"
+                      title="Manual GST % (0 - 28%)"
+                    />
                   </div>
-                  <span className="text-[10px] text-gray-400 mt-1 block">Standard beauty products fall under 18%</span>
+                  <span className="text-[10px] text-gray-400 mt-1 block">Select slab or type manual GST % (0–28%)</span>
                 </div>
 
                 <div>
@@ -2570,6 +2796,70 @@ export default function AddNewProductPage({
                   <span className="text-[10px] text-gray-400 mt-1 block">Units or volume per retail package</span>
                 </div>
               </div>
+
+              {/* Live Included GST Breakdown (MRP Already Includes GST — Editable) */}
+              {(() => {
+                const gstRate = Number(formData.gstPercent || 0);
+                const inclusiveMrp = Number(formData.mrp || 0);
+                const gstAmount = formData.gstAmount !== undefined && formData.gstAmount !== ''
+                  ? Number(formData.gstAmount)
+                  : (inclusiveMrp > 0 ? Number((inclusiveMrp - (inclusiveMrp / (1 + gstRate / 100))).toFixed(2)) : 0);
+                const baseExclGst = inclusiveMrp > 0 ? Number((inclusiveMrp - gstAmount).toFixed(2)) : 0;
+                const finalMrp = formData.finalMrp !== undefined && formData.finalMrp !== ''
+                  ? Number(formData.finalMrp)
+                  : inclusiveMrp;
+                return (
+                  <div className="p-3.5 rounded-xl bg-[#FFF5F8] border border-pink-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-gray-500 block mb-1">Base Value (Excl. GST)</span>
+                      <span className="font-black text-gray-900">₹{baseExclGst.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-gray-500 block mb-1">GST Rate (Included)</span>
+                      <span className="font-black text-[#E11D48]">{gstRate}%</span>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-gray-500 block mb-1">Included GST Amt (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.gstAmount !== undefined ? formData.gstAmount : (inclusiveMrp > 0 ? gstAmount : '')}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const amt = raw === '' ? '' : Math.max(0, Number(raw) || 0);
+                          setFormData(prev => {
+                            const b = Number(prev.mrp) || 0;
+                            const excl = Math.max(0.01, b - Number(amt || 0));
+                            const derivedG = amt !== '' && b > 0 ? String(Number(((amt / excl) * 100).toFixed(2))) : prev.gstPercent;
+                            return { ...prev, gstAmount: raw, finalMrp: b > 0 ? String(b) : prev.finalMrp, gstPercent: derivedG };
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-purple-200 bg-white font-mono font-bold text-purple-800 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-gray-500 block mb-1">Final MRP (₹ Incl. GST)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.finalMrp !== undefined ? formData.finalMrp : (inclusiveMrp > 0 ? finalMrp : '')}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const fin = raw === '' ? '' : Math.max(0, Number(raw) || 0);
+                          setFormData(prev => {
+                            const g = Number(prev.gstPercent || 0);
+                            const amt = fin !== '' ? Number((fin - (fin / (1 + g / 100))).toFixed(2)) : prev.gstAmount;
+                            return { ...prev, finalMrp: raw, gstAmount: amt !== undefined ? String(amt) : '' };
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white font-mono font-black text-emerald-700 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* CARD 6: 4-ROLE PRICING & QUANTITY DISCOUNT MATRIX */}

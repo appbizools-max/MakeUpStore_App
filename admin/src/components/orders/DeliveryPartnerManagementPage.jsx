@@ -53,6 +53,9 @@ export default function DeliveryPartnerManagementPage() {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'ongoing' | 'delivered' | 'pending'
   const [paymentFilter, setPaymentFilter] = useState('all'); // 'all' | 'cash' | 'upi'
   const [selectedBranch, setSelectedBranch] = useState('all');
+  const [timingModalOrder, setTimingModalOrder] = useState(null);
+  const [timingForm, setTimingForm] = useState({ processingAt: '', startedAt: '', deliveredAt: '' });
+  const [isSavingTimings, setIsSavingTimings] = useState(false);
 
   // Live Store UPI & Rider Payment Credentials Modal
   const [isUpiQrModalOpen, setIsUpiQrModalOpen] = useState(false);
@@ -268,6 +271,77 @@ export default function DeliveryPartnerManagementPage() {
       console.warn('Error confirming payment with admin:', e);
     } finally {
       setIsReconciling(false);
+    }
+  };
+
+  const toLocalDateTimeInput = (isoVal) => {
+    if (!isoVal) return '';
+    const d = new Date(isoVal);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openTimingModal = (order) => {
+    const ship = order?.shipments || {};
+    const hist = Array.isArray(order?.statusHistory) ? order.statusHistory : [];
+    const findHist = (sts) => hist.find(h => sts.includes(String(h.status || '').toLowerCase()))?.timestamp;
+    const procIso = ship.processingAt || ship.packedAt || findHist(['processing', 'packed', 'ready_to_dispatch']);
+    const startIso = ship.startedAt || ship.deliveryStartedAt || ship.dispatchedAt || findHist(['out_for_delivery', 'in_transit']);
+    const delivIso = ship.deliveredAt || ship.deliveryTime || findHist(['delivered', 'completed']) || ship.adminConfirmedAt;
+
+    setTimingForm({
+      processingAt: toLocalDateTimeInput(procIso),
+      startedAt: toLocalDateTimeInput(startIso),
+      deliveredAt: toLocalDateTimeInput(delivIso)
+    });
+    setTimingModalOrder(order);
+  };
+
+  const handleSaveDeliveryTimings = async (e) => {
+    e.preventDefault();
+    if (!timingModalOrder) return;
+    setIsSavingTimings(true);
+    try {
+      const client = supabaseAdmin || supabase;
+      const ship = timingModalOrder.shipments || {};
+      const procIso = timingForm.processingAt ? new Date(timingForm.processingAt).toISOString() : (ship.processingAt || null);
+      const startIso = timingForm.startedAt ? new Date(timingForm.startedAt).toISOString() : (ship.startedAt || null);
+      const delivIso = timingForm.deliveredAt ? new Date(timingForm.deliveredAt).toISOString() : (ship.deliveredAt || null);
+
+      let durationMins = ship.deliveryDurationMinutes || null;
+      if (startIso && delivIso) {
+        const diff = Math.round((new Date(delivIso).getTime() - new Date(startIso).getTime()) / 60000);
+        if (Number.isFinite(diff) && diff >= 0) durationMins = Math.max(1, diff);
+      }
+
+      const updatedShip = {
+        ...ship,
+        processingAt: procIso,
+        startedAt: startIso,
+        deliveryStartedAt: startIso,
+        deliveredAt: delivIso,
+        deliveryTime: delivIso,
+        deliveryDurationMinutes: durationMins,
+        timingUpdatedBy: currentAuthUser?.name || 'Admin / Delivery Desk',
+        timingUpdatedAt: new Date().toISOString()
+      };
+
+      await client
+        .from('orders')
+        .update({
+          shipments: updatedShip,
+          delivered_at: delivIso || timingModalOrder.deliveredAt || null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', timingModalOrder.id);
+
+      setOrders(prev => prev.map(o => o.id === timingModalOrder.id ? { ...o, shipments: updatedShip, deliveredAt: delivIso || o.deliveredAt } : o));
+      setTimingModalOrder(null);
+    } catch (err) {
+      console.warn('Failed to save delivery timings:', err);
+    } finally {
+      setIsSavingTimings(false);
     }
   };
 
@@ -556,10 +630,10 @@ export default function DeliveryPartnerManagementPage() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-gray-50/90 text-gray-500 font-extrabold uppercase text-[10.5px] border-b border-gray-200 tracking-wider">
-                  <th className="py-3.5 px-4">Order ID & Type</th>
-                  <th className="py-3.5 px-4">Customer Details</th>
+                  <th className="py-3.5 px-4">Order ID &amp; Items</th>
+                  <th className="py-3.5 px-4">Customer &amp; Full Address</th>
                   <th className="py-3.5 px-4">Delivery Partner (Rider)</th>
-                  <th className="py-3.5 px-4">Started Time</th>
+                  <th className="py-3.5 px-4">Processing &amp; Started Time</th>
                   <th className="py-3.5 px-4">Delivery Time</th>
                   <th className="py-3.5 px-4">Payment Method & Amount</th>
                   <th className="py-3.5 px-4">Admin Confirmation</th>
@@ -579,35 +653,50 @@ export default function DeliveryPartnerManagementPage() {
                     const riderName = order.assignedEmployeeName || ship.assignedEmployeeName || 'Unassigned';
                     const riderId = order.assignedEmployeeId || ship.assignedEmployeeId || '';
                     const riderPhone = ship.deliveryPartnerPhone || '';
-                    const startedAt = ship.startedAt || ship.deliveryStartedAt;
-                    const deliveredAt = ship.deliveredAt || ship.deliveryTime;
+                    const hist = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+                    const findHistTime = (sts) => hist.find(h => sts.includes(String(h.status || '').toLowerCase()))?.timestamp || null;
+                    const statusLower = String(order.status || '').toLowerCase();
+                    const isDelivered = statusLower === 'delivered' || statusLower === 'completed';
+                    const isOngoing = statusLower === 'out_for_delivery' || statusLower === 'in_transit';
+                    const processingAt = ship.processingAt || ship.packedAt || findHistTime(['processing', 'packed', 'ready_to_dispatch']);
+                    const startedAt = ship.startedAt || ship.deliveryStartedAt || ship.dispatchedAt || findHistTime(['out_for_delivery', 'in_transit']) || (isDelivered ? (processingAt || order.date || order.placedAt) : null);
+                    const deliveredAt = ship.deliveredAt || ship.deliveryTime || order.deliveredAt || findHistTime(['delivered', 'completed']) || (isDelivered ? (ship.adminConfirmedAt || order.updated_at || order.date) : null);
                     const payMethod = (ship.paymentMethod || order.paymentMethod || order.payment_method || 'cash').toLowerCase();
                     const amount = Number(order.totalAmount || order.total_amount || 0);
-                    const isDelivered = String(order.status || '').toLowerCase() === 'delivered' || String(order.status || '').toLowerCase() === 'completed';
-                    const isOngoing = String(order.status || '').toLowerCase() === 'out_for_delivery';
                     const isConfirmedWithAdmin = Boolean(ship.confirmedWithAdmin);
+                    const itemsList = Array.isArray(order.items) ? order.items : [];
+                    const totalQty = itemsList.reduce((s, it) => s + (Number(it.quantity) || 1), 0);
 
                     return (
                       <tr key={order.id} className="hover:bg-pink-50/30 transition-colors">
-                        {/* 1. Order ID & Customer Type */}
+                        {/* 1. Order ID, Customer Type & Items Summary */}
                         <td className="py-3.5 px-4 align-top">
                           <div className="font-extrabold text-[#D81B60]">#{order.id}</div>
-                          <div className="flex items-center gap-1.5 mt-1">
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${isB2B ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-pink-100 text-[#D81B60] border border-pink-200'
                               }`}>
                               {isB2B ? (order.userRole || 'B2B Trade') : 'B2C Retail'}
                             </span>
+                            {order.branch && (
+                              <span className="text-[10px] font-semibold text-gray-500">{order.branch}</span>
+                            )}
                           </div>
+                          {itemsList.length > 0 && (
+                            <div className="text-[10.5px] text-gray-600 font-semibold mt-1">
+                              {itemsList.length} item{itemsList.length > 1 ? 's' : ''} ({totalQty} qty)
+                            </div>
+                          )}
                         </td>
 
-                        {/* 2. Customer Details */}
+                        {/* 2. Customer Details & Complete Address */}
                         <td className="py-3.5 px-4 align-top">
                           <div className="font-bold text-gray-900">{order.userName || order.user_name || 'Customer'}</div>
-                          <div className="text-gray-400 text-[11px] flex items-center gap-1 mt-0.5">
+                          <div className="text-gray-500 text-[11px] flex items-center gap-1 mt-0.5">
                             <Phone size={11} /> {order.phone || 'No phone'}
                           </div>
-                          <div className="text-gray-500 text-[11px] flex items-center gap-1 mt-0.5 max-w-[220px] truncate" title={order.deliveryAddress}>
-                            <MapPin size={11} className="text-[#D81B60] shrink-0" /> {order.deliveryAddress || 'Store Pickup'}
+                          <div className="text-gray-600 text-[11px] flex items-start gap-1 mt-1 max-w-[260px] leading-snug">
+                            <MapPin size={11} className="text-[#D81B60] shrink-0 mt-0.5" />
+                            <span>{order.deliveryAddress || 'Store Pickup'}</span>
                           </div>
                         </td>
 
@@ -644,21 +733,35 @@ export default function DeliveryPartnerManagementPage() {
                           )}
                         </td>
 
-                        {/* 4. Started Time */}
+                        {/* 4. Processing & Started Time */}
                         <td className="py-3.5 px-4 align-top">
-                          {startedAt ? (
-                            <div>
-                              <div className="font-bold text-blue-700 flex items-center gap-1">
-                                <Clock size={12} className="text-blue-600" />
-                                <span>{new Date(startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          <div className="space-y-1">
+                            {processingAt && (
+                              <div className="text-[10.5px] text-amber-700 font-semibold">
+                                Processed: {new Date(processingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </div>
-                              <div className="text-[10px] text-gray-400 mt-0.5">
-                                {new Date(startedAt).toLocaleDateString()}
+                            )}
+                            {startedAt ? (
+                              <div>
+                                <div className="font-bold text-blue-700 flex items-center gap-1">
+                                  <Clock size={12} className="text-blue-600" />
+                                  <span>{new Date(startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                </div>
+                                <div className="text-[10px] text-gray-400 mt-0.5">
+                                  {new Date(startedAt).toLocaleDateString()}
+                                </div>
                               </div>
-                            </div>
-                          ) : (
-                            <span className="text-gray-400 italic">Not started yet</span>
-                          )}
+                            ) : (
+                              <span className="text-gray-400 italic">Not started yet</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openTimingModal(order)}
+                              className="text-[10px] font-bold text-[#D81B60] hover:underline cursor-pointer block"
+                            >
+                              Set / Edit Time
+                            </button>
+                          </div>
                         </td>
 
                         {/* 5. Delivery Time */}
@@ -668,6 +771,9 @@ export default function DeliveryPartnerManagementPage() {
                               <div className="font-bold text-emerald-700 flex items-center gap-1">
                                 <CheckCircle2 size={12} className="text-emerald-600" />
                                 <span>{new Date(deliveredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              </div>
+                              <div className="text-[10px] text-gray-400 mt-0.5">
+                                {new Date(deliveredAt).toLocaleDateString()}
                               </div>
                               {ship.deliveryDurationMinutes && (
                                 <div className="text-[10.5px] text-emerald-600 font-bold mt-0.5">
@@ -1035,6 +1141,82 @@ export default function DeliveryPartnerManagementPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* ===================================================================== */}
+      {/* MODAL 3: SET / EDIT PROCESSING, STARTED & DELIVERY TIMINGS             */}
+      {/* ===================================================================== */}
+      {timingModalOrder && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-pink-100 overflow-hidden">
+            <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center">
+                  <Clock size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-gray-900">Delivery Timings — #{timingModalOrder.id}</h3>
+                  <p className="text-[11px] text-gray-500">Update processing, rider started, and delivery times</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTimingModalOrder(null)}
+                className="w-8 h-8 rounded-full hover:bg-pink-100 text-gray-500 flex items-center justify-center cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDeliveryTimings} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Processing Time</label>
+                <input
+                  type="datetime-local"
+                  value={timingForm.processingAt}
+                  onChange={e => setTimingForm(prev => ({ ...prev, processingAt: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold text-gray-800 outline-none focus:border-[#D81B60]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Delivery Person Started Time</label>
+                <input
+                  type="datetime-local"
+                  value={timingForm.startedAt}
+                  onChange={e => setTimingForm(prev => ({ ...prev, startedAt: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold text-gray-800 outline-none focus:border-[#D81B60]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Actual Delivery Time</label>
+                <input
+                  type="datetime-local"
+                  value={timingForm.deliveredAt}
+                  onChange={e => setTimingForm(prev => ({ ...prev, deliveredAt: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold text-gray-800 outline-none focus:border-[#D81B60]"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTimingModalOrder(null)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingTimings}
+                  className="px-4 py-2 rounded-xl bg-[#D81B60] hover:bg-[#b81550] text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingTimings ? 'Saving...' : 'Save Timings'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

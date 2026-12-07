@@ -297,7 +297,7 @@ export default function SearchableSelect({
         <div
           className={`absolute ${placement.alignRight ? 'right-0' : 'left-0'} ${
             placement.opensUpward ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top'
-          } z-[100] bg-white rounded-2xl border border-pink-100 shadow-2xl overflow-hidden animate-fade-in min-w-[220px] w-full`}
+          } z-[100] bg-white rounded-2xl border border-pink-100 shadow-2xl overflow-hidden animate-fade-in min-w-[270px] w-full`}
         >
           {/* Search Input Box */}
           <div className="p-2.5 border-b border-pink-100/80 bg-gray-50/60 flex items-center gap-2">

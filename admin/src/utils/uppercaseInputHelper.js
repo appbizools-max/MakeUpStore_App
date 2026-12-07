@@ -72,7 +72,18 @@ export function installGlobalUppercaseInputHandler() {
       const end = el.selectionEnd;
       const lenDiff = original.length - formatted.length;
 
-      el.value = formatted;
+      // Use the native prototype setter so React 18's _valueTracker is NOT
+      // updated prematurely during capture phase (which would suppress onChange).
+      const proto =
+        el.tagName.toUpperCase() === 'TEXTAREA'
+          ? (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement.prototype : null)
+          : (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : null);
+      const nativeValueSetter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
+      if (nativeValueSetter) {
+        nativeValueSetter.call(el, formatted);
+      } else {
+        el.value = formatted;
+      }
 
       if (typeof start === 'number' && typeof end === 'number') {
         const nextStart = Math.max(0, start - lenDiff);

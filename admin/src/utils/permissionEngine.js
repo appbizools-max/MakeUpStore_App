@@ -830,6 +830,7 @@ export function canAccessTab(tabId, user) {
   switch (tabId) {
     case 'branches':
     case 'settings/branches':
+    case 'seo_management':
       return Boolean(perms.settings?.enabled);
     case 'upi_verification':
     case 'payments/upi':
@@ -852,7 +853,8 @@ export function canAccessTab(tabId, user) {
     case 'products/new':
       return Boolean(perms.products?.enabled && (perms.products?.actions?.add || perms.products?.actions?.create));
     case 'products/bulk':
-      return Boolean(perms.products?.enabled && (perms.products?.actions?.add || perms.products?.actions?.create));
+    case 'products/excel-history':
+      return Boolean(perms.products?.enabled && (perms.products?.actions?.add || perms.products?.actions?.create || perms.products?.actions?.view));
     case 'add_brand':
     case 'brands':
       return Boolean(perms.brands?.enabled);
@@ -932,6 +934,7 @@ export function getFirstAccessibleTab(user) {
     'employees',
     'settings',
     'branches',
+    'seo_management',
     'approval_center',
     'quick_panel'
   ];

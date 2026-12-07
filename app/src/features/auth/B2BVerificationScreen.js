@@ -34,6 +34,7 @@ export const B2BVerificationScreen = () => {
     userRole,
     userProfile,
     userVerificationRecord,
+    loadUserB2BVerification,
     submitUserB2BVerification,
     setCurrentScreen,
     setUserRole
@@ -143,6 +144,27 @@ export const B2BVerificationScreen = () => {
   const [isEditingBusinessInfo, setIsEditingBusinessInfo] = useState(
     !userProfile?.businessName && !userVerificationRecord?.business_name
   );
+
+  // Fetch latest verification record (and requested_documents) on mount
+  useEffect(() => {
+    if (userProfile?.id && typeof loadUserB2BVerification === 'function') {
+      loadUserB2BVerification(userProfile.id);
+    }
+  }, [userProfile?.id]);
+
+  // Sync documents if userVerificationRecord arrives/updates asynchronously
+  useEffect(() => {
+    if (userVerificationRecord?.documents && userVerificationRecord.documents.length > 0 && documents.length === 0) {
+      setDocuments(userVerificationRecord.documents.map(d => ({
+        type: d.document_type || d.type || 'pan_card',
+        url: d.file_url || d.url || '',
+        path: d.file_path || d.path || null,
+        name: d.file_name || d.name || 'Document',
+        mimeType: d.mime_type || d.mimeType || ((d.file_url || d.url || '').toLowerCase().includes('.pdf') ? 'application/pdf' : 'image/jpeg'),
+        fileSize: d.file_size || d.fileSize || null
+      })));
+    }
+  }, [userVerificationRecord?.id, userVerificationRecord?.verification_status]);
 
   // Sync profile details if available
   useEffect(() => {

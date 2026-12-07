@@ -126,29 +126,31 @@ export default function BranchManagementPage() {
       Date.now().toString().slice(-4)
     );
 
-    let resolvedLat = formData.latitude !== '' && formData.latitude !== null ? Number(formData.latitude) : null;
-    let resolvedLng = formData.longitude !== '' && formData.longitude !== null ? Number(formData.longitude) : null;
-    if ((!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLng)) && formData.address.trim()) {
-      const geo = await geocodeAddressFree({ address: formData.address.trim() });
-      if (geo) {
-        resolvedLat = geo.latitude;
-        resolvedLng = geo.longitude;
-      }
-    }
-
-    const payload = {
-      name: formData.name.trim(),
-      address: formData.address.trim(),
-      latitude: resolvedLat,
-      longitude: resolvedLng,
-      manager_name: formData.manager_name.trim(),
-      contact_number: formData.contact_number.trim(),
-      code: autoCode,
-      is_active: formData.is_active !== false
-    };
-
     setIsSubmitting(true);
     try {
+      let resolvedLat = formData.latitude !== '' && formData.latitude !== null ? Number(formData.latitude) : null;
+      let resolvedLng = formData.longitude !== '' && formData.longitude !== null ? Number(formData.longitude) : null;
+      if ((!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLng)) && formData.address.trim()) {
+        try {
+          const geo = await geocodeAddressFree({ address: formData.address.trim() });
+          if (geo) {
+            resolvedLat = geo.latitude;
+            resolvedLng = geo.longitude;
+          }
+        } catch (_geoErr) { /* non-blocking */ }
+      }
+
+      const payload = {
+        name: formData.name.trim(),
+        address: formData.address.trim(),
+        latitude: Number.isFinite(resolvedLat) ? resolvedLat : null,
+        longitude: Number.isFinite(resolvedLng) ? resolvedLng : null,
+        manager_name: formData.manager_name.trim(),
+        contact_number: formData.contact_number.trim(),
+        code: autoCode,
+        is_active: formData.is_active !== false
+      };
+
       if (editingBranch) {
         const res = await updateBranch(editingBranch.id, payload);
         if (res.success) {
@@ -376,7 +378,7 @@ export default function BranchManagementPage() {
       */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center">
@@ -411,7 +413,7 @@ export default function BranchManagementPage() {
                   type="text"
                   required
                   value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                  onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
                   placeholder="e.g. Hyderabad Central Store"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
@@ -426,7 +428,7 @@ export default function BranchManagementPage() {
                   type="text"
                   required
                   value={formData.address}
-                  onChange={e => setFormData({ ...formData, address: e.target.value })}
+                  onChange={e => setFormData(prev => ({ ...prev, address: e.target.value }))}
                   placeholder="e.g. Road No. 36, Jubilee Hills, Hyderabad"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
@@ -498,7 +500,7 @@ export default function BranchManagementPage() {
                   type="text"
                   required
                   value={formData.manager_name}
-                  onChange={e => setFormData({ ...formData, manager_name: e.target.value })}
+                  onChange={e => setFormData(prev => ({ ...prev, manager_name: e.target.value }))}
                   placeholder="e.g. Rajesh Sharma"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
@@ -513,7 +515,7 @@ export default function BranchManagementPage() {
                   type="tel"
                   required
                   value={formData.contact_number}
-                  onChange={e => setFormData({ ...formData, contact_number: e.target.value })}
+                  onChange={e => setFormData(prev => ({ ...prev, contact_number: e.target.value }))}
                   placeholder="e.g. +91 80197 94556 or 10-digit number"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />

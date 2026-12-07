@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, RefreshCw, Home } from 'lucide-react';
+import { captureAdminError } from '../../utils/errorReporter';
 
 export class AdminErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,7 +13,17 @@ export class AdminErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('[AdminErrorBoundary] Operational error intercepted:', error, errorInfo);
+    captureAdminError({
+      module: this.props.moduleName || 'AdminErrorBoundary',
+      screen: this.props.screenName || (typeof window !== 'undefined' ? window.location.hash || '/' : 'unknown'),
+      functionality: 'react_render',
+      severity: 'error',
+      message: error?.message || 'Component render failure',
+      error
+    });
+    if (errorInfo?.componentStack) {
+      console.error('[AdminErrorBoundary] Component stack:', errorInfo.componentStack);
+    }
   }
 
   handleReload = () => {

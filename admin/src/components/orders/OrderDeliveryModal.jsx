@@ -19,6 +19,27 @@ import {
   applyDeliveryDelayReport
 } from '../../utils/deliveryWorkflowEngine';
 
+const PUSH_NOTIFICATION_PRESETS = [
+  {
+    id: 'partial_delivery',
+    label: 'Partial Delivery Update',
+    description: 'Notify customer that available items are delivering now and remaining items will follow later.',
+    engineReason: PARTIAL_DELIVERY_REASONS[0] || 'Remaining stock is unavailable'
+  },
+  {
+    id: 'out_of_stock',
+    label: 'Out of Stock Update',
+    description: 'Notify customer that some products are temporarily out of stock and will be delivered once restocked.',
+    engineReason: 'Temporarily out of stock'
+  },
+  {
+    id: 'product_update',
+    label: 'Product Availability / ETA Update',
+    description: 'Send a push notification with updated product availability and expected delivery date.',
+    engineReason: 'Product availability update'
+  }
+];
+
 export default function OrderDeliveryModal({
   isOpen,
   onClose,
@@ -30,11 +51,11 @@ export default function OrderDeliveryModal({
   const [activeMode, setActiveMode] = useState('summary'); // 'summary' | 'complete' | 'partial' | 'delay' | 'history'
   const [completeNotes, setCompleteNotes] = useState('');
   const [deliveriesByIndex, setDeliveriesByIndex] = useState({});
-  const [partialReason, setPartialReason] = useState(PARTIAL_DELIVERY_REASONS[0]);
+  const [selectedNotifPresets, setSelectedNotifPresets] = useState(['partial_delivery']);
+  const [sendPushNotification, setSendPushNotification] = useState(true);
   const [expectedDate, setExpectedDate] = useState('');
   const [expectedTime, setExpectedTime] = useState('');
   const [expectedInDays, setExpectedInDays] = useState('');
-  const [partialNotes, setPartialNotes] = useState('');
 
   const [delayReason, setDelayReason] = useState(DELAY_REASONS[0]);
   const [delayDate, setDelayDate] = useState('');
@@ -61,7 +82,8 @@ export default function OrderDeliveryModal({
     setErrorMsg('');
     setSuccessMsg('');
     setCompleteNotes('');
-    setPartialNotes('');
+    setSelectedNotifPresets(['partial_delivery']);
+    setSendPushNotification(true);
     setDelayNotes('');
     setExpectedInDays('');
 
@@ -103,12 +125,19 @@ export default function OrderDeliveryModal({
     if (activeMode === 'complete') {
       result = applyCompleteDelivery(order, { notes: completeNotes, updatedBy });
     } else if (activeMode === 'partial') {
+      const chosenPresets = PUSH_NOTIFICATION_PRESETS.filter(p => selectedNotifPresets.includes(p.id));
+      const primaryPreset = chosenPresets[0] || PUSH_NOTIFICATION_PRESETS[0];
+      const combinedNote = sendPushNotification
+        ? chosenPresets.map(p => p.label).join(' • ')
+        : 'Push notification skipped by admin';
       result = applyPartialOrRemainingDelivery(order, {
         deliveriesByIndex,
-        reason: partialReason,
+        reason: primaryPreset.engineReason,
         expectedDate,
         expectedTime,
-        notes: partialNotes,
+        notes: combinedNote,
+        sendPushNotification,
+        notificationTypes: selectedNotifPresets,
         updatedBy,
         isRemainingMode: isPartiallyDelivered
       });
@@ -330,31 +359,70 @@ export default function OrderDeliveryModal({
           {/* OPTION 2: PARTIAL / REMAINING DELIVERY */}
           {activeMode === 'partial' && (
             <div className="bg-[#FFF5F8]/60 border border-pink-100 rounded-2xl p-4 space-y-4 text-xs">
-              <div className="font-bold text-gray-900 text-sm">
-                {isPartiallyDelivered ? 'Deliver Remaining Items' : 'Partial Delivery — Enter Delivered Quantities'}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="font-bold text-gray-900 text-sm">
+                  {isPartiallyDelivered ? 'Deliver Remaining Items' : 'Partial Delivery — Choose Products to Deliver Now vs Later'}
+                </div>
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Select availability for each product
+                </span>
               </div>
 
-              <div className="rounded-xl border border-pink-100 bg-white overflow-hidden">
+              <div className="rounded-xl border border-pink-100 bg-white overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#FFF5F8] text-[#3A2430] font-bold border-b border-pink-100">
                     <tr>
                       <th className="py-2 px-3">Product</th>
                       <th className="py-2 px-3 text-center">Ordered</th>
                       <th className="py-2 px-3 text-center">Already Delivered</th>
+                      <th className="py-2 px-3 text-center">Availability</th>
                       <th className="py-2 px-3 text-center">Deliver Now</th>
-                      <th className="py-2 px-3 text-center">Remaining</th>
+                      <th className="py-2 px-3 text-center">Deliver Later</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-pink-100/60">
                     {summary.items.map(it => {
                       const val = Number(deliveriesByIndex[it.index] ?? 0);
                       const liveRemaining = Math.max(0, it.remainingQty - Math.max(0, val));
+                      const isDeliverNow = it.remainingQty > 0 && val > 0;
                       return (
                         <tr key={it.index}>
-                          <td className="py-2 px-3 font-semibold text-gray-900">{it.productName}</td>
-                          <td className="py-2 px-3 text-center">{it.orderedQty}</td>
-                          <td className="py-2 px-3 text-center text-emerald-700 font-bold">{it.deliveredQty}</td>
-                          <td className="py-2 px-3 text-center">
+                          <td className="py-2.5 px-3 font-semibold text-gray-900">{it.productName}</td>
+                          <td className="py-2.5 px-3 text-center">{it.orderedQty}</td>
+                          <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">{it.deliveredQty}</td>
+                          <td className="py-2.5 px-3 text-center">
+                            {it.remainingQty === 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                                Completed
+                              </span>
+                            ) : (
+                              <div className="inline-flex rounded-lg border border-pink-200 overflow-hidden bg-gray-50">
+                                <button
+                                  type="button"
+                                  onClick={() => setDeliveriesByIndex(prev => ({ ...prev, [it.index]: it.remainingQty }))}
+                                  className={`px-2 py-1 text-[10.5px] font-bold cursor-pointer transition-colors ${
+                                    isDeliverNow
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'text-gray-600 hover:bg-gray-100'
+                                  }`}
+                                >
+                                  Deliver Now
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeliveriesByIndex(prev => ({ ...prev, [it.index]: 0 }))}
+                                  className={`px-2 py-1 text-[10.5px] font-bold cursor-pointer transition-colors ${
+                                    !isDeliverNow
+                                      ? 'bg-amber-500 text-white'
+                                      : 'text-gray-600 hover:bg-gray-100'
+                                  }`}
+                                >
+                                  Deliver Later
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
                             <input
                               type="number"
                               min={0}
@@ -365,7 +433,7 @@ export default function OrderDeliveryModal({
                               className="w-16 text-center border border-pink-200 rounded-lg py-1 font-bold bg-white disabled:bg-gray-100"
                             />
                           </td>
-                          <td className="py-2 px-3 text-center font-bold text-amber-800">{liveRemaining}</td>
+                          <td className="py-2.5 px-3 text-center font-bold text-amber-800">{liveRemaining}</td>
                         </tr>
                       );
                     })}
@@ -373,39 +441,28 @@ export default function OrderDeliveryModal({
                 </table>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Expected Remaining Date & Time */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Reason for Partial Delivery</label>
-                  <select
-                    value={partialReason}
-                    onChange={(e) => setPartialReason(e.target.value)}
-                    className="w-full border border-pink-200 rounded-xl px-3 py-2 bg-white"
-                  >
-                    {PARTIAL_DELIVERY_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
+                  <label className="block font-semibold text-gray-700 mb-1">Expected Remaining Date</label>
+                  <input
+                    type="date"
+                    value={expectedDate}
+                    onChange={(e) => setExpectedDate(e.target.value)}
+                    className="w-full border border-pink-200 rounded-xl px-2.5 py-2 bg-white"
+                  />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Expected Remaining Date</label>
-                    <input
-                      type="date"
-                      value={expectedDate}
-                      onChange={(e) => setExpectedDate(e.target.value)}
-                      className="w-full border border-pink-200 rounded-xl px-2.5 py-2 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Or in X Days</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={90}
-                      placeholder="e.g. 2"
-                      value={expectedInDays}
-                      onChange={(e) => handleDaysChange(e.target.value)}
-                      className="w-full border border-pink-200 rounded-xl px-2.5 py-2 bg-white"
-                    />
-                  </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Or in X Days</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    placeholder="e.g. 2"
+                    value={expectedInDays}
+                    onChange={(e) => handleDaysChange(e.target.value)}
+                    className="w-full border border-pink-200 rounded-xl px-2.5 py-2 bg-white"
+                  />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Expected Time (Optional)</label>
@@ -416,18 +473,59 @@ export default function OrderDeliveryModal({
                     className="w-full border border-pink-200 rounded-xl px-3 py-2 bg-white"
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">
-                    Notes {partialReason === 'Other' ? '(Mandatory)' : '(Optional)'}
+              </div>
+
+              {/* Push Notification Options (No manual reason writing) */}
+              <div className="bg-white border border-pink-100 rounded-xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-bold text-gray-900 text-xs">
+                    Push Notification to Send Customer
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-[#D81B60]">
+                    <input
+                      type="checkbox"
+                      checked={sendPushNotification}
+                      onChange={(e) => setSendPushNotification(e.target.checked)}
+                      className="w-3.5 h-3.5 accent-[#D81B60] rounded cursor-pointer"
+                    />
+                    <span>Send Push Notification</span>
                   </label>
-                  <input
-                    type="text"
-                    value={partialNotes}
-                    onChange={(e) => setPartialNotes(e.target.value)}
-                    placeholder="Additional note for customer & history..."
-                    className="w-full border border-pink-200 rounded-xl px-3 py-2 bg-white"
-                  />
                 </div>
+
+                {sendPushNotification && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {PUSH_NOTIFICATION_PRESETS.map((preset) => {
+                      const isSelected = selectedNotifPresets.includes(preset.id);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedNotifPresets(prev => {
+                              if (prev.includes(preset.id)) {
+                                return prev.length > 1 ? prev.filter(id => id !== preset.id) : prev;
+                              }
+                              return [...prev, preset.id];
+                            });
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-[#D81B60] bg-[#FFF0F5] text-[#D81B60] shadow-2xs'
+                              : 'border-gray-200 bg-gray-50/70 text-gray-700 hover:border-pink-200'
+                          }`}
+                        >
+                          <div className="font-bold text-[11px] flex items-center justify-between gap-1">
+                            <span>{preset.label}</span>
+                            {isSelected && <Check size={12} />}
+                          </div>
+                          <p className="text-[10px] text-gray-500 mt-0.5 leading-snug">
+                            {preset.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

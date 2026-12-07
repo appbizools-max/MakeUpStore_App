@@ -130,18 +130,41 @@ export const getEffectivePricingRole = (profile) => {
 /**
  * Fetch latest verification application for a specific user
  */
-export const fetchUserVerificationRecord = async (supabase, userId) => {
-  if (!supabase || !userId) return null;
+export const fetchUserVerificationRecord = async (supabase, userId, userPhone = '') => {
+  if (!supabase || (!userId && !userPhone)) return null;
 
   try {
-    // 1. Try dedicated public.b2b_verifications table
-    const { data: vData, error: vErr } = await supabase
-      .from('b2b_verifications')
-      .select('*')
-      .eq('user_id', userId)
-      .order('submitted_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // 1. Try dedicated public.b2b_verifications table by user_id first, then phone fallback
+    let vData = null;
+    let vErr = null;
+    if (userId) {
+      const resById = await supabase
+        .from('b2b_verifications')
+        .select('*')
+        .eq('user_id', userId)
+        .order('submitted_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      vData = resById.data;
+      vErr = resById.error;
+    }
+
+    if ((!vData || vErr) && userPhone) {
+      const cleanPhone = String(userPhone).replace(/\D/g, '').slice(-10);
+      if (cleanPhone) {
+        const resByPhone = await supabase
+          .from('b2b_verifications')
+          .select('*')
+          .ilike('phone', `%${cleanPhone}%`)
+          .order('submitted_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!resByPhone.error && resByPhone.data) {
+          vData = resByPhone.data;
+          vErr = null;
+        }
+      }
+    }
 
     if (!vErr && vData) {
       // Also fetch documents
@@ -601,6 +624,11 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
         const { data: authData } = await supabase.auth.getUser();
         if (authData?.user?.id) {
           authUid = authData.user.id;
+        } else if (supabase?.auth?.signInAnonymously) {
+          const { data: anonData } = await supabase.auth.signInAnonymously();
+          if (anonData?.user?.id) {
+            authUid = anonData.user.id;
+          }
         }
       }
     } catch (authErr) {

@@ -196,9 +196,11 @@ const mapOrderFromDb = (o) => {
 
 const mapUserFromDb = (u) => {
   let email = u.email || '';
-  let pincode = u.pincode || '';
+  let pincode = u.pincode || u.pin_code || u.zip || '';
   let city = u.city || '';
   let state = u.state || '';
+  let address = u.address || u.street || u.full_address || '';
+  let landmark = u.landmark || '';
   let cleanBusinessName = u.business_name || u.businessName || '';
 
   // Safe fallback if legacy business_name contains stuffed JSON metadata
@@ -209,6 +211,8 @@ const mapUserFromDb = (u) => {
       if (!pincode && parsed.pincode) pincode = parsed.pincode;
       if (!city && parsed.city) city = parsed.city;
       if (!state && parsed.state) state = parsed.state;
+      if (!address && (parsed.address || parsed.street)) address = parsed.address || parsed.street;
+      if (!landmark && parsed.landmark) landmark = parsed.landmark;
       cleanBusinessName = u.role !== 'general' ? `${u.name} Studio` : '';
     } catch (e) { }
   }
@@ -219,9 +223,12 @@ const mapUserFromDb = (u) => {
     fullName: u.full_name || u.name,
     phone: u.phone,
     email,
+    address,
+    landmark,
     pincode,
     city,
     state,
+    addresses: Array.isArray(u.addresses) ? u.addresses : [],
     role: u.role,
     businessName: cleanBusinessName,
     branch: u.branch,
@@ -286,9 +293,14 @@ const mapProductFromDb = (p) => ({
   subcategory: p.subcategory || p.sub_category || p.additional_info?.subcategory || '',
   variantType: p.variant_type || p.variantType || p.product_type || p.additional_info?.variant_type || p.additional_info?.variantType || '',
   description: p.description || p.how_to_use || p.additional_info?.description || p.additional_info?.how_to_use || '',
-  size: p.additional_info?.size || p.specifications?.size || p.size || '',
+  size: p.additional_info?.size || p.specifications?.size || p.size || p.volume || p.additional_info?.volume || ((p.additional_info?.size_value && p.additional_info?.size_unit) ? `${p.additional_info.size_value}${p.additional_info.size_unit}` : ''),
+  size_value: p.additional_info?.size_value || p.specifications?.size_value || p.size_value || '',
+  size_unit: p.additional_info?.size_unit || p.specifications?.size_unit || p.size_unit || '',
+  custom_size_unit: p.additional_info?.custom_size_unit || p.specifications?.custom_size_unit || p.custom_size_unit || '',
   netQty: p.additional_info?.net_qty || p.specifications?.net_quantity || p.netQty || '',
-  gstPercent: p.additional_info?.gst_percent ?? p.specifications?.gst_percent ?? p.gst ?? 18,
+  gstPercent: p.additional_info?.gst_percent ?? p.specifications?.gst_percent ?? p.specifications?.gst ?? p.gst ?? 18,
+  gstAmount: p.additional_info?.gst_amount ?? p.specifications?.gst_amount ?? Number(((Number(p.mrp) || 0) - ((Number(p.mrp) || 0) / (1 + (Number(p.additional_info?.gst_percent ?? p.specifications?.gst_percent ?? p.specifications?.gst ?? p.gst ?? 18) / 100)))).toFixed(2)),
+  finalMrp: p.additional_info?.final_mrp ?? p.specifications?.final_mrp ?? Number(p.mrp || 0),
   attributes: p.additional_info?.attributes || p.specifications || {},
   barcode: p.barcode || '',
   mrp: Number(p.mrp || 0),
@@ -298,8 +310,8 @@ const mapProductFromDb = (p) => ({
   beauticianPrice: Number(p.beautician_price || p.beauticianPrice || p.mrp || 0),
   image: p.image || (Array.isArray(p.additional_info?.images) ? p.additional_info.images[0] : ''),
   images: Array.isArray(p.images) && p.images.length > 0 ? p.images : (Array.isArray(p.additional_info?.images) ? p.additional_info.images : (p.image ? [p.image] : [])),
-  shade: p.additional_info?.shade_name || (Array.isArray(p.shades) && p.shades[0]?.name) || '',
-  hexColor: p.additional_info?.hex_color || (Array.isArray(p.shades) && p.shades[0]?.hex) || '',
+  shade: p.additional_info?.shade_name || p.additional_info?.shadeName || (Array.isArray(p.shades) && p.shades[0]?.name) || '',
+  hexColor: p.additional_info?.hex_color || p.additional_info?.hexColor || p.specifications?.hexColor || p.hex_color || p.hexColor || (Array.isArray(p.shades) && (p.shades[0]?.hex || p.shades[0]?.hexColor)) || '',
   rgb: p.additional_info?.rgb || '',
   discountPercentages: (() => {
     if (p.discount_percentages && typeof p.discount_percentages === 'object') return p.discount_percentages;
@@ -772,6 +784,33 @@ export const DEFAULT_GENERAL_SETTINGS = {
     allowSelfCancel: true,
     allowCustomerSelfCancel: true,
     requireB2BVerification: true,
+  },
+  landingPage: {
+    heroBadge: 'SALBEAU BEAUTY PLATFORM',
+    heroTitleLine1: 'Your Beauty.',
+    heroTitleLine2: 'Your Choice.',
+    heroTitleHighlight: 'Your Salbeau.',
+    heroSubtitle: 'Discover a world of beauty, skincare, makeup and personal care products in one convenient destination.',
+    heroImage: '/landing/hero_showcase.png',
+    aboutImage: '/landing/about_products.png',
+    aboutTitle: 'Beauty Meets Convenience.',
+    aboutDescription1: 'Salbeau is a beauty and personal care shopping platform designed to make discovering and purchasing beauty products easier.',
+    aboutDescription2: 'We bring together makeup, skincare, haircare, fragrance and everyday personal care products in one convenient platform.',
+    downloadTitle: 'Beauty Shopping, Now at Your Fingertips.',
+    downloadSubtitle: 'Take your beauty shopping experience wherever you go with the Salbeau mobile application.',
+    downloadPhonesImage: '/landing/download_phones.png',
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.Salbeau',
+    appStoreUrl: '',
+    contactEmail: 'support@salbeau.example',
+    contactPhone: '0891 356 1138',
+    businessAddress: 'Salbeau Beauty Studio, Visakhapatnam',
+    whatsappNumber: '',
+    instagramUrl: 'https://www.instagram.com/themakeupstore_vizag/',
+    facebookUrl: 'https://www.facebook.com',
+    youtubeUrl: 'https://www.youtube.com',
+    showServicesSection: true,
+    showBrandsSection: true,
+    showContactSection: true
   }
 };
 
@@ -2477,8 +2516,14 @@ export const AdminProvider = ({ children }) => {
       ...(productObj.variantType ? { variant_type: productObj.variantType } : {}),
       ...(productObj.description ? { description: productObj.description } : {}),
       ...(productObj.size ? { size: productObj.size } : {}),
+      ...(productObj.size_value !== undefined && productObj.size_value !== '' ? { size_value: productObj.size_value } : {}),
+      ...(productObj.size_unit ? { size_unit: productObj.size_unit } : {}),
+      ...(productObj.custom_size_unit ? { custom_size_unit: productObj.custom_size_unit } : {}),
+      ...(productObj.hexColor || productObj.hex_color ? { hex_color: productObj.hexColor || productObj.hex_color, hexColor: productObj.hexColor || productObj.hex_color } : {}),
       ...(productObj.netQty || productObj.net_qty ? { net_qty: productObj.netQty || productObj.net_qty } : {}),
       ...(productObj.gstPercent !== undefined || productObj.gst !== undefined ? { gst_percent: productObj.gstPercent ?? productObj.gst } : {}),
+      ...(productObj.gstAmount !== undefined && productObj.gstAmount !== '' ? { gst_amount: Number(productObj.gstAmount) } : {}),
+      ...(productObj.finalMrp !== undefined && productObj.finalMrp !== '' ? { final_mrp: Number(productObj.finalMrp) } : {}),
       ...(productObj.attributes ? { attributes: productObj.attributes } : {}),
       ...(Array.isArray(productObj.images) && productObj.images.length > 0 ? { images: productObj.images } : {}),
       channelVisibility: productObj.channelVisibility || 'both',
@@ -2898,17 +2943,19 @@ export const AdminProvider = ({ children }) => {
       }
 
       // Dispatch exact customer notification
-      try {
-        await dispatchOrderNotification({
-          eventType: actionResult.notificationEvent,
-          orderId: targetOrder.id,
-          orderNumber: targetOrder.orderNumber || (targetOrder.id ? String(targetOrder.id).slice(-6).toUpperCase() : ''),
-          userId: targetOrder.userId || targetOrder.user_id,
-          userPhone: targetOrder.phone || targetOrder.userPhone,
-          meta: actionResult.notificationMeta || {}
-        });
-      } catch (notifErr) {
-        console.warn('dispatchOrderNotification non-fatal notice:', notifErr);
+      if (actionResult.sendPushNotification !== false) {
+        try {
+          await dispatchOrderNotification({
+            eventType: actionResult.notificationEvent,
+            orderId: targetOrder.id,
+            orderNumber: targetOrder.orderNumber || (targetOrder.id ? String(targetOrder.id).slice(-6).toUpperCase() : ''),
+            userId: targetOrder.userId || targetOrder.user_id,
+            userPhone: targetOrder.phone || targetOrder.userPhone,
+            meta: actionResult.notificationMeta || {}
+          });
+        } catch (notifErr) {
+          console.warn('dispatchOrderNotification non-fatal notice:', notifErr);
+        }
       }
     } catch (e) {
       console.warn('Error submitting order delivery action:', e);
@@ -2948,12 +2995,45 @@ export const AdminProvider = ({ children }) => {
       : (Array.isArray(targetOrder.status_history) ? targetOrder.status_history : []);
     const updatedHistory = [...currentHistory, newHistoryEntry];
 
+    const nowIso = new Date().toISOString();
+    const existingShip = (targetOrder.shipments && typeof targetOrder.shipments === 'object' && !Array.isArray(targetOrder.shipments))
+      ? targetOrder.shipments
+      : {};
+    const statusLower = String(computedOverall || '').toLowerCase();
+    const nextShip = { ...existingShip };
+    if (['processing', 'packed', 'ready_to_dispatch', 'ready_for_pickup'].includes(statusLower)) {
+      nextShip.processingAt = nextShip.processingAt || nowIso;
+    }
+    if (['out_for_delivery', 'in_transit'].includes(statusLower)) {
+      nextShip.processingAt = nextShip.processingAt || nowIso;
+      nextShip.startedAt = nextShip.startedAt || nextShip.deliveryStartedAt || nowIso;
+      nextShip.deliveryStartedAt = nextShip.deliveryStartedAt || nextShip.startedAt;
+    }
+    if (statusLower === 'partially_delivered') {
+      nextShip.processingAt = nextShip.processingAt || nowIso;
+      nextShip.startedAt = nextShip.startedAt || nextShip.deliveryStartedAt || nowIso;
+      nextShip.deliveryStartedAt = nextShip.deliveryStartedAt || nextShip.startedAt;
+    }
+    if (statusLower === 'delivered' || statusLower === 'completed') {
+      nextShip.processingAt = nextShip.processingAt || targetOrder.date || targetOrder.placedAt || nowIso;
+      nextShip.startedAt = nextShip.startedAt || nextShip.deliveryStartedAt || nextShip.processingAt || nowIso;
+      nextShip.deliveryStartedAt = nextShip.deliveryStartedAt || nextShip.startedAt;
+      nextShip.deliveredAt = nextShip.deliveredAt || nextShip.deliveryTime || nowIso;
+      nextShip.deliveryTime = nextShip.deliveryTime || nextShip.deliveredAt;
+      const startMs = new Date(nextShip.startedAt).getTime();
+      const endMs = new Date(nextShip.deliveredAt).getTime();
+      if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+        nextShip.deliveryDurationMinutes = Math.max(1, Math.round((endMs - startMs) / 60000));
+      }
+    }
+
     const updatedFields = {
       status: computedOverall,
       items: updatedItems,
       rejectionReason: (computedOverall === 'rejected' || newStatus === 'rejected') ? rejectionReason : (targetOrder?.rejectionReason || ''),
       statusHistory: updatedHistory,
-      updated_at: new Date().toISOString()
+      shipments: nextShip,
+      updated_at: nowIso
     };
 
     setOrders(prev => prev.map(o => (o.id === orderId ? { ...o, ...updatedFields } : o)));
@@ -2965,7 +3045,8 @@ export const AdminProvider = ({ children }) => {
         items: updatedItems,
         rejection_reason: updatedFields.rejectionReason,
         status_history: updatedHistory,
-        updated_at: new Date().toISOString()
+        shipments: nextShip,
+        updated_at: nowIso
       }).eq('id', orderId);
 
       if (error) {
@@ -2974,7 +3055,8 @@ export const AdminProvider = ({ children }) => {
           status: computedOverall,
           items: updatedItems,
           rejection_reason: updatedFields.rejectionReason,
-          status_history: updatedHistory
+          status_history: updatedHistory,
+          shipments: nextShip
         }).eq('id', orderId);
       }
 
@@ -3858,6 +3940,65 @@ export const AdminProvider = ({ children }) => {
           attributes: updatedFields.attributes
         };
       }
+      if (
+        updatedFields.size !== undefined ||
+        updatedFields.size_value !== undefined ||
+        updatedFields.size_unit !== undefined ||
+        updatedFields.custom_size_unit !== undefined ||
+        updatedFields.hexColor !== undefined ||
+        updatedFields.net_qty !== undefined ||
+        updatedFields.gst !== undefined ||
+        updatedFields.gstPercent !== undefined ||
+        updatedFields.gstAmount !== undefined ||
+        updatedFields.finalMrp !== undefined
+      ) {
+        const mergedAdd = {
+          ...(payload.additional_info || targetProduct?.additionalInfo || {})
+        };
+        const mergedSpec = {
+          ...(payload.specifications || targetProduct?.specifications || {})
+        };
+        if (updatedFields.gst !== undefined || updatedFields.gstPercent !== undefined) {
+          const g = Number(updatedFields.gstPercent ?? updatedFields.gst ?? 18);
+          mergedAdd.gst_percent = g;
+          mergedSpec.gst = g;
+        }
+        if (updatedFields.gstAmount !== undefined) {
+          mergedAdd.gst_amount = updatedFields.gstAmount === '' ? null : Number(updatedFields.gstAmount);
+          mergedSpec.gst_amount = mergedAdd.gst_amount;
+        }
+        if (updatedFields.finalMrp !== undefined) {
+          mergedAdd.final_mrp = updatedFields.finalMrp === '' ? null : Number(updatedFields.finalMrp);
+          mergedSpec.final_mrp = mergedAdd.final_mrp;
+        }
+        if (updatedFields.size !== undefined) {
+          mergedAdd.size = updatedFields.size || null;
+          mergedSpec.size = updatedFields.size || null;
+        }
+        if (updatedFields.size_value !== undefined) {
+          mergedAdd.size_value = updatedFields.size_value || '';
+          mergedSpec.size_value = updatedFields.size_value || '';
+        }
+        if (updatedFields.size_unit !== undefined) {
+          mergedAdd.size_unit = updatedFields.size_unit || '';
+          mergedSpec.size_unit = updatedFields.size_unit || '';
+        }
+        if (updatedFields.custom_size_unit !== undefined) {
+          mergedAdd.custom_size_unit = updatedFields.custom_size_unit || '';
+          mergedSpec.custom_size_unit = updatedFields.custom_size_unit || '';
+        }
+        if (updatedFields.net_qty !== undefined) {
+          mergedAdd.net_qty = updatedFields.net_qty || null;
+          mergedSpec.netQty = updatedFields.net_qty || null;
+        }
+        if (updatedFields.hexColor !== undefined) {
+          mergedAdd.hex_color = updatedFields.hexColor || null;
+          mergedAdd.hexColor = updatedFields.hexColor || null;
+          mergedSpec.hexColor = updatedFields.hexColor || null;
+        }
+        payload.additional_info = mergedAdd;
+        payload.specifications = mergedSpec;
+      }
       if (updatedFields.size !== undefined) {
         payload.additional_info = {
           ...(payload.additional_info || targetProduct?.additionalInfo || {}),
@@ -4372,7 +4513,7 @@ export const AdminProvider = ({ children }) => {
   const approveB2BVerification = async (verificationId, adminNotes = '') => {
     const target = b2bVerifications.find(v => v.id === verificationId);
     if (!target) return;
-    const res = await updateB2BVerificationStatusApi(supabase, {
+    const res = await updateB2BVerificationStatusApi(supabaseAdmin || supabase, {
       verificationId,
       userId: target.user_id,
       action: 'approved',
@@ -4406,7 +4547,7 @@ export const AdminProvider = ({ children }) => {
   const rejectB2BVerification = async (verificationId, reason = '', adminNotes = '') => {
     const target = b2bVerifications.find(v => v.id === verificationId);
     if (!target) return;
-    const res = await updateB2BVerificationStatusApi(supabase, {
+    const res = await updateB2BVerificationStatusApi(supabaseAdmin || supabase, {
       verificationId,
       userId: target.user_id,
       action: 'rejected',
@@ -4441,7 +4582,7 @@ export const AdminProvider = ({ children }) => {
   const requestResubmissionB2BVerification = async (verificationId, reason = '', adminNotes = '', requestedDocuments = []) => {
     const target = b2bVerifications.find(v => v.id === verificationId);
     if (!target) return;
-    const res = await updateB2BVerificationStatusApi(supabase, {
+    const res = await updateB2BVerificationStatusApi(supabaseAdmin || supabase, {
       verificationId,
       userId: target.user_id,
       action: 'resubmission_required',
@@ -4478,7 +4619,7 @@ export const AdminProvider = ({ children }) => {
   const suspendB2BVerification = async (verificationId, reason = '', adminNotes = '') => {
     const target = b2bVerifications.find(v => v.id === verificationId);
     if (!target) return;
-    const res = await updateB2BVerificationStatusApi(supabase, {
+    const res = await updateB2BVerificationStatusApi(supabaseAdmin || supabase, {
       verificationId,
       userId: target.user_id,
       action: 'suspended',
@@ -6083,12 +6224,15 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
-  const loginUser = async (email, password) => {
+  const loginUser = async (email, password, portal = null) => {
     try {
       const trimmedEmail = (email || '').trim().toLowerCase();
 
       // Check if root administrator
       if (trimmedEmail === 'admin@clobeau.com' || trimmedEmail === 'admin@salbeau.com' || trimmedEmail === 'admin') {
+        if (portal === 'staff') {
+          throw new Error('Administrator credentials cannot be used on the Staff Portal. Please sign in at /admin.');
+        }
         if (!password || !password.trim()) {
           throw new Error('Please enter your administrator password.');
         }
@@ -6172,6 +6316,9 @@ export const AdminProvider = ({ children }) => {
         } catch (lErr) { }
       }
       if (matchedEmployee) {
+        if (portal === 'admin') {
+          throw new Error('Staff credentials cannot be used on the Admin Portal. Please sign in at /staff.');
+        }
         if (matchedEmployee.status !== 'active') {
           throw new Error('This employee account is ' + matchedEmployee.status.toUpperCase() + '. Access blocked by Administrator.');
         }
@@ -6248,6 +6395,15 @@ export const AdminProvider = ({ children }) => {
         fullName: data.user.user_metadata?.full_name || 'Staff User',
         permissions: null
       };
+      const genericIsEmployee = isEmployeeUser(genericUser);
+      if (portal === 'staff' && !genericIsEmployee) {
+        try { await supabase.auth.signOut(); } catch (e) { }
+        throw new Error('Administrator credentials cannot be used on the Staff Portal. Please sign in at /admin.');
+      }
+      if (portal === 'admin' && genericIsEmployee) {
+        try { await supabase.auth.signOut(); } catch (e) { }
+        throw new Error('Staff credentials cannot be used on the Admin Portal. Please sign in at /staff.');
+      }
       setCurrentAuthUser(genericUser);
       try { localStorage.setItem('salbeau_auth_session', JSON.stringify(genericUser)); } catch (e) { }
       return { success: true, user: genericUser };
@@ -6272,8 +6428,23 @@ export const AdminProvider = ({ children }) => {
     } catch (e) { }
     setCurrentAuthUser(null);
     try {
-      localStorage.removeItem('salbeau_auth_session');
-      localStorage.removeItem('salbeau_admin_cache_products');
+      const sensitiveKeys = [
+        'salbeau_auth_session',
+        'salbeau_admin_cache_products',
+        'salbeau_admin_cache_employees',
+        'salbeau_admin_cache_brands',
+        'salbeau_admin_cache_categories',
+        'salbeau_admin_cache_subcategories',
+        'salbeau_admin_cache_orders',
+        'salbeau_admin_cache_users',
+        'salbeau_admin_cache_b2b',
+        'salbeau_admin_notifications_read_ids_v1',
+        'salbeau_customer_search_requests',
+        'salbeau_store_settings_cache',
+        'salbeau_pricing_rules',
+        'salbeau_home_banners'
+      ];
+      sensitiveKeys.forEach((k) => localStorage.removeItem(k));
     } catch (e) { }
   };
 
@@ -6440,7 +6611,8 @@ export const AdminProvider = ({ children }) => {
    */
   const saveBranchesBackup = async (nextBranches) => {
     try {
-      await supabase.from('brands').upsert({
+      const client = supabaseAdmin || supabase;
+      await client.from('brands').upsert({
         id: 'salbeau_branches_master',
         name: 'Branches Master Record',
         logo: JSON.stringify(nextBranches),
@@ -6513,6 +6685,11 @@ export const AdminProvider = ({ children }) => {
           ...DEFAULT_GENERAL_SETTINGS.policies,
           ...(generalSettings?.policies || {}),
           ...(partialOrFull?.policies || {})
+        },
+        landingPage: {
+          ...DEFAULT_GENERAL_SETTINGS.landingPage,
+          ...(generalSettings?.landingPage || {}),
+          ...(partialOrFull?.landingPage || {})
         },
         updated_at: nowIso
       };
@@ -6659,9 +6836,14 @@ export const AdminProvider = ({ children }) => {
         updated_at: new Date().toISOString()
       };
 
-      // Try inserting into branches table
+      // Try inserting into branches table using adminClient (with fallback without lat/lng if column missing)
+      const client = supabaseAdmin || supabase;
       try {
-        await supabase.from('branches').insert([payload]);
+        const { error: insertErr } = await client.from('branches').insert([payload]);
+        if (insertErr && /latitude|longitude|column/i.test(insertErr.message || '')) {
+          const { latitude: _lat, longitude: _lng, ...legacyPayload } = payload;
+          await client.from('branches').insert([legacyPayload]);
+        }
       } catch (e) {
         console.warn('Direct branches table insert note:', e);
       }
@@ -6681,15 +6863,29 @@ export const AdminProvider = ({ children }) => {
 
   const updateBranch = async (branchId, branchData) => {
     try {
+      const existing = branches.find(b => b.id === branchId) || {};
+      const resolvedCode = (branchData.code || existing.code || '').trim().toUpperCase() || (
+        'BR-' +
+        (branchData.name || existing.name || 'STORE').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() +
+        '-' +
+        String(branchId || Date.now()).slice(-4).toUpperCase()
+      );
+      const latNum = branchData.latitude !== '' && branchData.latitude !== null && branchData.latitude !== undefined
+        ? Number(branchData.latitude)
+        : null;
+      const lngNum = branchData.longitude !== '' && branchData.longitude !== null && branchData.longitude !== undefined
+        ? Number(branchData.longitude)
+        : null;
+
       const updatedFields = {
         name: (branchData.name || '').trim(),
-        code: (branchData.code || '').trim().toUpperCase(),
+        code: resolvedCode,
         address: branchData.address || '',
         city: branchData.city || '',
         state: branchData.state || '',
         pin_code: branchData.pin_code || '',
-        latitude: branchData.latitude !== '' && branchData.latitude !== null && branchData.latitude !== undefined ? Number(branchData.latitude) : null,
-        longitude: branchData.longitude !== '' && branchData.longitude !== null && branchData.longitude !== undefined ? Number(branchData.longitude) : null,
+        latitude: Number.isFinite(latNum) ? latNum : null,
+        longitude: Number.isFinite(lngNum) ? lngNum : null,
         contact_number: branchData.contact_number || '',
         manager_name: branchData.manager_name || '',
         manager_id: branchData.manager_id || '',
@@ -6697,16 +6893,49 @@ export const AdminProvider = ({ children }) => {
         updated_at: new Date().toISOString()
       };
 
+      const client = supabaseAdmin || supabase;
+      let dbError = null;
       try {
-        await supabase.from('branches').update(updatedFields).eq('id', branchId);
-      } catch (e) { }
+        let { data: updatedRows, error: updateErr } = await client
+          .from('branches')
+          .update(updatedFields)
+          .eq('id', branchId)
+          .select('id');
+
+        if (updateErr && /latitude|longitude|column/i.test(updateErr.message || '')) {
+          const { latitude: _lat, longitude: _lng, ...legacyFields } = updatedFields;
+          const retry = await client
+            .from('branches')
+            .update(legacyFields)
+            .eq('id', branchId)
+            .select('id');
+          updatedRows = retry.data;
+          updateErr = retry.error;
+        }
+
+        if (!updateErr && (!updatedRows || updatedRows.length === 0)) {
+          // Row may only exist in cloud backup; upsert it into branches table
+          const { error: upsertErr } = await client
+            .from('branches')
+            .upsert({ id: branchId, ...updatedFields, created_at: existing.created_at || new Date().toISOString() }, { onConflict: 'id' });
+          updateErr = upsertErr || null;
+        }
+        dbError = updateErr || null;
+      } catch (e) {
+        dbError = e;
+      }
 
       const nextList = branches.map(b => b.id === branchId ? { ...b, ...updatedFields } : b);
       setBranches(nextList);
       setCachedData('salbeau_admin_cache_branches', nextList);
-      await saveBranchesBackup(nextList);
+      const backupRes = await saveBranchesBackup(nextList);
 
-      return { success: true };
+      if (dbError && !/does not exist|schema cache/i.test(dbError.message || '')) {
+        console.error('Branch DB update error:', dbError);
+        return { success: false, error: dbError.message || 'Failed to save branch changes to database.' };
+      }
+
+      return { success: true, backupSaved: backupRes !== false };
     } catch (err) {
       console.error('Error updating branch:', err);
       return { success: false, error: err.message };
@@ -6715,8 +6944,9 @@ export const AdminProvider = ({ children }) => {
 
   const deleteBranch = async (branchId) => {
     try {
+      const client = supabaseAdmin || supabase;
       try {
-        await supabase.from('branches').delete().eq('id', branchId);
+        await client.from('branches').delete().eq('id', branchId);
       } catch (e) { }
 
       const nextList = branches.filter(b => b.id !== branchId);

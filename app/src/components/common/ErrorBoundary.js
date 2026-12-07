@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { captureAppError, ERROR_SEVERITY } from '../../utils/errorReporter';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -14,6 +15,15 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     this.setState({ errorInfo });
+    captureAppError({
+      category: 'UI_RENDER_CRASH',
+      severity: ERROR_SEVERITY.HIGH,
+      message: error?.message || 'Unhandled React component error',
+      screen: this.props.screenName || 'unknown',
+      module: 'ErrorBoundary',
+      functionality: 'render',
+      error
+    });
     if (__DEV__) {
       console.error('[SalbeauErrorBoundary] Caught runtime exception:', error, errorInfo);
     }

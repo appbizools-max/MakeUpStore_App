@@ -23,7 +23,7 @@ export const CANONICAL_TEMPLATE_COLUMNS = [...REQUIRED_HEADERS];
  * Sheet 2: 'Field Guide' (Notes and guidance only, ignored by import)
  */
 export const generateAndDownloadTemplate = (categories = [], brands = [], options = {}) => {
-  const headers = [...REQUIRED_HEADERS];
+  const headers = [...REQUIRED_HEADERS, 'GST_AMOUNT', 'FINAL_MRP'];
 
   const sampleRows = [
     // Sample 1: FACES Compact Powder Variant 1 (Beige)
@@ -38,7 +38,7 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       'Beige',                                                                   // 8. SHADE_NAME
       '#D4A373',                                                                 // 9. HEX & SWATCH
       '9 g',                                                                     // 10. SIZE_OR_WEIGHT
-      485,                                                                       // 11. MRP
+      485,                                                                       // 11. MRP (GST-Inclusive Final MRP)
       0,                                                                         // 12. GENERAL_DISCOUNT_%
       485,                                                                       // 13. GENERAL_USER_PRICE
       30,                                                                        // 14. SALON_DISCOUNT_%
@@ -49,7 +49,9 @@ export const generateAndDownloadTemplate = (categories = [], brands = [], option
       329.8,                                                                     // 19. BEAUTICIAN_PRICE
       18,                                                                        // 20. GST_%
       'TRUE',                                                                    // 21. PRODUCT_ACTIVE
-      'ACTIVE'                                                                   // 22. STATUS
+      'ACTIVE',                                                                  // 22. STATUS
+      73.98,                                                                     // 23. GST_AMOUNT (Included in MRP)
+      485                                                                        // 24. FINAL_MRP (Already Includes GST)
     ],
     // Sample 2: FACES Compact Powder Variant 2 (Natural)
     [
@@ -422,13 +424,16 @@ export const exportStagedProductsToExcel = (stagedRows = [], options = {}) => {
         'BEAUTICIAN_DISCOUNT_%': r.beauticianDiscount !== '' && r.beauticianDiscount !== undefined ? Number(r.beauticianDiscount) : (numMrp > 0 && beauticianP <= numMrp ? Math.round(((numMrp - beauticianP) / numMrp) * 10000) / 100 : 0),
         'BEAUTICIAN_PRICE': beauticianP,
         'GST_%': r.gst !== '' && r.gst !== undefined ? Number(r.gst) : (r.gstPercent !== '' && r.gstPercent !== undefined ? Number(r.gstPercent) : 18),
+        'GST_AMOUNT': r.gstAmount !== '' && r.gstAmount !== undefined ? Number(r.gstAmount) : Number((numMrp - (numMrp / (1 + (Number(r.gst ?? 18) / 100)))).toFixed(2)),
+        'FINAL_MRP': r.finalMrp !== '' && r.finalMrp !== undefined ? Number(r.finalMrp) : numMrp,
         'PRODUCT_ACTIVE': (r.status !== 'draft' && r.productActive !== false) ? 'TRUE' : 'FALSE',
         'STATUS': (r.status || 'ACTIVE').toUpperCase()
       });
     }
   });
 
-  const worksheet = XLSX.utils.json_to_sheet(exportData, { header: REQUIRED_HEADERS });
+  const exportHeaders = [...REQUIRED_HEADERS, 'GST_AMOUNT', 'FINAL_MRP'];
+  const worksheet = XLSX.utils.json_to_sheet(exportData, { header: exportHeaders });
   worksheet['!cols'] = [
     { wch: 18 }, // 1. BARCODE
     { wch: 20 }, // 2. BRAND

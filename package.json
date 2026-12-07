@@ -10,7 +10,8 @@
     "test:products": "node scripts/maintenance/test_product_workflow_e2e.mjs",
     "test:employees": "node scripts/maintenance/test_employee_workflow.mjs",
     "test:excel": "node scripts/maintenance/test_excel_import_suite.mjs",
-    "test:all": "npm run test && npm run test:security && npm run test:platform && npm run test:products && npm run test:employees && npm run test:excel",
+    "validate:mobile": "node --test tests/test_mobile_startup_and_error_reporter.mjs tests/test_mobile_lifecycle_and_catalog.mjs tests/test_b2b_verification_and_pricing.mjs tests/test_b2b_b2c_notifications.mjs && npm run test:security",
+    "test:all": "npm run test && npm run validate:mobile && npm run test:security && npm run test:platform && npm run test:products && npm run test:employees && npm run test:excel",
     "build:admin": "npm --prefix admin run build"
   }
 }

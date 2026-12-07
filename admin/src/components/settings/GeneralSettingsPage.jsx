@@ -20,7 +20,8 @@ import {
   Gift,
   ShoppingBag,
   Info,
-  Calculator
+  Calculator,
+  Globe
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { calculateDeliveryCharge, DELIVERY_MODELS, DEFAULT_DELIVERY_CONFIG } from '../../utils/deliveryChargeCalculator';
@@ -68,6 +69,33 @@ export const DEFAULT_GENERAL_SETTINGS = {
     cancelFeeAmount: 0,
     allowSelfCancel: true,
     requireB2BVerification: true,
+  },
+  landingPage: {
+    heroBadge: 'SALBEAU BEAUTY PLATFORM',
+    heroTitleLine1: 'Your Beauty.',
+    heroTitleLine2: 'Your Choice.',
+    heroTitleHighlight: 'Your Salbeau.',
+    heroSubtitle: 'Discover a world of beauty, skincare, makeup and personal care products in one convenient destination.',
+    heroImage: '/landing/hero_showcase.png',
+    aboutImage: '/landing/about_products.png',
+    aboutTitle: 'Beauty Meets Convenience.',
+    aboutDescription1: 'Salbeau is a beauty and personal care shopping platform designed to make discovering and purchasing beauty products easier.',
+    aboutDescription2: 'We bring together makeup, skincare, haircare, fragrance and everyday personal care products in one convenient platform.',
+    downloadTitle: 'Beauty Shopping, Now at Your Fingertips.',
+    downloadSubtitle: 'Take your beauty shopping experience wherever you go with the Salbeau mobile application.',
+    downloadPhonesImage: '/landing/download_phones.png',
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.Salbeau',
+    appStoreUrl: '',
+    contactEmail: 'support@salbeau.example',
+    contactPhone: '0891 356 1138',
+    businessAddress: 'Salbeau Beauty Studio, Visakhapatnam',
+    whatsappNumber: '',
+    instagramUrl: 'https://www.instagram.com/themakeupstore_vizag/',
+    facebookUrl: 'https://www.facebook.com',
+    youtubeUrl: 'https://www.youtube.com',
+    showServicesSection: true,
+    showBrandsSection: true,
+    showContactSection: true
   }
 };
 
@@ -137,6 +165,10 @@ export default function GeneralSettingsPage() {
         cancelFeeAmount: raw.policies?.cancelFeeAmount ?? raw.policies?.cancellationFee ?? DEFAULT_GENERAL_SETTINGS.policies.cancelFeeAmount,
         allowSelfCancel: raw.policies?.allowSelfCancel ?? raw.policies?.allowCustomerSelfCancel ?? DEFAULT_GENERAL_SETTINGS.policies.allowSelfCancel,
         requireB2BVerification: raw.policies?.requireB2BVerification ?? DEFAULT_GENERAL_SETTINGS.policies.requireB2BVerification,
+      },
+      landingPage: {
+        ...DEFAULT_GENERAL_SETTINGS.landingPage,
+        ...(raw.landingPage || {}),
       }
     };
   };
@@ -410,6 +442,18 @@ export default function GeneralSettingsPage() {
         >
           <ShieldAlert size={15} />
           <span>Policies & Cancellations</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('landing')}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === 'landing'
+            ? 'bg-[#D81B60] text-white shadow-sm'
+            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
+        >
+          <Globe size={15} />
+          <span>Landing Page CMS</span>
         </button>
       </div>
 
@@ -1353,6 +1397,226 @@ export default function GeneralSettingsPage() {
                   className="w-5 h-5 accent-[#D81B60] cursor-pointer"
                 />
               </label>
+            </div>
+          </div>
+        )}
+
+        {/* 6. LANDING PAGE CMS TAB */}
+        {activeTab === 'landing' && (
+          <div className="space-y-6 max-w-4xl">
+            <div>
+              <h2 className="text-base font-black text-gray-900">Public Landing Page Content &amp; Contact Manager</h2>
+              <p className="text-xs text-gray-500 font-medium">
+                Control exactly what appears on the public Salbeau website (Contact details, Hero copy, Banners, App Store links, and Section visibility).
+              </p>
+            </div>
+
+            {/* Public Contact & Support Details */}
+            <div className="p-5 rounded-2xl bg-pink-50/40 border border-pink-100 space-y-4">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#D81B60]">
+                1. Public Contact &amp; Customer Support Details
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Public Support Email</label>
+                  <input
+                    type="email"
+                    value={currentData?.landingPage?.contactEmail ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'contactEmail', e.target.value)}
+                    placeholder="support@salbeau.example"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Public Contact Phone</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.contactPhone ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'contactPhone', e.target.value)}
+                    placeholder="+91 00000 00000"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Public Business Address</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.businessAddress ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'businessAddress', e.target.value)}
+                    placeholder="Salbeau Beauty Studio, Visakhapatnam"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">WhatsApp Support Number (Optional)</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.whatsappNumber ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'whatsappNumber', e.target.value)}
+                    placeholder="e.g. +91 98765 43210"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Hero & About Section */}
+            <div className="p-5 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
+              <h3 className="text-xs font-black uppercase tracking-wider text-gray-700">
+                2. Hero Banner &amp; About Us Content
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Hero Badge</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.heroBadge ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'heroBadge', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Hero Banner Image Path / URL</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.heroImage ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'heroImage', e.target.value)}
+                    placeholder="/landing/hero_showcase.png"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Headline Line 1</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.heroTitleLine1 ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'heroTitleLine1', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Headline Line 2</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.heroTitleLine2 ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'heroTitleLine2', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Headline Highlight</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.heroTitleHighlight ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'heroTitleHighlight', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">About Us Image Path / URL</label>
+                  <input
+                    type="text"
+                    value={currentData?.landingPage?.aboutImage ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'aboutImage', e.target.value)}
+                    placeholder="/landing/about_products.png"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Hero Subtitle</label>
+                <textarea
+                  rows={2}
+                  value={currentData?.landingPage?.heroSubtitle ?? ''}
+                  onChange={e => handleNestedChange('landingPage', 'heroSubtitle', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-800 outline-none focus:border-[#D81B60]"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">About Paragraph 1</label>
+                  <textarea
+                    rows={2}
+                    value={currentData?.landingPage?.aboutDescription1 ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'aboutDescription1', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">About Paragraph 2</label>
+                  <textarea
+                    rows={2}
+                    value={currentData?.landingPage?.aboutDescription2 ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'aboutDescription2', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* App Links & Social Media */}
+            <div className="p-5 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
+              <h3 className="text-xs font-black uppercase tracking-wider text-gray-700">
+                3. Mobile App Store Links &amp; Social Channels
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Google Play Store URL</label>
+                  <input
+                    type="url"
+                    value={currentData?.landingPage?.playStoreUrl ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'playStoreUrl', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Apple App Store URL (Optional)</label>
+                  <input
+                    type="url"
+                    value={currentData?.landingPage?.appStoreUrl ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'appStoreUrl', e.target.value)}
+                    placeholder="Leave blank until published"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Instagram URL</label>
+                  <input
+                    type="url"
+                    value={currentData?.landingPage?.instagramUrl ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'instagramUrl', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Facebook URL</label>
+                  <input
+                    type="url"
+                    value={currentData?.landingPage?.facebookUrl ?? ''}
+                    onChange={e => handleNestedChange('landingPage', 'facebookUrl', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Section Visibility Controls */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[
+                { key: 'showServicesSection', label: 'Show Our Services' },
+                { key: 'showBrandsSection', label: 'Show Explore Brands' },
+                { key: 'showContactSection', label: 'Show Contact Section' }
+              ].map((toggle) => (
+                <label key={toggle.key} className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 bg-white cursor-pointer">
+                  <span className="text-xs font-black text-gray-800">{toggle.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={currentData?.landingPage?.[toggle.key] !== false}
+                    onChange={e => handleNestedChange('landingPage', toggle.key, e.target.checked)}
+                    className="w-4 h-4 accent-[#D81B60] cursor-pointer"
+                  />
+                </label>
+              ))}
             </div>
           </div>
         )}

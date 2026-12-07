@@ -24,13 +24,11 @@ export default defineConfig({
     host: true
   },
   build: {
+    assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
-            return 'vendor-firebase';
-          }
           if (id.includes('node_modules/xlsx')) {
             return 'vendor-xlsx';
           }

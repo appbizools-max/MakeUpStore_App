@@ -26,12 +26,14 @@ const HEADER_ALIASES = {
   costPrice: ['cost price', 'cost_price', 'purchase price'],
   stockQty: ['stock quantity', 'stock_quantity', 'stock', 'qty', 'quantity'],
   minStock: ['minimum stock', 'minimum_stock', 'min stock'],
-  unit: ['unit', 'uom'],
+  unit: ['unit', 'uom', 'volume_unit', 'volume unit', 'size_unit', 'size unit', 'weight_unit', 'weight unit'],
   attributes: ['product attributes', 'product_attributes', 'attributes'],
-  shadeName: ['variant information', 'variant_information', 'variant', 'shade name', 'shade_name', 'shade', 'color'],
-  hexCode: ['hex & swatch', 'hex_swatch', 'hex', 'color hex', 'swatch'],
-  size: ['size_or_weight', 'size or weight', 'size', 'weight', 'net_qty', 'net qty', 'net_quantity', 'net quantity', 'volume', 'pack_size', 'pack size', 'quantity'],
-  gst: ['gst_%', 'gst %', 'gst_percent', 'gst', 'gst slab', 'gst_slab'],
+  shadeName: ['variant information', 'variant_information', 'variant', 'shade name', 'shade_name', 'shade', 'color', 'colour'],
+  hexCode: ['hex & swatch', 'hex_swatch', 'hex', 'hex code', 'hex_code', 'hex color', 'hex_color', 'hex color code', 'hex_color_code', 'color hex', 'color code', 'color_code', 'swatch'],
+  size: ['size_or_weight', 'size or weight', 'size', 'volume', 'product volume', 'product_volume', 'net volume', 'net_volume', 'weight', 'net_qty', 'net qty', 'net_quantity', 'net quantity', 'pack_size', 'pack size', 'capacity', 'quantity/volume', 'quantity'],
+  gst: ['gst_%', 'gst %', 'gst_percent', 'gst', 'gst slab', 'gst_slab', 'gst_rate', 'gst rate'],
+  gstAmount: ['gst_amount', 'gst amount', 'gst amt', 'tax_amount', 'tax amount'],
+  finalMrp: ['final_mrp', 'final mrp', 'mrp_incl_gst', 'mrp incl gst', 'mrp_including_gst', 'mrp including gst'],
   tags: ['tags', 'keywords', 'search keywords'],
   productActive: ['product_active', 'product active', 'active', 'enabled'],
   status: ['status', 'product status'],
@@ -177,8 +179,22 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
     const size = parsedSize.size;
     const rawGstVal = resolveMappedValue(raw, 'gst');
     const parsedGst = (rawGstVal !== '' && rawGstVal !== null && rawGstVal !== undefined && !isNaN(Number(rawGstVal)))
-      ? Number(rawGstVal)
-      : 18;
+      ? Math.max(0, Math.min(28, Number(rawGstVal)))
+      : '';
+    const rawGstAmountVal = sanitizeCell(resolveMappedValue(raw, 'gstAmount'));
+    const rawFinalMrpVal = sanitizeCell(resolveMappedValue(raw, 'finalMrp'));
+    // MRP is already GST-inclusive (Final Cost): extract tax breakdown from MRP, never add GST on top
+    const inclusiveMrpNum = finalMrp !== '' && !isNaN(Number(finalMrp))
+      ? Number(finalMrp)
+      : (rawFinalMrpVal !== '' && !isNaN(Number(rawFinalMrpVal)) ? Number(rawFinalMrpVal) : 0);
+    const computedGstAmount = rawGstAmountVal !== '' && !isNaN(Number(rawGstAmountVal))
+      ? Number(Number(rawGstAmountVal).toFixed(2))
+      : (inclusiveMrpNum > 0 && parsedGst !== ''
+          ? Number((inclusiveMrpNum - (inclusiveMrpNum / (1 + Number(parsedGst) / 100))).toFixed(2))
+          : '');
+    const computedFinalMrp = rawFinalMrpVal !== '' && !isNaN(Number(rawFinalMrpVal))
+      ? Number(Number(rawFinalMrpVal).toFixed(2))
+      : (inclusiveMrpNum > 0 ? inclusiveMrpNum : '');
     const barcode = String(sanitizeCell(resolveMappedValue(raw, 'barcode'))).trim();
     const rawStatus = String(resolveMappedValue(raw, 'status') || '').trim().toLowerCase();
     const rawActive = String(resolveMappedValue(raw, 'productActive') || '').trim().toLowerCase();
@@ -220,6 +236,8 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       custom_size_unit: parsedSize.custom_size_unit,
       gst: parsedGst,
       gstPercent: parsedGst,
+      gstAmount: computedGstAmount,
+      finalMrp: computedFinalMrp,
       tags: String(sanitizeCell(resolveMappedValue(raw, 'tags'))).trim(),
       sku,
       parentSku: sku,

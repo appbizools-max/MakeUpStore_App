@@ -36,6 +36,27 @@ html, body {
   overflow-x: hidden;
 }
 
+@keyframes salbeau-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.salbeau-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: salbeau-marquee 45s linear infinite;
+  will-change: transform;
+}
+
+.salbeau-marquee-wrapper:hover .salbeau-marquee-track {
+  animation-play-state: paused;
+}
+
 button, input, optgroup, select, textarea {
   font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }

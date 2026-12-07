@@ -43,12 +43,13 @@ export const NetworkStatusBanner = () => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-      const probeUrl = Platform.OS === 'web'
-        ? `${SUPABASE_URL}/auth/v1/health?_t=${startTime}`
-        : `https://clients3.google.com/generate_204?_t=${startTime}`;
-      const probeOpts = Platform.OS === 'web'
-        ? { method: 'GET', headers: { apikey: SUPABASE_ANON_KEY }, cache: 'no-store', signal: controller.signal }
-        : { method: 'HEAD', signal: controller.signal };
+      const probeUrl = `${SUPABASE_URL}/auth/v1/health?_t=${startTime}`;
+      const probeOpts = {
+        method: 'GET',
+        headers: { apikey: SUPABASE_ANON_KEY },
+        cache: 'no-store',
+        signal: controller.signal
+      };
 
       await fetch(probeUrl, probeOpts);
       clearTimeout(timeoutId);

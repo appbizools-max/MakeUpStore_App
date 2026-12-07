@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { AdminErrorBoundary } from './components/common/ErrorBoundary';
-import LandingPage from './components/public/LandingPage';
-import ReportsManager from './components/analytics/ReportsManager';
-import GeneralDashboardSettings from './components/dashboard/GeneralDashboardSettings';
+const LandingPage = lazyWithRetry(() => import('./components/public/LandingPage'));
+const ReportsManager = lazyWithRetry(() => import('./components/analytics/ReportsManager'));
+const GeneralDashboardSettings = lazyWithRetry(() => import('./components/dashboard/GeneralDashboardSettings'));
 import NetworkStatusBanner from './components/common/NetworkStatusBanner';
 import {
   LayoutGrid,
@@ -125,11 +125,12 @@ const MainCategoriesManager = lazyWithRetry(() => import('./components/categorie
 const CustomerSearchRequestsPage = lazyWithRetry(() => import('./components/b2b/CustomerSearchRequestsPage'));
 const B2BVerificationPage = lazyWithRetry(() => import('./components/b2b/B2BVerificationPage'));
 const ApprovalCenterPage = lazyWithRetry(() => import('./components/governance/ApprovalCenterPage'));
-import BrandManagementPage from './components/brands/BrandManagementPage';
+const BrandManagementPage = lazyWithRetry(() => import('./components/brands/BrandManagementPage'));
 const CentralBannerManagementPage = lazyWithRetry(() => import('./components/banners/BannerManagementPage'));
 const DeliveryPartnerManagementPage = lazyWithRetry(() => import('./components/orders/DeliveryPartnerManagementPage'));
 const BranchManagementPage = lazyWithRetry(() => import('./components/settings/BranchManagementPage'));
 const GeneralSettingsPage = lazyWithRetry(() => import('./components/settings/GeneralSettingsPage'));
+const SeoManagementPage = lazyWithRetry(() => import('./components/settings/SeoManagementPage'));
 const UpiPaymentVerificationPage = lazyWithRetry(() => import('./components/payments/UpiPaymentVerificationPage'));
 
 const PageLoadingFallback = () => (
@@ -143,22 +144,26 @@ const PageLoadingFallback = () => (
 );
 
 import { hasModuleAccess } from './utils/permissionEngine';
-import BarcodeScannerModal from './components/products/BarcodeScannerModal';
-import BarcodeSearchResultModal from './components/products/BarcodeSearchResultModal';
+const BarcodeScannerModal = lazyWithRetry(() => import('./components/products/BarcodeScannerModal'));
+const BarcodeSearchResultModal = lazyWithRetry(() => import('./components/products/BarcodeSearchResultModal'));
 import { validateBarcodeFormat } from './utils/barcodeUtils';
 import { useHardwareBarcodeScanner } from './utils/useHardwareBarcodeScanner';
 import { matchProductSearch, flattenProductsToIndividualVariants } from './utils/productSearchEngine';
 import RoleQuantityTiersManager from './components/products/RoleQuantityTiersManager';
 import RolePricingMatrix from './components/products/RolePricingMatrix';
 import ShadePricingModal from './components/products/ShadePricingModal';
-import { AbandonedCartsManager } from './components/orders/AbandonedCartsManager';
+const AbandonedCartsManager = lazyWithRetry(() =>
+  import('./components/orders/AbandonedCartsManager').then(m => ({ default: m.AbandonedCartsManager }))
+);
 import FulfillmentStatusSelector from './components/orders/FulfillmentStatusSelector';
 import PaymentStatusSelector from './components/orders/PaymentStatusSelector';
-import OrderManagementTable from './components/orders/OrderManagementTable';
+const OrderManagementTable = lazyWithRetry(() => import('./components/orders/OrderManagementTable'));
 const BulkProductEntryModal = React.lazy(() =>
   import('./components/products/BulkProductEntryModal').then(m => ({ default: m.BulkProductEntryModal }))
 );
-import GeneratedDataPanel from './components/products/GeneratedDataPanel';
+const ExcelUploadHistoryPage = React.lazy(() =>
+  import('./components/products/ExcelUploadHistoryPage')
+);
 import SearchableSelect from './components/common/SearchableSelect';
 import ProductImageGalleryManager from './components/products/ProductImageGalleryManager';
 import AdminSidebar from './components/common/AdminSidebar';
@@ -175,6 +180,7 @@ import {
 } from './utils/quantityTiersUtils';
 import { getProductAttributeSuggestions } from './utils/attributeMasterData';
 import { canAccessTab, getFirstAccessibleTab, isEmployeeUser, hasActionPermission } from './utils/permissionEngine';
+import { applyDocumentSeo } from './services/seoService';
 
 // Smart attribute placeholder helper for dynamic variant inputs
 const getDynamicAttributePlaceholder = (attrName) => {
@@ -385,6 +391,7 @@ const AdminDashboard = () => {
         'products',
         'products/new',
         'products/bulk',
+        'products/excel-history',
         'attributes',
         'user',
         'users',
@@ -566,6 +573,7 @@ const AdminDashboard = () => {
           'products',
           'products/new',
           'products/bulk',
+          'products/excel-history',
           'attributes',
           'user',
           'users',
@@ -2444,6 +2452,15 @@ const AdminDashboard = () => {
     const resolvedBrandName = targetProduct.brandName || targetProduct.brand || targetProduct.brand_name || (targetProduct.brandId ? (brands.find(b => b.id === targetProduct.brandId)?.name || '') : '') || '';
     const resolvedBrandId = targetProduct.brandId || targetProduct.brand_id || (resolvedBrandName ? (brands.find(b => b.name === resolvedBrandName)?.id || '') : '') || '';
 
+    const initMrpNum = Number(targetProduct.mrp || 0);
+    const initGstPct = targetProduct.gstPercent ?? targetProduct.gst ?? 18;
+    const initGstAmt = targetProduct.gstAmount !== undefined && targetProduct.gstAmount !== ''
+      ? Number(targetProduct.gstAmount)
+      : (initMrpNum > 0 ? Number((initMrpNum - (initMrpNum / (1 + Number(initGstPct) / 100))).toFixed(2)) : 0);
+    const initFinalMrp = targetProduct.finalMrp !== undefined && targetProduct.finalMrp !== ''
+      ? Number(targetProduct.finalMrp)
+      : initMrpNum;
+
     setEditingProductData({
       id: targetProduct.id,
       name: targetProduct.name,
@@ -2453,6 +2470,11 @@ const AdminDashboard = () => {
       brandId: resolvedBrandId,
       barcode: targetProduct.barcode || '',
       mrp: targetProduct.mrp || '',
+      gstPercent: String(initGstPct),
+      gstAmount: initMrpNum > 0 ? String(initGstAmt) : '',
+      finalMrp: initMrpNum > 0 ? String(initFinalMrp) : '',
+      size: targetProduct.size || '',
+      hexColor: targetProduct.hexColor || '',
       generalPrice: targetProduct.generalPrice || targetProduct.mrp || '',
       salonPrice: targetProduct.salonPrice || targetProduct.mrp || '',
       artistPrice: targetProduct.artistPrice || targetProduct.mrp || '',
@@ -2528,6 +2550,12 @@ const AdminDashboard = () => {
         brandId: editingProductData.brandId,
         barcode: barcodeVal,
         mrp: mrpNum,
+        gst: editingProductData.gstPercent !== '' ? Number(editingProductData.gstPercent) : 18,
+        gstPercent: editingProductData.gstPercent !== '' ? Number(editingProductData.gstPercent) : 18,
+        gstAmount: editingProductData.gstAmount !== '' ? Number(editingProductData.gstAmount) : Number((mrpNum - (mrpNum / (1 + Number(editingProductData.gstPercent || 18) / 100))).toFixed(2)),
+        finalMrp: editingProductData.finalMrp !== '' ? Number(editingProductData.finalMrp) : mrpNum,
+        size: editingProductData.size || '',
+        hexColor: editingProductData.hexColor || '',
         generalPrice: generalPriceNum,
         salonPrice: salonPriceNum,
         artistPrice: artistPriceNum,
@@ -2671,26 +2699,73 @@ const AdminDashboard = () => {
   };
 
   const parseUserMeta = (u) => {
-    let email = '';
-    let city = '';
-    let state = '';
-    let pincode = '';
+    let email = u?.email || '';
+    let address = u?.address || u?.street || '';
+    let landmark = u?.landmark || '';
+    let city = u?.city || '';
+    let state = u?.state || '';
+    let pincode = u?.pincode || u?.pin_code || '';
     let businessName = '';
 
     if (u && u.businessName) {
       if (typeof u.businessName === 'string' && u.businessName.trim().startsWith('{')) {
         try {
           const parsed = JSON.parse(u.businessName);
-          email = parsed.email || '';
-          city = parsed.city || '';
-          state = parsed.state || '';
-          pincode = parsed.pincode || '';
+          email = email || parsed.email || '';
+          address = address || parsed.address || parsed.street || '';
+          landmark = landmark || parsed.landmark || '';
+          city = city || parsed.city || '';
+          state = state || parsed.state || '';
+          pincode = pincode || parsed.pincode || '';
           businessName = parsed.businessName || parsed.business_name || '';
         } catch (e) {
           businessName = u.businessName;
         }
       } else {
         businessName = u.businessName;
+      }
+    }
+
+    // Fallback 1: saved addresses array on user record
+    if ((!address || !city || !state || !pincode) && Array.isArray(u?.addresses) && u.addresses.length > 0) {
+      const defAddr = u.addresses.find(a => a.isDefault || a.is_default) || u.addresses[0];
+      if (defAddr) {
+        address = address || defAddr.address || defAddr.street || defAddr.line1 || defAddr.fullAddress || '';
+        landmark = landmark || defAddr.landmark || '';
+        city = city || defAddr.city || '';
+        state = state || defAddr.state || '';
+        pincode = pincode || defAddr.pincode || defAddr.pin_code || '';
+      }
+    }
+
+    // Fallback 2: B2B verification record
+    const matchingVerif = (b2bVerifications || []).find(v => v.user_id === u?.id || v.userId === u?.id);
+    if (matchingVerif) {
+      address = address || matchingVerif.business_address || matchingVerif.address || '';
+      city = city || matchingVerif.city || '';
+      state = state || matchingVerif.state || '';
+      pincode = pincode || matchingVerif.pincode || '';
+      businessName = businessName || matchingVerif.business_name || '';
+    }
+
+    // Fallback 3: Latest order delivery address for this user
+    if (!address || !city || !state || !pincode) {
+      const normPhone = String(u?.phone || '').replace(/\D/g, '').slice(-10);
+      const userOrder = (orders || []).find(o =>
+        (u?.id && o.userId === u.id) ||
+        (normPhone && String(o.phone || '').replace(/\D/g, '').slice(-10) === normPhone)
+      );
+      if (userOrder) {
+        address = address || userOrder.deliveryAddress || '';
+        const ship = (typeof userOrder.shipments === 'object' && userOrder.shipments) ? userOrder.shipments : {};
+        city = city || ship.city || userOrder.city || '';
+        state = state || ship.state || userOrder.state || '';
+        pincode = pincode || ship.pincode || userOrder.pincode || '';
+        // Extract 6-digit PIN from deliveryAddress if missing
+        if (!pincode && address) {
+          const pinMatch = address.match(/\b(\d{6})\b/);
+          if (pinMatch) pincode = pinMatch[1];
+        }
       }
     }
 
@@ -2702,7 +2777,7 @@ const AdminDashboard = () => {
     };
 
     const roleLabel = (u && u.role && roleMap[u.role.toLowerCase()]) || u?.role || 'General Retail';
-    return { email, city, state, pincode, businessName, roleLabel };
+    return { email, address, landmark, city, state, pincode, businessName, roleLabel };
   };
 
   const isB2BUserView = activeTab === 'users/b2b' || activeTab === 'user/b2b';
@@ -2910,23 +2985,36 @@ const AdminDashboard = () => {
     ((authView === 'admin' && currentIsEmployee) || (authView === 'staff' && !currentIsEmployee))
   );
 
+  useEffect(() => {
+    if (authView !== 'landing') {
+      applyDocumentSeo({
+        isPrivateRoute: true,
+        title: authView === 'staff' ? 'Salbeau Staff Console' : 'Salbeau Executive Console'
+      });
+    }
+  }, [authView, isAuthenticated]);
+
   if (authView === 'landing' || !isAuthenticated || isPortalMismatch) {
     if (authView === 'landing') {
       return (
-        <LandingPage
-          onOpenAdmin={() => {
-            setAuthView('admin');
-            if (typeof window !== 'undefined' && window.location) {
-              window.location.hash = 'admin';
-            }
-          }}
-          onOpenStaff={() => {
-            setAuthView('staff');
-            if (typeof window !== 'undefined' && window.location) {
-              window.location.hash = 'staff';
-            }
-          }}
-        />
+        <AdminErrorBoundary moduleName="LandingPage" screenName="landing">
+          <React.Suspense fallback={<PageLoadingFallback />}>
+            <LandingPage
+              onOpenAdmin={() => {
+                setAuthView('admin');
+                if (typeof window !== 'undefined' && window.location) {
+                  window.location.hash = 'admin';
+                }
+              }}
+              onOpenStaff={() => {
+                setAuthView('staff');
+                if (typeof window !== 'undefined' && window.location) {
+                  window.location.hash = 'staff';
+                }
+              }}
+            />
+          </React.Suspense>
+        </AdminErrorBoundary>
       );
     }
 
@@ -2976,16 +3064,19 @@ const AdminDashboard = () => {
                 setStaffLoginError(null);
                 try {
                   const trimmedId = (staffLoginCredentials.identifier || '').trim();
-                  const res = await loginUser(trimmedId, staffLoginCredentials.password);
+                  const res = await loginUser(trimmedId, staffLoginCredentials.password, 'staff');
                   if (res?.success) {
                     const loggedInIsEmployee = isEmployeeUser(res.user);
+                    if (!loggedInIsEmployee) {
+                      setStaffLoginError('Administrator credentials cannot be used on the Staff Portal. Please sign in at /admin.');
+                      return;
+                    }
                     setIsAuthenticated(true);
-                    setAuthView(loggedInIsEmployee ? 'staff' : 'admin');
+                    setAuthView('staff');
                     const targetTab = getFirstAccessibleTab(res.user);
                     setActiveTab(targetTab);
                     if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                      const prefix = loggedInIsEmployee ? '/employee' : '/admin';
-                      window.history.replaceState({ tab: targetTab }, '', `${prefix}/${targetTab}`);
+                      window.history.replaceState({ tab: targetTab }, '', `/employee/${targetTab}`);
                     }
                   }
                 } catch (err) {
@@ -3086,16 +3177,19 @@ const AdminDashboard = () => {
               setLoginLoading(true);
               setLoginError(null);
               try {
-                const res = await loginUser(loginCredentials.email, loginCredentials.password);
+                const res = await loginUser(loginCredentials.email, loginCredentials.password, 'admin');
                 if (res?.success) {
                   const loggedInIsEmployee = isEmployeeUser(res.user);
+                  if (loggedInIsEmployee) {
+                    setLoginError('Staff credentials cannot be used on the Admin Portal. Please sign in at /staff.');
+                    return;
+                  }
                   setIsAuthenticated(true);
-                  setAuthView(loggedInIsEmployee ? 'staff' : 'admin');
+                  setAuthView('admin');
                   const targetTab = getFirstAccessibleTab(res.user);
                   setActiveTab(targetTab);
                   if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                    const prefix = loggedInIsEmployee ? '/employee' : '/admin';
-                    window.history.replaceState({ tab: targetTab }, '', `${prefix}/${targetTab}`);
+                    window.history.replaceState({ tab: targetTab }, '', `/admin/${targetTab}`);
                   }
                 }
               } catch (err) {
@@ -3322,6 +3416,7 @@ const AdminDashboard = () => {
                   )}
                   {activeTab === 'settings' && 'General Settings — Store Identity, Rates & Rules'}
                   {activeTab === 'branches' && 'Branch Management — Store Locations'}
+                  {activeTab === 'seo_management' && 'SEO Management — Search Engine & Social Metadata'}
                   {activeTab === 'upi_verification' && 'UPI Payment Verification — Delivery Reconciliation'}
                   {activeTab === 'quick_panel' && 'Quick Panel — Command Center'}
                   {activeTab === 'cancel_fee' && 'Cancel Fee Policy'}
@@ -4224,6 +4319,15 @@ const AdminDashboard = () => {
             </React.Suspense>
           )}
 
+          {/* SEO MANAGEMENT MODULE (Admin Settings) */}
+          {activeTab === 'seo_management' && (
+            <AdminErrorBoundary moduleName="SeoManagementPage" screenName="seo_management">
+              <React.Suspense fallback={<PageLoadingFallback />}>
+                <SeoManagementPage />
+              </React.Suspense>
+            </AdminErrorBoundary>
+          )}
+
           {/* UPI PAYMENT VERIFICATION MODULE */}
           {activeTab === 'upi_verification' && (
             <React.Suspense fallback={<PageLoadingFallback />}>
@@ -4296,6 +4400,13 @@ const AdminDashboard = () => {
                 }
                 return null;
               }}
+            />
+          )}
+
+          {/* 5B-3. EXCEL UPLOAD HISTORY (/admin/products/excel-history) */}
+          {activeTab === 'products/excel-history' && (
+            <ExcelUploadHistoryPage
+              onNavigateToProducts={() => navigateToTab('products')}
             />
           )}
 
@@ -4399,14 +4510,18 @@ const AdminDashboard = () => {
               />
 
               {/* Catalog Universal Barcode Scanner Modal (Search Mode) */}
-              <BarcodeScannerModal
-                isOpen={isCatalogScannerOpen}
-                onClose={() => setIsCatalogScannerOpen(false)}
-                mode="search"
-                title="Scan Barcode to Find Product"
-                subtitle="Align any 1D or 2D retail product barcode (EAN, UPC, Code-128, QR) within frame"
-                onScanSuccess={handleCatalogBarcodeScan}
-              />
+              {isCatalogScannerOpen && (
+                <React.Suspense fallback={null}>
+                  <BarcodeScannerModal
+                    isOpen={isCatalogScannerOpen}
+                    onClose={() => setIsCatalogScannerOpen(false)}
+                    mode="search"
+                    title="Scan Barcode to Find Product"
+                    subtitle="Align any 1D or 2D retail product barcode (EAN, UPC, Code-128, QR) within frame"
+                    onScanSuccess={handleCatalogBarcodeScan}
+                  />
+                </React.Suspense>
+              )}
 
               {/* Product Not Found Modal (legacy fallback — superseded by BarcodeSearchResultModal) */}
               {productNotFoundModal.isOpen && (
@@ -4453,23 +4568,27 @@ const AdminDashboard = () => {
               )}
 
               {/* Barcode Search Result Modal */}
-              <BarcodeSearchResultModal
-                isOpen={barcodeSearchResultModal.isOpen}
-                onClose={() => setBarcodeSearchResultModal(prev => ({ ...prev, isOpen: false }))}
-                barcode={barcodeSearchResultModal.barcode}
-                barcodeFormat={barcodeSearchResultModal.barcodeFormat}
-                searchResult={barcodeSearchResultModal.searchResult}
-                isSearching={barcodeSearchResultModal.isSearching}
-                searchError={barcodeSearchResultModal.searchError}
-                onViewProduct={handleViewProductFromBarcode}
-                onEditProduct={handleEditProductFromBarcode}
-                onAddProduct={(bc, fmt) => handleAddProductWithBarcode(bc, fmt)}
-                onScanAgain={() => {
-                  setBarcodeSearchResultModal(prev => ({ ...prev, isOpen: false }));
-                  setTimeout(() => setIsCatalogScannerOpen(true), 200);
-                }}
-                brands={brands}
-              />
+              {barcodeSearchResultModal.isOpen && (
+                <React.Suspense fallback={null}>
+                  <BarcodeSearchResultModal
+                    isOpen={barcodeSearchResultModal.isOpen}
+                    onClose={() => setBarcodeSearchResultModal(prev => ({ ...prev, isOpen: false }))}
+                    barcode={barcodeSearchResultModal.barcode}
+                    barcodeFormat={barcodeSearchResultModal.barcodeFormat}
+                    searchResult={barcodeSearchResultModal.searchResult}
+                    isSearching={barcodeSearchResultModal.isSearching}
+                    searchError={barcodeSearchResultModal.searchError}
+                    onViewProduct={handleViewProductFromBarcode}
+                    onEditProduct={handleEditProductFromBarcode}
+                    onAddProduct={(bc, fmt) => handleAddProductWithBarcode(bc, fmt)}
+                    onScanAgain={() => {
+                      setBarcodeSearchResultModal(prev => ({ ...prev, isOpen: false }));
+                      setTimeout(() => setIsCatalogScannerOpen(true), 200);
+                    }}
+                    brands={brands}
+                  />
+                </React.Suspense>
+              )}
             </div>
           )}
 
@@ -5255,15 +5374,22 @@ const AdminDashboard = () => {
                           </h3>
                           <div className="bg-[#FDF8FA] p-4 rounded-2xl border border-pink-100/70 space-y-3">
                             <div>
-                              <span className="text-[10px] uppercase font-bold text-gray-400 block">Delivery / Profile Address</span>
-                              <p className="font-bold text-xs text-gray-800 mt-0.5">
-                                {meta.city || meta.state || meta.pincode
-                                  ? `${meta.city ? meta.city + ', ' : ''}${meta.state || ''}${meta.pincode ? ' - ' + meta.pincode : ''}`
-                                  : (selectedUserDetails.branch || 'No address provided yet')}
+                              <span className="text-[10px] uppercase font-bold text-gray-400 block">Full Delivery / Profile Address</span>
+                              <p className="font-bold text-xs text-gray-800 mt-0.5 leading-relaxed">
+                                {meta.address
+                                  ? `${meta.address}${meta.landmark ? ` (Landmark: ${meta.landmark})` : ''}`
+                                  : (meta.city || meta.state || meta.pincode
+                                      ? `${meta.city ? meta.city + ', ' : ''}${meta.state || ''}${meta.pincode ? ' - ' + meta.pincode : ''}`
+                                      : 'No street address saved yet')}
                               </p>
+                              {selectedUserDetails.branch && (
+                                <p className="text-[11px] text-gray-500 font-semibold mt-1">
+                                  Assigned Branch: <span className="text-gray-800">{selectedUserDetails.branch}</span>
+                                </p>
+                              )}
                             </div>
 
-                            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-pink-100/50">
+                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-pink-100/50">
                               <div>
                                 <span className="text-[10px] uppercase font-bold text-gray-400 block">City</span>
                                 <span className="font-bold text-xs text-gray-800">{meta.city || '—'}</span>
@@ -8339,10 +8465,18 @@ const AdminDashboard = () => {
                       </div>
 
                       {/* Role-Based Discount Pricing Matrix (All 4 Roles) */}
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-2 space-y-3">
                         <RolePricingMatrix
                           basePrice={editingProductData.mrp}
-                          onBasePriceChange={handleEditProductMrpChange}
+                          onBasePriceChange={(val) => {
+                            handleEditProductMrpChange(val);
+                            const baseNum = Number(val) || 0;
+                            setEditingProductData(prev => {
+                              const g = prev.gstPercent !== '' ? Number(prev.gstPercent) : 0;
+                              const amt = baseNum > 0 ? Number((baseNum - (baseNum / (1 + g / 100))).toFixed(2)) : '';
+                              return { ...prev, gstAmount: amt !== '' ? String(amt) : '', finalMrp: baseNum > 0 ? String(baseNum) : '' };
+                            });
+                          }}
                           rolePrices={{
                             generalPrice: editingProductData.generalPrice,
                             salonPrice: editingProductData.salonPrice,
@@ -8365,6 +8499,150 @@ const AdminDashboard = () => {
                           showBasePriceInput={true}
                           title="Role-Based Discount Pricing Matrix (All 4 Roles)"
                         />
+
+                        {/* Product-Wise GST on MRP (MRP Already Includes GST — Exclusive to MRP) */}
+                        <div className="p-4 rounded-2xl bg-[#FFF5F8] border border-pink-100 space-y-2.5">
+                          <div className="flex items-center justify-between flex-wrap gap-1">
+                            <span className="text-xs font-extrabold text-gray-900">
+                              Product-Wise GST Breakdown (MRP Already Includes GST)
+                            </span>
+                            <span className="text-[10px] font-bold text-[#D81B60]">
+                              Final MRP = Entered MRP (GST Included)
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">MRP (₹ Incl. GST)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={editingProductData.mrp}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleEditProductMrpChange(val);
+                                  const baseNum = Number(val) || 0;
+                                  setEditingProductData(prev => {
+                                    const g = prev.gstPercent !== '' ? Number(prev.gstPercent) : 0;
+                                    const amt = baseNum > 0 ? Number((baseNum - (baseNum / (1 + g / 100))).toFixed(2)) : '';
+                                    return { ...prev, mrp: val, gstAmount: amt !== '' ? String(amt) : '', finalMrp: baseNum > 0 ? String(baseNum) : '' };
+                                  });
+                                }}
+                                className="w-full px-2.5 py-2 rounded-xl border border-pink-200 bg-white font-mono font-bold text-gray-900 text-xs outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">GST % (0–28%)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="28"
+                                step="0.5"
+                                value={editingProductData.gstPercent ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw !== '' && (Number(raw) < 0 || Number(raw) > 28)) return;
+                                  setEditingProductData(prev => {
+                                    const baseNum = Number(prev.mrp) || 0;
+                                    const g = raw === '' ? '' : Number(raw);
+                                    const amt = baseNum > 0 && g !== '' ? Number((baseNum - (baseNum / (1 + g / 100))).toFixed(2)) : '';
+                                    return {
+                                      ...prev,
+                                      gstPercent: raw,
+                                      gstAmount: amt !== '' ? String(amt) : '',
+                                      finalMrp: baseNum > 0 ? String(baseNum) : ''
+                                    };
+                                  });
+                                }}
+                                className="w-full px-2.5 py-2 rounded-xl border border-pink-200 bg-white font-mono font-bold text-gray-900 text-xs outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Included GST Amt (₹)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={editingProductData.gstAmount ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setEditingProductData(prev => {
+                                    const baseNum = Number(prev.mrp) || 0;
+                                    const amt = raw === '' ? '' : Math.max(0, Number(raw) || 0);
+                                    const excl = Math.max(0.01, baseNum - Number(amt || 0));
+                                    const derivedG = amt !== '' && baseNum > 0 ? Number(((amt / excl) * 100).toFixed(2)) : prev.gstPercent;
+                                    return {
+                                      ...prev,
+                                      gstAmount: raw,
+                                      finalMrp: baseNum > 0 ? String(baseNum) : prev.finalMrp,
+                                      gstPercent: String(derivedG)
+                                    };
+                                  });
+                                }}
+                                className="w-full px-2.5 py-2 rounded-xl border border-purple-200 bg-white font-mono font-bold text-purple-900 text-xs outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Final MRP (₹ Incl. GST)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={editingProductData.finalMrp ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setEditingProductData(prev => {
+                                    const fin = raw === '' ? '' : Math.max(0, Number(raw) || 0);
+                                    const g = Number(prev.gstPercent || 0);
+                                    const amt = fin !== '' ? Number((fin - (fin / (1 + g / 100))).toFixed(2)) : prev.gstAmount;
+                                    return {
+                                      ...prev,
+                                      finalMrp: raw,
+                                      gstAmount: amt !== '' ? String(amt) : ''
+                                    };
+                                  });
+                                }}
+                                className="w-full px-2.5 py-2 rounded-xl border border-emerald-200 bg-white font-mono font-black text-emerald-800 text-xs outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Volume / Size & Hex Color Code */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-pink-100">
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Product Size / Volume</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. 50 ml, 100 g"
+                                value={editingProductData.size || ''}
+                                onChange={(e) => setEditingProductData(prev => ({ ...prev, size: e.target.value }))}
+                                className="w-full px-2.5 py-2 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Hex Color Code</label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="color"
+                                  value={/^#[0-9A-F]{6}$/i.test(editingProductData.hexColor || '') ? editingProductData.hexColor : '#FFFFFF'}
+                                  onChange={(e) => setEditingProductData(prev => ({ ...prev, hexColor: e.target.value.toUpperCase() }))}
+                                  className="w-8 h-8 rounded-lg border border-pink-200 cursor-pointer"
+                                />
+                                <input
+                                  type="text"
+                                  placeholder="e.g. #FF5733"
+                                  value={editingProductData.hexColor || ''}
+                                  onChange={(e) => {
+                                    let val = e.target.value.trim().toUpperCase();
+                                    if (val && !val.startsWith('#')) val = '#' + val;
+                                    setEditingProductData(prev => ({ ...prev, hexColor: val }));
+                                  }}
+                                  className="flex-1 px-2.5 py-2 rounded-xl border border-pink-200 bg-white font-mono font-bold text-gray-900 text-xs outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
@@ -8432,7 +8710,7 @@ const AdminDashboard = () => {
                           id: 'var_' + Date.now(),
                           name: vName || `Variant ${productVariants.length + 1}`,
                           attributes: { ...editVariantDraft.attributes },
-                          hexColor: isColorVariantActive ? (editVariantDraft.hexColor || '#D81B60') : undefined,
+                          hexColor: editVariantDraft.hexColor || (isColorVariantActive ? '#D81B60' : undefined),
                           mrp: baseMrp,
                           generalPrice: baseMrp,
                           salonPrice,
@@ -8841,13 +9119,17 @@ const AdminDashboard = () => {
           )}
 
           {/* Live Barcode Scanner Modal */}
-          <BarcodeScannerModal
-            isOpen={isBarcodeScannerOpen}
-            onClose={() => setIsBarcodeScannerOpen(false)}
-            onSelectBarcode={handleBarcodeScanned}
-            checkBarcodeInSupabase={checkBarcodeInSupabase}
-            excludeProductId={activeBarcodeTarget === 'edit' ? editingProductData?.id : null}
-          />
+          {isBarcodeScannerOpen && (
+            <React.Suspense fallback={null}>
+              <BarcodeScannerModal
+                isOpen={isBarcodeScannerOpen}
+                onClose={() => setIsBarcodeScannerOpen(false)}
+                onSelectBarcode={handleBarcodeScanned}
+                checkBarcodeInSupabase={checkBarcodeInSupabase}
+                excludeProductId={activeBarcodeTarget === 'edit' ? editingProductData?.id : null}
+              />
+            </React.Suspense>
+          )}
 
           {/* Shade Variant-Level Pricing & Quantity Discount Tiers Modal */}
           <ShadePricingModal

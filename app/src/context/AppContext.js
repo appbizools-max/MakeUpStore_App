@@ -37,6 +37,7 @@ import {
   clearFCMToken
 } from '../utils/fcmService';
 import { calculateDeliveryCharge, DEFAULT_DELIVERY_CONFIG } from '../utils/deliveryChargeCalculator';
+import { captureAppError, ERROR_SEVERITY } from '../utils/errorReporter';
 
 const AppContext = createContext();
 
@@ -1528,6 +1529,15 @@ export const AppProvider = ({ children }) => {
         }
         setIsCatalogLoading(false);
       } catch (err) {
+        captureAppError({
+          category: 'API_FAILURE',
+          severity: ERROR_SEVERITY.HIGH,
+          message: err?.message || 'Catalog fetch failed',
+          screen: 'home',
+          module: 'AppContext',
+          functionality: 'fetchCatalog',
+          error: err
+        });
         console.warn('Supabase catalog fetch error:', err.message || err);
         // Resilient fallback: ensure cached catalog data is rendered so user never sees a blank screen
         try {
@@ -2541,7 +2551,17 @@ export const AppProvider = ({ children }) => {
           const matched = products.filter(p => favIds.has(p.id));
           setFavorites(matched);
         }
-      } catch (err) { }
+      } catch (err) {
+        captureAppError({
+          category: 'API_FAILURE',
+          severity: ERROR_SEVERITY.LOW,
+          message: err?.message || 'Failed to load favorites',
+          screen: 'wishlist',
+          module: 'AppContext',
+          functionality: 'loadFavorites',
+          error: err
+        });
+      }
     };
 
     if (products.length > 0) {
@@ -3123,20 +3143,31 @@ export const AppProvider = ({ children }) => {
   const loadUserB2BVerification = useCallback(async (userId = userProfile?.id) => {
     if (!userId || !isB2BRole(userRole || userProfile?.role)) return null;
     try {
-      const rec = await fetchUserVerificationRecord(supabase, userId);
+      const rec = await fetchUserVerificationRecord(supabase, userId, userProfile?.phone);
       if (rec) {
         setUserVerificationRecord(rec);
-        if (rec.verification_status && rec.verification_status !== userProfile?.verificationStatus) {
-          setUserProfile(prev => ({
-            ...prev,
-            verificationStatus: rec.verification_status,
-            b2bVerified: rec.verification_status === 'approved' && Boolean(rec.b2b_verified),
-            rejectionReason: rec.rejection_reason || null
-          }));
-        }
+        const recStatus = rec.verification_status ? String(rec.verification_status).toLowerCase().trim() : null;
+        setUserProfile(prev => ({
+          ...prev,
+          ...(recStatus ? {
+            verificationStatus: recStatus,
+            b2bVerified: (recStatus === 'approved' || recStatus === 'verified') && Boolean(rec.b2b_verified)
+          } : {}),
+          rejectionReason: rec.rejection_reason || prev?.rejectionReason || null,
+          requestedDocuments: Array.isArray(rec.requested_documents) ? rec.requested_documents : (prev?.requestedDocuments || [])
+        }));
         return rec;
       }
     } catch (e) {
+      captureAppError({
+        category: 'B2B_VERIFICATION_SYNC',
+        severity: ERROR_SEVERITY.MEDIUM,
+        message: e?.message || 'Error loading user verification record',
+        screen: 'verification_status',
+        module: 'AppContext',
+        functionality: 'loadUserB2BVerification',
+        error: e
+      });
       console.warn('Error loading user verification record:', e);
     }
     return null;
@@ -3380,7 +3411,17 @@ export const AppProvider = ({ children }) => {
       setFavorites(prev => prev.filter(item => item.id !== product.id));
       try {
         await supabase.from('favorites').delete().eq('user_id', userId).eq('product_id', product.id);
-      } catch (err) { }
+      } catch (err) {
+        captureAppError({
+          category: 'API_FAILURE',
+          severity: ERROR_SEVERITY.LOW,
+          message: err?.message || 'Failed to load favorites',
+          screen: 'wishlist',
+          module: 'AppContext',
+          functionality: 'loadFavorites',
+          error: err
+        });
+      }
       return false;
     } else {
       setFavorites(prev => {
@@ -3393,7 +3434,17 @@ export const AppProvider = ({ children }) => {
           user_id: userId,
           product_id: product.id
         });
-      } catch (err) { }
+      } catch (err) {
+        captureAppError({
+          category: 'API_FAILURE',
+          severity: ERROR_SEVERITY.LOW,
+          message: err?.message || 'Failed to load favorites',
+          screen: 'wishlist',
+          module: 'AppContext',
+          functionality: 'loadFavorites',
+          error: err
+        });
+      }
       return true;
     }
   };
@@ -3534,10 +3585,28 @@ export const AppProvider = ({ children }) => {
         const { delivery_instructions, payment_method, payment_status, distance_km, ...fallbackOrder } = orderPayload;
         const { error: fallbackErr } = await supabase.from('orders').insert(fallbackOrder);
         if (fallbackErr) {
+          captureAppError({
+            category: 'ORDER_PERSISTENCE',
+            severity: ERROR_SEVERITY.CRITICAL,
+            message: fallbackErr?.message || 'Fallback order insert failed',
+            screen: 'checkout',
+            module: 'AppContext',
+            functionality: 'placeOrder',
+            error: fallbackErr
+          });
           console.error('Error writing order to Supabase:', fallbackErr);
         }
       }
     } catch (e) {
+      captureAppError({
+        category: 'ORDER_PERSISTENCE',
+        severity: ERROR_SEVERITY.CRITICAL,
+        message: e?.message || 'Order insert failed',
+        screen: 'checkout',
+        module: 'AppContext',
+        functionality: 'placeOrder',
+        error: e
+      });
       console.error('Error writing order to Supabase:', e);
     }
 

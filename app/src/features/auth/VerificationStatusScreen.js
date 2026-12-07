@@ -17,6 +17,7 @@ import { useApp } from '../../context/AppContext';
 import {
   ROLE_SHORT_TITLES,
   VERIFICATION_STATUSES,
+  STANDARD_DOCUMENT_SLOTS,
   isUserB2BVerified
 } from '../../utils/b2bVerificationService';
 import { getSafeImageSource } from '../../utils/imageUtils';
@@ -69,7 +70,11 @@ export const VerificationStatusScreen = () => {
     })
     : 'Recently';
 
-  const rejectionReason = userProfile?.rejectionReason || userVerificationRecord?.rejection_reason || 'Please provide updated proof of business registration or identity.';
+  const rejectionReason = userProfile?.rejectionReason || userVerificationRecord?.rejection_reason || 'Please upload the requested documents to complete professional verification.';
+  const requestedDocKeys = Array.isArray(userVerificationRecord?.requested_documents)
+    ? userVerificationRecord.requested_documents
+    : (Array.isArray(userProfile?.requestedDocuments) ? userProfile.requestedDocuments : []);
+  const requestedDocLabels = requestedDocKeys.map(k => STANDARD_DOCUMENT_SLOTS.find(s => s.key === k)?.label || k);
 
   const handleContactSupport = () => {
     const rawPhone = storeSettings?.identity?.supportPhone || storeSettings?.supportPhone || '';
@@ -200,6 +205,20 @@ export const VerificationStatusScreen = () => {
               <Text className="text-xs text-stone-800 leading-relaxed font-semibold">
                 "{rejectionReason}"
               </Text>
+              {requestedDocLabels.length > 0 && (
+                <View className="mt-3 pt-2.5 border-t border-amber-100">
+                  <Text className="text-[10.5px] font-black text-amber-900 uppercase tracking-wider mb-1.5">
+                    Requested Documents ({requestedDocLabels.length}):
+                  </Text>
+                  <View className="flex-row flex-wrap gap-1.5">
+                    {requestedDocLabels.map((lbl, idx) => (
+                      <View key={idx} className="bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full">
+                        <Text className="text-[10.5px] font-bold text-amber-900">{lbl}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
             </View>
 
             <TouchableOpacity
@@ -208,7 +227,7 @@ export const VerificationStatusScreen = () => {
               className="w-full bg-[#D81B60] py-3.5 rounded-full items-center justify-center shadow-md mb-2"
             >
               <Text className="text-white font-black text-sm">
-                Update Details & Resubmit
+                {requestedDocLabels.length > 0 ? 'Upload Requested Documents & Resubmit' : 'Update Details & Resubmit'}
               </Text>
             </TouchableOpacity>
           </View>

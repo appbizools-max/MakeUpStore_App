@@ -30,10 +30,13 @@ import {
   LogOut,
   ChevronDown,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
   Sparkle,
   Truck,
-  Bike
+  Bike,
+  Globe
 } from 'lucide-react';
 import { canAccessTab, isEmployeeUser } from '../../utils/permissionEngine';
 
@@ -90,6 +93,14 @@ export const AdminSidebar = ({
     'b2b-verification': false,
     employees: false
   });
+  const [openSections, setOpenSections] = useState(() => {
+    try {
+      const saved = localStorage.getItem('salbeau_admin_open_sections');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [hoveredTooltip, setHoveredTooltip] = useState(null);
 
   // Auto-expand parent menus if a child route is currently active
@@ -126,6 +137,7 @@ export const AdminSidebar = ({
     if (itemId === 'add_brand') return activeTab === 'add_brand';
     if (itemId === 'products') return activeTab === 'products' || activeTab === 'products/new';
     if (itemId === 'products/bulk') return activeTab === 'products/bulk';
+    if (itemId === 'products/excel-history') return activeTab === 'products/excel-history';
     if (itemId === 'attributes') return activeTab === 'attributes';
     if (itemId === 'order_updated') return activeTab === 'order_updated';
     if (itemId === 'delivery_partners') return activeTab === 'delivery_partners';
@@ -135,10 +147,7 @@ export const AdminSidebar = ({
     if (itemId === 'users/b2b') return activeTab === 'users/b2b' || activeTab === 'user/b2b';
     if (itemId === 'search_requests') return activeTab === 'search_requests';
     if (itemId === 'abandoned_carts') return activeTab === 'abandoned_carts';
-    if (itemId === 'b2b-verification') return activeTab === 'b2b-verification' || activeTab === 'b2b_verification';
-    if (itemId === 'b2b-verification/salon') return activeTab === 'b2b-verification/salon' || activeTab === 'b2b_verification/salon';
-    if (itemId === 'b2b-verification/makeup-artist') return activeTab === 'b2b-verification/makeup-artist' || activeTab === 'b2b_verification/makeup_artist';
-    if (itemId === 'b2b-verification/beautician') return activeTab === 'b2b-verification/beautician' || activeTab === 'b2b_verification/beautician';
+    if (itemId === 'b2b-verification') return activeTab.startsWith('b2b-verification') || activeTab.startsWith('b2b_verification');
     if (itemId === 'cancel_fee') return activeTab === 'cancel_fee';
     if (itemId === 'pricing_rules') return activeTab === 'pricing_rules';
     if (itemId === 'employees') return activeTab === 'employees' || activeTab === 'employees/new';
@@ -236,6 +245,13 @@ export const AdminSidebar = ({
           icon: Building2,
           badge: (branches || []).length > 0 ? (branches || []).length : null,
           badgeVariant: 'neutral'
+        },
+        {
+          id: 'seo_management',
+          label: 'SEO Management',
+          icon: Globe,
+          badge: 'Live',
+          badgeVariant: 'emerald'
         }
       ]
     },
@@ -274,6 +290,11 @@ export const AdminSidebar = ({
           icon: Package,
           badge: (products || []).length > 0 ? (products || []).length : null,
           badgeVariant: 'neutral'
+        },
+        {
+          id: 'products/excel-history',
+          label: 'Excel Upload History',
+          icon: FileSpreadsheet
         },
         {
           id: 'attributes',
@@ -364,40 +385,10 @@ export const AdminSidebar = ({
       items: [
         {
           id: 'b2b-verification',
-          label: 'B2B Applications',
+          label: 'B2B Verification',
           icon: ShieldAlert,
           badge: b2bPendingTotal > 0 ? b2bPendingTotal : null,
-          badgeVariant: 'amber',
-          subItems: [
-            {
-              id: 'b2b-verification',
-              label: 'All Applications',
-              icon: ShieldAlert,
-              badge: b2bPendingTotal > 0 ? b2bPendingTotal : null,
-              badgeVariant: 'amber'
-            },
-            {
-              id: 'b2b-verification/salon',
-              label: 'Salon Verification',
-              icon: Store,
-              badge: b2bPendingSalon > 0 ? b2bPendingSalon : null,
-              badgeVariant: 'amber'
-            },
-            {
-              id: 'b2b-verification/makeup-artist',
-              label: 'Makeup Artist',
-              icon: Sparkles,
-              badge: b2bPendingArtist > 0 ? b2bPendingArtist : null,
-              badgeVariant: 'amber'
-            },
-            {
-              id: 'b2b-verification/beautician',
-              label: 'Beautician',
-              icon: Award,
-              badge: b2bPendingBeautician > 0 ? b2bPendingBeautician : null,
-              badgeVariant: 'amber'
-            }
-          ]
+          badgeVariant: 'amber'
         }
       ]
     },
@@ -429,16 +420,6 @@ export const AdminSidebar = ({
             { id: 'employees', label: 'All Employees', icon: Users },
             { id: 'employees/new', label: 'Add Employee', icon: UserPlus }
           ]
-        }
-      ]
-    },
-    {
-      title: 'SYSTEM & QUICK ACCESS',
-      items: [
-        {
-          id: 'quick_panel',
-          label: 'Quick Panel',
-          icon: SlidersHorizontal
         }
       ]
     }
@@ -510,6 +491,17 @@ export const AdminSidebar = ({
     }));
   };
 
+  const toggleSection = (sectionTitle) => {
+    setOpenSections(prev => {
+      const current = prev[sectionTitle] !== false;
+      const next = { ...prev, [sectionTitle]: !current };
+      try {
+        localStorage.setItem('salbeau_admin_open_sections', JSON.stringify(next));
+      } catch { /* ignore storage errors */ }
+      return next;
+    });
+  };
+
   return (
     <>
       {/* ========================================================================= */}
@@ -553,11 +545,13 @@ export const AdminSidebar = ({
             <button
               type="button"
               onClick={toggleSidebar}
+              onMouseEnter={(e) => handleTooltipEnter(e, isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar', null)}
+              onMouseLeave={handleTooltipLeave}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#D81B60] hover:bg-[#FFF5F8] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none shrink-0"
-              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={isSidebarCollapsed ? 'Expand sidebar (icons + labels)' : 'Collapse sidebar (icons only)'}
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <Menu size={18} />
+              {isSidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
           </div>
 
@@ -569,24 +563,56 @@ export const AdminSidebar = ({
             tabIndex={0}
             aria-label="Main Navigation Menu"
           >
-            {filteredNavSections.map((section) => (
+            {filteredNavSections.map((section) => {
+              const isSectionOpen = openSections[section.title] !== false;
+              const sectionHasActive = section.items.some(item =>
+                isItemActive(item.id) || (Array.isArray(item.subItems) && item.subItems.some(sub => isItemActive(sub.id)))
+              );
+
+              return (
               <div key={section.title} className={isSidebarCollapsed ? 'w-full flex flex-col items-center mb-1' : 'mb-2.5'}>
                 {/* Section Header */}
                 {!isSidebarCollapsed ? (
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2.5 py-1 mb-0.5 select-none">
-                    {section.title}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title)}
+                    aria-expanded={isSectionOpen}
+                    className={`w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 mb-0.5 rounded-lg transition-colors cursor-pointer select-none focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${
+                      !isSectionOpen && sectionHasActive
+                        ? 'text-[#D81B60] bg-[#FFF5F8]/80'
+                        : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <span>{section.title}</span>
+                      {!isSectionOpen && sectionHasActive && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D81B60] shrink-0" />
+                      )}
+                    </span>
+                    <ChevronDown
+                      size={12}
+                      className={`shrink-0 transition-transform duration-200 ${isSectionOpen ? 'rotate-0 text-slate-400' : '-rotate-90 text-slate-400'}`}
+                    />
+                  </button>
                 ) : (
                   <div className="w-6 border-b border-slate-100 my-1 opacity-70" />
                 )}
 
                 {/* Items in Section */}
-                <div className={isSidebarCollapsed ? 'space-y-1 w-full flex flex-col items-center' : 'space-y-0.5'}>
+                <div
+                  className={
+                    isSidebarCollapsed
+                      ? 'space-y-1 w-full flex flex-col items-center'
+                      : `grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isSectionOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`
+                  }
+                >
+                  <div className={isSidebarCollapsed ? 'space-y-1 w-full flex flex-col items-center' : 'overflow-hidden space-y-0.5'}>
                   {section.items.map((item) => {
                     const Icon = item.icon;
-                    const isActive = isItemActive(item.id);
                     const hasSubItems = Array.isArray(item.subItems) && item.subItems.length > 0;
-                    const isSubOpen = openSubmenus[item.id] || (hasSubItems && item.subItems.some(sub => isItemActive(sub.id)));
+                    const hasActiveChild = hasSubItems && item.subItems.some(sub => isItemActive(sub.id));
+                    const isActive = isItemActive(item.id) || hasActiveChild;
+                    const isSubOpen = Boolean(openSubmenus[item.id]);
                     const tooltipBadge = item.badge || (hasSubItems ? item.subItems.find(s => isItemActive(s.id))?.label : null);
 
                     // --- Collapsed Sidebar Button ---
@@ -625,85 +651,110 @@ export const AdminSidebar = ({
                     // --- Expanded Sidebar Item ---
                     return (
                       <div key={item.id} className="space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (item.id === 'logout' || item.isAction) {
-                              onLogoutClick();
-                              return;
-                            }
-                            if (hasSubItems) {
-                              toggleSubmenu(item.id);
-                              const isCurrentlyInside = item.subItems.some(sub => isItemActive(sub.id));
-                              if (!isCurrentlyInside) {
-                                navigateToTab(item.subItems?.[0]?.id || item.id);
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (item.id === 'logout' || item.isAction) {
+                                onLogoutClick();
+                                return;
                               }
-                              return;
-                            }
-                            navigateToTab(item.id);
-                          }}
-                          aria-expanded={hasSubItems ? isSubOpen : undefined}
-                          className={`w-full h-10 px-2.5 rounded-xl text-[13px] flex items-center justify-between transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${isActive
-                            ? 'bg-white text-[#D81B60] font-semibold shadow-2xs relative before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-[#D81B60] before:rounded-r-full'
-                            : 'text-slate-600 hover:bg-[#FFF5F8]/70 hover:text-[#D81B60]'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon size={18} className={`shrink-0 transition-transform ${isActive ? 'scale-105 text-[#D81B60]' : 'text-slate-500 group-hover:scale-105 group-hover:text-[#D81B60]'}`} />
-                            <span className="truncate">{item.label}</span>
-                          </div>
+                              if (hasSubItems) {
+                                if (!hasActiveChild) {
+                                  setOpenSubmenus(prev => ({ ...prev, [item.id]: true }));
+                                  navigateToTab(item.subItems?.[0]?.id || item.id);
+                                } else {
+                                  toggleSubmenu(item.id);
+                                }
+                                return;
+                              }
+                              navigateToTab(item.id);
+                            }}
+                            aria-expanded={hasSubItems ? isSubOpen : undefined}
+                            className={`flex-1 min-w-0 h-10 px-2.5 rounded-xl text-[13px] flex items-center justify-between transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${isActive
+                              ? 'bg-white text-[#D81B60] font-semibold shadow-2xs relative before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-1 before:bg-[#D81B60] before:rounded-r-full'
+                              : 'text-slate-600 hover:bg-[#FFF5F8]/70 hover:text-[#D81B60]'
+                              }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <Icon size={18} className={`shrink-0 transition-transform ${isActive ? 'scale-105 text-[#D81B60]' : 'text-slate-500 group-hover:scale-105 group-hover:text-[#D81B60]'}`} />
+                              <span className="truncate">{item.label}</span>
+                            </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {item.badge !== undefined && item.badge !== null && (
-                              <span className={`text-[10px] px-2 py-0.5 rounded-full tabular-nums shrink-0 ${getBadgeStyles(item.badgeVariant)}`}>
-                                {item.badge}
-                              </span>
-                            )}
-                            {hasSubItems && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {item.badge !== undefined && item.badge !== null && (
+                                <span className={`text-[10px] px-2 py-0.5 rounded-full tabular-nums shrink-0 ${getBadgeStyles(item.badgeVariant)}`}>
+                                  {item.badge}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+
+                          {hasSubItems && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSubmenu(item.id);
+                              }}
+                              aria-label={`${isSubOpen ? 'Collapse' : 'Expand'} ${item.label} submenu`}
+                              aria-expanded={isSubOpen}
+                              className={`w-7 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${
+                                isActive
+                                  ? 'text-[#D81B60] hover:bg-[#FFF5F8]'
+                                  : 'text-slate-400 hover:text-[#D81B60] hover:bg-[#FFF5F8]/70'
+                              }`}
+                            >
                               <ChevronDown
                                 size={14}
-                                className={`text-slate-400 transition-transform duration-200 ${isSubOpen ? 'rotate-180 text-[#D81B60]' : ''}`}
+                                className={`transition-transform duration-200 ${isSubOpen ? 'rotate-180' : 'rotate-0'}`}
                               />
-                            )}
-                          </div>
-                        </button>
+                            </button>
+                          )}
+                        </div>
 
                         {/* Submenu Accordion */}
-                        {hasSubItems && isSubOpen && (
-                          <div className="ml-3.5 pl-3 border-l-2 border-pink-100/90 space-y-0.5 py-0.5 animate-fade-in">
-                            {item.subItems.map((sub) => {
-                              const SubIcon = sub.icon || null;
-                              const isSubActive = isItemActive(sub.id);
-                              return (
-                                <button
-                                  key={sub.id}
-                                  type="button"
-                                  onClick={() => navigateToTab(sub.id)}
-                                  className={`w-full h-8 px-2 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${isSubActive
-                                    ? 'bg-white text-[#D81B60] font-semibold'
-                                    : 'text-slate-500 hover:bg-[#FFF5F8]/50 hover:text-[#D81B60]'
-                                    }`}
-                                >
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    {SubIcon && <SubIcon size={13} className={`shrink-0 ${isSubActive ? 'text-[#D81B60]' : 'text-slate-400'}`} />}
-                                    <span className="truncate">{sub.label}</span>
-                                  </div>
-                                  {sub.badge !== undefined && sub.badge !== null && (
-                                    <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full tabular-nums ${getBadgeStyles(sub.badgeVariant || item.badgeVariant)}`}>
-                                      {sub.badge}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
+                        {hasSubItems && (
+                          <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isSubOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                            <div className="overflow-hidden">
+                              <div className="ml-3.5 pl-3 border-l-2 border-pink-100/90 space-y-0.5 py-0.5">
+                                {item.subItems.map((sub) => {
+                                  const SubIcon = sub.icon || null;
+                                  const isSubActive = isItemActive(sub.id);
+                                  return (
+                                    <button
+                                      key={sub.id}
+                                      type="button"
+                                      onClick={() => navigateToTab(sub.id)}
+                                      className={`w-full h-8 px-2 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:outline-none ${isSubActive
+                                        ? 'bg-white text-[#D81B60] font-semibold'
+                                        : 'text-slate-500 hover:bg-[#FFF5F8]/50 hover:text-[#D81B60]'
+                                        }`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        {SubIcon && <SubIcon size={13} className={`shrink-0 ${isSubActive ? 'text-[#D81B60]' : 'text-slate-400'}`} />}
+                                        <span className="truncate">{sub.label}</span>
+                                      </div>
+                                      {sub.badge !== undefined && sub.badge !== null && (
+                                        <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full tabular-nums ${getBadgeStyles(sub.badgeVariant || item.badgeVariant)}`}>
+                                          {sub.badge}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </nav>
         </div>
 
@@ -805,98 +856,153 @@ export const AdminSidebar = ({
 
             {/* Mobile Scrollable Nav */}
             <nav className="flex-1 min-h-0 overflow-y-auto py-3 px-3 space-y-4" aria-label="Mobile Navigation List">
-              {filteredNavSections.map((section) => (
+              {filteredNavSections.map((section) => {
+                const isSectionOpen = openSections[section.title] !== false;
+                const sectionHasActive = section.items.some(item =>
+                  isItemActive(item.id) || (Array.isArray(item.subItems) && item.subItems.some(sub => isItemActive(sub.id)))
+                );
+
+                return (
                 <div key={section.title} className="space-y-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2.5 py-1 select-none">
-                    {section.title}
-                  </div>
-                  <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title)}
+                    aria-expanded={isSectionOpen}
+                    className={`w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg transition-colors cursor-pointer select-none ${
+                      !isSectionOpen && sectionHasActive
+                        ? 'text-[#D81B60] bg-[#FFF5F8]/80'
+                        : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <span>{section.title}</span>
+                      {!isSectionOpen && sectionHasActive && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D81B60] shrink-0" />
+                      )}
+                    </span>
+                    <ChevronDown
+                      size={12}
+                      className={`shrink-0 transition-transform duration-200 ${isSectionOpen ? 'rotate-0' : '-rotate-90'}`}
+                    />
+                  </button>
+
+                  <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isSectionOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                    <div className="overflow-hidden space-y-0.5">
                     {section.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = isItemActive(item.id);
                       const hasSubItems = Array.isArray(item.subItems) && item.subItems.length > 0;
-                      const isSubOpen = openSubmenus[item.id] || (hasSubItems && item.subItems.some(sub => isItemActive(sub.id)));
+                      const hasActiveChild = hasSubItems && item.subItems.some(sub => isItemActive(sub.id));
+                      const isActive = isItemActive(item.id) || hasActiveChild;
+                      const isSubOpen = Boolean(openSubmenus[item.id]);
 
                       return (
                         <div key={item.id} className="space-y-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (item.id === 'logout' || item.isAction) {
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (item.id === 'logout' || item.isAction) {
+                                  setIsMobileDrawerOpen(false);
+                                  onLogoutClick();
+                                  return;
+                                }
+                                if (hasSubItems) {
+                                  if (!hasActiveChild) {
+                                    setOpenSubmenus(prev => ({ ...prev, [item.id]: true }));
+                                    navigateToTab(item.subItems?.[0]?.id || item.id);
+                                    setIsMobileDrawerOpen(false);
+                                  } else {
+                                    toggleSubmenu(item.id);
+                                  }
+                                  return;
+                                }
+                                navigateToTab(item.id);
                                 setIsMobileDrawerOpen(false);
-                                onLogoutClick();
-                                return;
-                              }
-                              if (hasSubItems) {
-                                toggleSubmenu(item.id);
-                                return;
-                              }
-                              navigateToTab(item.id);
-                              setIsMobileDrawerOpen(false);
-                            }}
-                            className={`w-full h-10 px-2.5 rounded-xl text-[13px] flex items-center justify-between transition-colors cursor-pointer ${isActive
-                              ? 'bg-white text-[#D81B60] font-semibold'
-                              : 'text-slate-600 hover:bg-[#FFF5F8]/70 hover:text-[#D81B60]'
-                              }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Icon size={18} className={`shrink-0 ${isActive ? 'text-[#D81B60]' : 'text-slate-500'}`} />
-                              <span className="truncate">{item.label}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {item.badge !== undefined && item.badge !== null && (
-                                <span className={`text-[10px] px-2 py-0.5 rounded-full tabular-nums ${getBadgeStyles(item.badgeVariant)}`}>
-                                  {item.badge}
-                                </span>
-                              )}
-                              {hasSubItems && (
+                              }}
+                              className={`flex-1 min-w-0 h-10 px-2.5 rounded-xl text-[13px] flex items-center justify-between transition-colors cursor-pointer ${isActive
+                                ? 'bg-white text-[#D81B60] font-semibold'
+                                : 'text-slate-600 hover:bg-[#FFF5F8]/70 hover:text-[#D81B60]'
+                                }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Icon size={18} className={`shrink-0 ${isActive ? 'text-[#D81B60]' : 'text-slate-500'}`} />
+                                <span className="truncate">{item.label}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {item.badge !== undefined && item.badge !== null && (
+                                  <span className={`text-[10px] px-2 py-0.5 rounded-full tabular-nums ${getBadgeStyles(item.badgeVariant)}`}>
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+
+                            {hasSubItems && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleSubmenu(item.id);
+                                }}
+                                aria-label={`${isSubOpen ? 'Collapse' : 'Expand'} ${item.label} submenu`}
+                                aria-expanded={isSubOpen}
+                                className={`w-7 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                                  isActive ? 'text-[#D81B60]' : 'text-slate-400 hover:text-[#D81B60]'
+                                }`}
+                              >
                                 <ChevronDown
                                   size={14}
-                                  className={`text-slate-400 transition-transform ${isSubOpen ? 'rotate-180 text-[#D81B60]' : ''}`}
+                                  className={`transition-transform duration-200 ${isSubOpen ? 'rotate-180' : 'rotate-0'}`}
                                 />
-                              )}
-                            </div>
-                          </button>
+                              </button>
+                            )}
+                          </div>
 
                           {/* Mobile Submenu */}
-                          {hasSubItems && isSubOpen && (
-                            <div className="ml-3.5 pl-3 border-l-2 border-pink-100/90 space-y-0.5 py-1">
-                              {item.subItems.map((sub) => {
-                                const SubIcon = sub.icon || null;
-                                const isSubActive = isItemActive(sub.id);
-                                return (
-                                  <button
-                                    key={sub.id}
-                                    type="button"
-                                    onClick={() => {
-                                      navigateToTab(sub.id);
-                                      setIsMobileDrawerOpen(false);
-                                    }}
-                                    className={`w-full h-8 px-2 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer ${isSubActive
-                                      ? 'bg-white text-[#D81B60] font-semibold'
-                                      : 'text-slate-500 hover:bg-[#FFF5F8]/50 hover:text-[#D81B60]'
-                                      }`}
-                                  >
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      {SubIcon && <SubIcon size={13} className={`shrink-0 ${isSubActive ? 'text-[#D81B60]' : 'text-slate-400'}`} />}
-                                      <span className="truncate">{sub.label}</span>
-                                    </div>
-                                    {sub.badge !== undefined && sub.badge !== null && (
-                                      <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full tabular-nums ${getBadgeStyles(sub.badgeVariant || item.badgeVariant)}`}>
-                                        {sub.badge}
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              })}
+                          {hasSubItems && (
+                            <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isSubOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                              <div className="overflow-hidden">
+                                <div className="ml-3.5 pl-3 border-l-2 border-pink-100/90 space-y-0.5 py-1">
+                                  {item.subItems.map((sub) => {
+                                    const SubIcon = sub.icon || null;
+                                    const isSubActive = isItemActive(sub.id);
+                                    return (
+                                      <button
+                                        key={sub.id}
+                                        type="button"
+                                        onClick={() => {
+                                          navigateToTab(sub.id);
+                                          setIsMobileDrawerOpen(false);
+                                        }}
+                                        className={`w-full h-8 px-2 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer ${isSubActive
+                                          ? 'bg-white text-[#D81B60] font-semibold'
+                                          : 'text-slate-500 hover:bg-[#FFF5F8]/50 hover:text-[#D81B60]'
+                                          }`}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          {SubIcon && <SubIcon size={13} className={`shrink-0 ${isSubActive ? 'text-[#D81B60]' : 'text-slate-400'}`} />}
+                                          <span className="truncate">{sub.label}</span>
+                                        </div>
+                                        {sub.badge !== undefined && sub.badge !== null && (
+                                          <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full tabular-nums ${getBadgeStyles(sub.badgeVariant || item.badgeVariant)}`}>
+                                            {sub.badge}
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>
                       );
                     })}
+                    </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </nav>
 
             {/* Mobile Drawer Footer */}

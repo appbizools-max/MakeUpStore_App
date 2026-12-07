@@ -36,6 +36,10 @@ import { CustomerUpiPaymentStatusScreen } from './src/features/cart/CustomerUpiP
 import { BogoOffersScreen } from './src/features/offers/BogoOffersScreen';
 import { FloatingCenterTabBar } from './src/components/navigation/FloatingCenterTabBar';
 import { NetworkStatusBanner } from './src/components/common/NetworkStatusBanner';
+import { StartupDiagnosticScreen } from './src/components/common/StartupDiagnosticScreen';
+import { runStartupHealthCheck } from './src/utils/startupHealthCheck';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './src/config/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestFCMToken } from './src/utils/fcmService';
 
 
@@ -80,9 +84,34 @@ const MainShell = () => {
     goBack,
   } = useApp();
   const [fontTimeoutPassed, setFontTimeoutPassed] = useState(false);
+  const [startupHealth, setStartupHealth] = useState({ status: 'checking', result: null, bypassedOffline: false });
+
+  const executeStartupCheck = async () => {
+    setStartupHealth(prev => ({ ...prev, status: 'checking' }));
+    const res = await runStartupHealthCheck({
+      supabaseUrl: SUPABASE_URL,
+      supabaseAnonKey: SUPABASE_ANON_KEY,
+      supabaseClient: supabase,
+      storage: AsyncStorage,
+      retries: 1,
+      timeoutMs: 6000
+    });
+    setStartupHealth({
+      status: res.canStart ? 'ready' : 'blocked',
+      result: res,
+      bypassedOffline: false
+    });
+  };
+
   useEffect(() => {
     const t = setTimeout(() => setFontTimeoutPassed(true), 2500);
     return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    executeStartupCheck().catch(() => {
+      setStartupHealth({ status: 'ready', result: null, bypassedOffline: false });
+    });
   }, []);
 
   const lastBackPressTimeRef = useRef(0);
@@ -257,6 +286,17 @@ const MainShell = () => {
 
   if (!fontsLoaded && !fontTimeoutPassed) {
     return <SplashScreen />;
+  }
+
+  if (startupHealth.status === 'blocked' && !startupHealth.bypassedOffline) {
+    return (
+      <StartupDiagnosticScreen
+        healthResult={startupHealth.result}
+        isRetrying={startupHealth.status === 'checking'}
+        onRetry={executeStartupCheck}
+        onContinueOffline={() => setStartupHealth(prev => ({ ...prev, bypassedOffline: true }))}
+      />
+    );
   }
 
   const hideBottomNav =

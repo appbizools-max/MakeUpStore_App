@@ -96,6 +96,14 @@ import {
   downloadImportReportExcel
 } from '../../utils/excelTemplateGenerator';
 import {
+  uploadOriginalExcelFile,
+  recordExcelUploadHistory
+} from '../../services/excelUploadHistoryService';
+import {
+  SIZE_UNIT_GROUPS,
+  formatSizeWeight
+} from '../../utils/sizeWeightUtils';
+import {
   REQUIRED_HEADERS,
   DEFAULT_GST_SLAB,
   validateExcelHeaders,
@@ -928,6 +936,8 @@ export const DEFAULT_COLUMN_CONFIG = [
   { key: 'artistPrice', label: 'Makeup Artist Price', canonicalCol: 14, canonicalName: 'Makeup_Artist_Price', group: 'Role Pricing', visible: true, mandatory: false },
   { key: 'beauticianPrice', label: 'Beautician Price', canonicalCol: 15, canonicalName: 'Beautician_Price', group: 'Role Pricing', visible: true, mandatory: false },
   { key: 'gst', label: 'GST %', canonicalCol: 16, canonicalName: 'GST_%', group: 'Role Pricing', visible: true, mandatory: false },
+  { key: 'gstAmount', label: 'GST Amount (₹)', canonicalCol: null, canonicalName: 'GST_AMOUNT', group: 'Role Pricing', visible: true, mandatory: false },
+  { key: 'finalMrp', label: 'Final MRP (₹)', canonicalCol: null, canonicalName: 'FINAL_MRP', group: 'Role Pricing', visible: true, mandatory: false },
   { key: 'productActive', label: 'Product Active', canonicalCol: 17, canonicalName: 'Product_Active', group: 'Publication', visible: true, mandatory: false },
   { key: 'status', label: 'Status', canonicalCol: 18, canonicalName: 'Status', group: 'Publication', visible: true, mandatory: false },
   { key: 'actions', label: 'Actions', canonicalCol: 19, canonicalName: 'Actions', group: 'Controls', visible: true, mandatory: true },
@@ -1058,6 +1068,9 @@ export const BulkProductEntryModal = ({
 }) => {
   if (!isOpen && !isPageMode) return null;
 
+  const { currentAuthUser } = useAdmin() || {};
+  const lastUploadedFileMetaRef = useRef(null);
+
   // Real configured discounts from Admin settings
   const salonDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.salon ?? 10);
   const artistDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.artist ?? 12);
@@ -1067,6 +1080,16 @@ export const BulkProductEntryModal = ({
   const [filterMode, setFilterMode] = useState('ALL'); // ALL, READY, REVIEW, ERRORS, DRAFT
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRowIds, setSelectedRowIds] = useState(new Set());
+  const [isBulkAttrModalOpen, setIsBulkAttrModalOpen] = useState(false);
+  const [bulkAttrForm, setBulkAttrForm] = useState({
+    scope: 'selected',
+    sizeValue: '',
+    sizeUnit: '',
+    customSizeUnit: '',
+    shade: '',
+    hexColor: '',
+    gst: ''
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bulkNotice, setBulkNotice] = useState(null);
   const [submissionValidationErrors, setSubmissionValidationErrors] = useState([]);
@@ -2382,7 +2405,14 @@ export const BulkProductEntryModal = ({
       // Bi-directional MRP & Rupee price / Discount % synchronization
       if (field === 'mrp') {
         const numMrp = Number(value) || 0;
+        const gstPct = updated.gst !== '' && updated.gst !== undefined ? Number(updated.gst) : 0;
         if (numMrp > 0) {
+          // MRP is already GST-inclusive: extract included GST breakdown, Final MRP = MRP
+          const inclGstAmt = updated.gst !== '' && updated.gst !== undefined
+            ? Number((numMrp - (numMrp / (1 + gstPct / 100))).toFixed(2))
+            : '';
+          updated.gstAmount = inclGstAmt;
+          updated.finalMrp = numMrp;
           if (updated.generalDiscount !== '') {
             updated.generalPrice = calculatePriceFromDiscount(numMrp, updated.generalDiscount);
           }
@@ -2395,6 +2425,45 @@ export const BulkProductEntryModal = ({
           if (updated.beauticianDiscount !== '') {
             updated.beauticianPrice = calculatePriceFromDiscount(numMrp, updated.beauticianDiscount);
           }
+        } else {
+          updated.gstAmount = '';
+          updated.finalMrp = '';
+        }
+      }
+
+      // Product-wise GST applies EXCLUSIVELY to MRP (MRP is already GST-inclusive; never alters role prices)
+      if (field === 'gst') {
+        const numMrp = Number(updated.mrp) || 0;
+        const gstPct = value === '' ? '' : Math.max(0, Math.min(28, Number(value) || 0));
+        updated.gst = gstPct;
+        updated.gstPercent = gstPct;
+        if (numMrp > 0 && gstPct !== '') {
+          updated.gstAmount = Number((numMrp - (numMrp / (1 + gstPct / 100))).toFixed(2));
+          updated.finalMrp = numMrp;
+        } else if (gstPct === '') {
+          updated.gstAmount = '';
+          updated.finalMrp = numMrp > 0 ? numMrp : '';
+        }
+      }
+
+      if (field === 'gstAmount') {
+        const numMrp = Number(updated.mrp) || 0;
+        const rawAmt = value === '' ? '' : Math.max(0, Number(value) || 0);
+        updated.gstAmount = rawAmt;
+        if (rawAmt !== '' && numMrp > 0) {
+          const exclBase = Math.max(0.01, numMrp - rawAmt);
+          updated.finalMrp = numMrp;
+          updated.gst = Number(((rawAmt / exclBase) * 100).toFixed(2));
+          updated.gstPercent = updated.gst;
+        }
+      }
+
+      if (field === 'finalMrp') {
+        const rawFinal = value === '' ? '' : Math.max(0, Number(value) || 0);
+        updated.finalMrp = rawFinal;
+        if (rawFinal !== '' && updated.gst !== '' && updated.gst !== undefined) {
+          const g = Number(updated.gst) || 0;
+          updated.gstAmount = Number((rawFinal - (rawFinal / (1 + g / 100))).toFixed(2));
         }
       }
 
@@ -3008,6 +3077,55 @@ export const BulkProductEntryModal = ({
     setBulkNotice({ type: 'success', text: `Updated ${field} for ${selectedRowIds.size} rows.` });
   };
 
+  const handleApplyBulkAttributes = (e) => {
+    e.preventDefault();
+    const useSelected = bulkAttrForm.scope === 'selected' && selectedRowIds.size > 0;
+    let updatedCount = 0;
+    const hasSize = bulkAttrForm.sizeValue.trim() !== '' || bulkAttrForm.sizeUnit !== '';
+    const formattedBulkSize = hasSize
+      ? formatSizeWeight({
+          size_value: bulkAttrForm.sizeValue,
+          size_unit: bulkAttrForm.sizeUnit,
+          custom_size_unit: bulkAttrForm.customSizeUnit
+        }) || bulkAttrForm.sizeValue.trim()
+      : '';
+    const cleanHex = bulkAttrForm.hexColor.trim().toUpperCase();
+    const normalizedHex = cleanHex ? (cleanHex.startsWith('#') ? cleanHex : `#${cleanHex}`) : '';
+
+    setRows(prev => prev.map(r => {
+      if (useSelected && !selectedRowIds.has(r._id)) return r;
+      updatedCount++;
+      const next = { ...r };
+      if (hasSize) {
+        if (bulkAttrForm.sizeValue.trim() !== '') next.size_value = bulkAttrForm.sizeValue.trim();
+        if (bulkAttrForm.sizeUnit !== '') next.size_unit = bulkAttrForm.sizeUnit;
+        if (bulkAttrForm.customSizeUnit.trim() !== '') next.custom_size_unit = bulkAttrForm.customSizeUnit.trim();
+        next.size = formatSizeWeight({
+          size_value: next.size_value,
+          size_unit: next.size_unit,
+          custom_size_unit: next.custom_size_unit,
+          size: formattedBulkSize
+        }) || formattedBulkSize;
+      }
+      if (bulkAttrForm.shade.trim() !== '') {
+        next.shade = bulkAttrForm.shade.trim();
+      }
+      if (normalizedHex) {
+        next.hexColor = normalizedHex;
+      }
+      if (bulkAttrForm.gst !== '') {
+        next.gst = Number(bulkAttrForm.gst);
+      }
+      return next;
+    }));
+
+    setIsBulkAttrModalOpen(false);
+    setBulkNotice({
+      type: 'success',
+      text: `Applied bulk attributes/GST to ${updatedCount} product row(s).`
+    });
+  };
+
   // Batch Taxonomy Application ("Set All Rows" header tool)
   const handleApplyBatchTaxonomy = () => {
     if (!batchBrand && !batchCategory && !batchSubcategory) {
@@ -3211,6 +3329,15 @@ export const BulkProductEntryModal = ({
       file = fileOrEvent.dataTransfer.files[0];
     }
     if (!file) return;
+
+    // Store exact original uploaded Excel file in Supabase Storage + base64 fallback
+    uploadOriginalExcelFile(file, supabaseAdmin || supabase).then((meta) => {
+      lastUploadedFileMetaRef.current = {
+        file_name: file.name,
+        file_size_bytes: file.size || 0,
+        ...meta
+      };
+    }).catch(() => {});
 
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -3688,6 +3815,55 @@ export const BulkProductEntryModal = ({
       });
 
       // Update submission progress to 100% finished state for premium circular loader
+      // Record Excel Upload History if this batch came from an uploaded Excel file
+      try {
+        const fileMeta = lastUploadedFileMetaRef.current || {
+          file_name: `Bulk_Entry_${new Date().toISOString().slice(0, 10)}.xlsx`,
+          file_size_bytes: 0
+        };
+        const uniqueBrands = Array.from(new Set(readyRows.map(r => (r.brand || '').trim()).filter(Boolean)));
+        const duplicateCount = evaluatedRows.filter(r =>
+          (r._errors || []).some(e => /duplicate/i.test(String(e)))
+        ).length;
+        await recordExcelUploadHistory({
+          ...fileMeta,
+          brand_name: uniqueBrands.length === 1 ? uniqueBrands[0] : (uniqueBrands.length > 1 ? `${uniqueBrands[0]} (+${uniqueBrands.length - 1} more)` : 'Mixed Brands'),
+          total_products: evaluatedRows.length,
+          imported_count: insertedCount,
+          failed_count: failedCount + errorRows.length,
+          duplicate_count: duplicateCount,
+          upload_status: failedCount === 0 && errorRows.length === 0 ? 'completed' : (insertedCount > 0 ? 'partial' : 'failed'),
+          uploaded_by_id: currentAuthUser?.id || 'admin',
+          uploaded_by_name: currentAuthUser?.fullName || currentAuthUser?.name || 'Administrator',
+          import_details: consolidatedProducts.slice(0, 200).map(p => ({
+            name: p.name,
+            brand: p.brandName || p.brand,
+            sku: p.sku,
+            barcode: p.barcode,
+            size: p.size,
+            hexColor: p.hexColor,
+            mrp: p.mrp,
+            status: 'imported'
+          })),
+          error_rows: [
+            ...errorRows.map((r, i) => ({
+              rowNumber: i + 1,
+              name: r.name || 'Unnamed',
+              sku: r.parentSku || r.sku || '',
+              reason: (r._errors || []).join('; ') || 'Validation failed'
+            })),
+            ...(failedRows || []).map((f, i) => ({
+              rowNumber: i + 1,
+              name: f.name || 'Unnamed',
+              sku: f.sku || '',
+              reason: f.error || 'Database write failed'
+            }))
+          ]
+        }, supabaseAdmin || supabase);
+      } catch (histErr) {
+        console.warn('Excel history log note:', histErr?.message || histErr);
+      }
+
       setSubmissionProgress({
         current: readyRows.length,
         total: readyRows.length,
@@ -4092,6 +4268,26 @@ export const BulkProductEntryModal = ({
                     >
                       <Percent className="w-4 h-4 text-emerald-600" />
                       <span>Apply Salon Discount %</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBulkAttrForm({
+                          scope: selectedRowIds.size > 0 ? 'selected' : 'all',
+                          sizeValue: '',
+                          sizeUnit: '',
+                          customSizeUnit: '',
+                          shade: '',
+                          hexColor: '',
+                          gst: ''
+                        });
+                        setIsBulkActionsOpen(false);
+                        setIsBulkAttrModalOpen(true);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-pink-50 rounded-xl font-bold text-[#D81B60] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-[#D81B60]" />
+                      <span>Bulk Attributes &amp; GST...</span>
                     </button>
                     <div className="border-t border-slate-100 my-1" />
                     <button
@@ -4592,13 +4788,13 @@ export const BulkProductEntryModal = ({
                     </th>
                   )}
 
-                  {/* Column 12: MRP */}
+                  {/* Column 12: Base / Inclusive MRP */}
                   {isColVisible('mrp') && (
                     <th className="min-w-[130px] px-3 text-right bg-[#FAF5FF] text-[#581C87]">
                       <div className="flex items-center justify-end gap-1.5">
                         <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">MRP</span>
                       </div>
-                      <div className="text-[11px] font-bold text-purple-700">₹ Retail MRP</div>
+                      <div className="text-[11px] font-bold text-purple-700">₹ Incl. GST</div>
                     </th>
                   )}
 
@@ -4644,11 +4840,31 @@ export const BulkProductEntryModal = ({
 
                   {/* Column 16B: GST % */}
                   {isColVisible('gst') && (
-                    <th className="w-28 min-w-[105px] px-2.5 text-center bg-[#FAF5FF] text-[#581C87]">
+                    <th className="w-36 min-w-[140px] px-2.5 text-center bg-[#FAF5FF] text-[#581C87]">
                       <div className="flex items-center justify-center gap-1">
                         <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">GST %</span>
                       </div>
-                      <div className="text-[11px] font-bold text-purple-700">Tax Slab</div>
+                      <div className="text-[11px] font-bold text-purple-700">Tax Rate</div>
+                    </th>
+                  )}
+
+                  {/* Column 16C: GST Amount */}
+                  {isColVisible('gstAmount') && (
+                    <th className="w-32 min-w-[125px] px-2.5 text-right bg-[#FAF5FF] text-[#581C87]">
+                      <div className="flex items-center justify-end gap-1">
+                        <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">GST AMT</span>
+                      </div>
+                      <div className="text-[11px] font-bold text-purple-700">₹ Tax Amount</div>
+                    </th>
+                  )}
+
+                  {/* Column 16D: Final MRP */}
+                  {isColVisible('finalMrp') && (
+                    <th className="w-32 min-w-[130px] px-2.5 text-right bg-[#FAF5FF] text-[#581C87]">
+                      <div className="flex items-center justify-end gap-1">
+                        <span className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">FINAL MRP</span>
+                      </div>
+                      <div className="text-[11px] font-bold text-emerald-700">₹ Incl. GST</div>
                     </th>
                   )}
 
@@ -5483,23 +5699,89 @@ export const BulkProductEntryModal = ({
 
                         {/* Column 16B: GST % */}
                         {isColVisible('gst') && (
-                          <td className="w-28 min-w-[105px] px-2 py-2 text-center bg-[#FAF5FF]">
-                            <select
-                              id={`cell_gst_${row._id}`}
-                              value={row.gst !== '' && row.gst !== undefined ? String(row.gst) : '18'}
-                              onChange={(e) => handleCellChange(row._id, 'gst', e.target.value === '' ? '' : Number(e.target.value))}
-                              className="w-full h-9 px-2 bg-white border border-purple-200 rounded-lg text-xs font-mono font-bold text-purple-950 outline-none focus:border-purple-600 cursor-pointer"
-                              title="GST Percentage Slab"
-                            >
-                              <option value="0">0%</option>
-                              <option value="5">5%</option>
-                              <option value="12">12%</option>
-                              <option value="18">18%</option>
-                              <option value="28">28%</option>
-                              {![0, 5, 12, 18, 28, ''].includes(row.gst) && !['0', '5', '12', '18', '28', ''].includes(String(row.gst)) && (
-                                <option value={String(row.gst)}>{row.gst}%</option>
-                              )}
-                            </select>
+                          <td className="w-36 min-w-[140px] px-2 py-2 text-center bg-[#FAF5FF]">
+                            <div className="flex items-center gap-1">
+                              <input
+                                id={`cell_gst_${row._id}`}
+                                type="number"
+                                min={0}
+                                max={28}
+                                step="0.5"
+                                placeholder="%"
+                                value={row.gst !== '' && row.gst !== undefined ? row.gst : ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '' || (Number(raw) >= 0 && Number(raw) <= 28)) {
+                                    handleCellChange(row._id, 'gst', raw);
+                                  }
+                                }}
+                                className="w-16 h-8 px-1.5 bg-white border border-purple-200 rounded-lg text-xs font-mono font-bold text-purple-950 text-center outline-none focus:border-purple-600"
+                                title="Manual GST % (0 - 28%)"
+                              />
+                              <select
+                                value={['0', '5', '12', '18', '28'].includes(String(row.gst ?? '')) ? String(row.gst) : ''}
+                                onChange={(e) => {
+                                  if (e.target.value !== '') handleCellChange(row._id, 'gst', Number(e.target.value));
+                                }}
+                                className="w-14 h-8 px-1 bg-white border border-purple-200 rounded-lg text-[10px] font-bold text-purple-900 outline-none cursor-pointer"
+                                title="Quick GST Slab"
+                              >
+                                <option value="">Slab</option>
+                                <option value="0">0%</option>
+                                <option value="5">5%</option>
+                                <option value="12">12%</option>
+                                <option value="18">18%</option>
+                                <option value="28">28%</option>
+                              </select>
+                            </div>
+                          </td>
+                        )}
+
+                        {/* Column 16C: GST Amount (Editable) */}
+                        {isColVisible('gstAmount') && (
+                          <td className="w-32 min-w-[125px] px-2 py-2 text-right bg-[#FAF5FF]">
+                            <div className="relative">
+                              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-purple-500">₹</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                placeholder="0.00"
+                                value={
+                                  row.gstAmount !== '' && row.gstAmount !== undefined
+                                    ? row.gstAmount
+                                    : (Number(row.mrp) > 0 && row.gst !== '' && row.gst !== undefined
+                                        ? Number((Number(row.mrp) - (Number(row.mrp) / (1 + Number(row.gst) / 100))).toFixed(2))
+                                        : '')
+                                }
+                                onChange={(e) => handleCellChange(row._id, 'gstAmount', e.target.value)}
+                                className="w-full h-8 pl-5 pr-2 bg-white border border-purple-200 rounded-lg text-xs font-mono font-bold text-purple-950 text-right outline-none focus:border-purple-600"
+                                title="Included GST Amount (₹) — Extracted from MRP or manually editable"
+                              />
+                            </div>
+                          </td>
+                        )}
+
+                        {/* Column 16D: Final MRP (Editable) */}
+                        {isColVisible('finalMrp') && (
+                          <td className="w-32 min-w-[130px] px-2 py-2 text-right bg-[#FAF5FF]">
+                            <div className="relative">
+                              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-emerald-600">₹</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                placeholder="0.00"
+                                value={
+                                  row.finalMrp !== '' && row.finalMrp !== undefined
+                                    ? row.finalMrp
+                                    : (Number(row.mrp) > 0 ? Number(row.mrp) : '')
+                                }
+                                onChange={(e) => handleCellChange(row._id, 'finalMrp', e.target.value)}
+                                className="w-full h-8 pl-5 pr-2 bg-white border border-emerald-200 rounded-lg text-xs font-mono font-black text-emerald-800 text-right outline-none focus:border-emerald-600"
+                                title="Final MRP (₹ Already Includes GST)"
+                              />
+                            </div>
                           </td>
                         )}
 
@@ -7548,6 +7830,156 @@ export const BulkProductEntryModal = ({
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bulk Attribute & GST Management Modal */}
+        {isBulkAttrModalOpen && (
+          <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-pink-100 overflow-hidden">
+              <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
+                <div className="flex items-center gap-2.5">
+                  <Sparkles className="w-5 h-5 text-[#D81B60]" />
+                  <div>
+                    <h3 className="text-sm font-black text-gray-900">Bulk Attribute &amp; GST Manager</h3>
+                    <p className="text-[11px] text-gray-500">
+                      Apply Size/Volume, Unit, Colour, Hex Code, or GST % to {bulkAttrForm.scope === 'selected' && selectedRowIds.size > 0 ? `${selectedRowIds.size} selected row(s)` : 'all staged rows'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsBulkAttrModalOpen(false)}
+                  className="w-8 h-8 rounded-full hover:bg-pink-100 text-gray-500 flex items-center justify-center cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <form onSubmit={handleApplyBulkAttributes} className="p-5 space-y-3.5 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Apply To</label>
+                  <select
+                    value={bulkAttrForm.scope}
+                    onChange={e => setBulkAttrForm(prev => ({ ...prev, scope: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold bg-white"
+                  >
+                    <option value="selected" disabled={selectedRowIds.size === 0}>
+                      Selected Rows ({selectedRowIds.size})
+                    </option>
+                    <option value="all">All Staged Rows ({rows.length})</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Size / Weight / Volume</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 50, 100, 30"
+                      value={bulkAttrForm.sizeValue}
+                      onChange={e => setBulkAttrForm(prev => ({ ...prev, sizeValue: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Unit</label>
+                    <select
+                      value={bulkAttrForm.sizeUnit}
+                      onChange={e => setBulkAttrForm(prev => ({ ...prev, sizeUnit: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold bg-white"
+                    >
+                      <option value="">Keep Existing</option>
+                      {SIZE_UNIT_GROUPS.map(g => (
+                        <optgroup key={g.label} label={g.label}>
+                          {g.units.map(u => <option key={u} value={u}>{u}</option>)}
+                        </optgroup>
+                      ))}
+                      <option value="custom">Custom Unit</option>
+                    </select>
+                  </div>
+                </div>
+
+                {bulkAttrForm.sizeUnit === 'custom' && (
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Custom Unit</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. drops, sachets"
+                      value={bulkAttrForm.customSizeUnit}
+                      onChange={e => setBulkAttrForm(prev => ({ ...prev, customSizeUnit: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Colour / Shade Name</label>
+                    <input
+                      type="text"
+                      placeholder="Leave blank to keep existing"
+                      value={bulkAttrForm.shade}
+                      onChange={e => setBulkAttrForm(prev => ({ ...prev, shade: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Hex Code</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={/^#[0-9A-F]{6}$/i.test(bulkAttrForm.hexColor) ? bulkAttrForm.hexColor : '#FFFFFF'}
+                        onChange={e => setBulkAttrForm(prev => ({ ...prev, hexColor: e.target.value.toUpperCase() }))}
+                        className="w-9 h-9 rounded-lg border border-gray-200 cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        placeholder="e.g. #FF5733"
+                        value={bulkAttrForm.hexColor}
+                        onChange={e => setBulkAttrForm(prev => ({ ...prev, hexColor: e.target.value.toUpperCase() }))}
+                        className="flex-1 px-3 py-2 rounded-xl border border-gray-200 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">GST Rate % (0–28%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={28}
+                    step="0.5"
+                    placeholder="Leave blank to keep existing (e.g. 18)"
+                    value={bulkAttrForm.gst}
+                    onChange={e => {
+                      const v = e.target.value;
+                      if (v === '' || (Number(v) >= 0 && Number(v) <= 28)) {
+                        setBulkAttrForm(prev => ({ ...prev, gst: v }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono font-bold"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsBulkAttrModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-gray-200 font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-[#D81B60] hover:bg-[#b81550] text-white font-bold cursor-pointer"
+                  >
+                    Apply Bulk Changes
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
