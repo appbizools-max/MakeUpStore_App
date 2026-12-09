@@ -132,9 +132,28 @@ export function buildWhatsAppHref(phone, message = '') {
  */
 export function extractHistoricalTransactions(orders = [], products = []) {
   const productMap = new Map();
+  const productByName = new Map();
+  const productBySku = new Map();
+  const productByBarcode = new Map();
   (products || []).forEach(p => {
-    if (p?.id) productMap.set(String(p.id), p);
+    if (!p) return;
+    if (p.id) productMap.set(String(p.id), p);
+    if (p.name) productByName.set(String(p.name).trim().toLowerCase(), p);
+    if (p.sku) productBySku.set(String(p.sku).trim().toLowerCase(), p);
+    if (p.barcode) productByBarcode.set(String(p.barcode).trim().toLowerCase(), p);
   });
+
+  const findCatalogProduct = (prodObj = {}, item = {}) => {
+    const pid = String(prodObj.id || item.productId || item.product_id || '').trim();
+    if (pid && productMap.has(pid)) return productMap.get(pid);
+    const sku = String(item.sku || prodObj.sku || '').trim().toLowerCase();
+    if (sku && productBySku.has(sku)) return productBySku.get(sku);
+    const barcode = String(item.barcode || prodObj.barcode || '').trim().toLowerCase();
+    if (barcode && productByBarcode.has(barcode)) return productByBarcode.get(barcode);
+    const name = String(prodObj.name || item.productName || item.name || item.product_name || '').trim().toLowerCase();
+    if (name && productByName.has(name)) return productByName.get(name);
+    return null;
+  };
 
   const rows = [];
   (orders || []).forEach(ord => {
@@ -143,6 +162,7 @@ export function extractHistoricalTransactions(orders = [], products = []) {
     const purchasedMs = new Date(purchasedAt).getTime() || 0;
     const orderStatus = String(ord.status || 'placed').toLowerCase();
     const paymentStatus = String(ord.paymentStatus || ord.payment_status || 'pending').toLowerCase();
+    const paymentMethod = String(ord.paymentMethod || ord.payment_method || 'cash').toUpperCase();
     const deliveryStatus = String(ord.status || 'placed').toLowerCase();
     const customerId = String(ord.userId || ord.user_id || ord.phone || ord.userName || 'guest');
     const customerName = ord.userName || ord.user_name || 'Walk-in Customer';
@@ -153,18 +173,20 @@ export function extractHistoricalTransactions(orders = [], products = []) {
     const items = Array.isArray(ord.items) ? ord.items : [];
     if (items.length === 0) {
       const total = Number(ord.totalAmount ?? ord.total_amount ?? 0);
+      const descName = ord.itemDescription || ord.item_description || 'Cosmetics Package';
+      const matched = findCatalogProduct({}, { name: descName });
       rows.push({
         id: `${ord.id}_1`,
         orderId: ord.id,
         customerId,
         customerName,
         customerPhone,
-        productId: 'general_item',
-        productName: ord.itemDescription || ord.item_description || 'Cosmetics Package',
-        sku: '',
-        barcode: '',
-        category: 'General',
-        brand: '',
+        productId: matched?.id ? String(matched.id) : 'general_item',
+        productName: matched?.name || descName,
+        sku: matched?.sku || '',
+        barcode: matched?.barcode || '',
+        category: matched?.category || 'General',
+        brand: matched?.brandName || matched?.brand || '',
         shadeName: '',
         quantity: 1,
         unitPrice: total,
@@ -172,6 +194,7 @@ export function extractHistoricalTransactions(orders = [], products = []) {
         lineTotal: total,
         orderStatus,
         paymentStatus,
+        paymentMethod,
         deliveryStatus,
         employeeId: assignedEmpId,
         employeeName: assignedEmpName,
@@ -182,35 +205,61 @@ export function extractHistoricalTransactions(orders = [], products = []) {
       return;
     }
 
+    const orderTotalAmount = Number(ord.totalAmount ?? ord.total_amount ?? 0);
+    const totalOrderQty = items.reduce((sum, it) => sum + Math.max(1, Number(it?.quantity ?? 1)), 0) || 1;
+    const orderRows = [];
+
     items.forEach((item, idx) => {
       const prodObj = item.product || {};
-      const productId = String(prodObj.id || item.productId || item.product_id || `item_${idx}`);
-      const catalogProd = productMap.get(productId);
+      const catalogProd = findCatalogProduct(prodObj, item);
+      const productId = String(catalogProd?.id || prodObj.id || item.productId || item.product_id || `item_${idx}`);
       const quantity = Math.max(0, Number(item.quantity ?? 1));
-      const unitPrice = Number(item.unitPrice ?? item.unit_price ?? prodObj.generalPrice ?? prodObj.mrp ?? 0);
+      const shadeObj = (item.shade && typeof item.shade === 'object') ? item.shade : null;
+      const purchaseOpt = (item.purchaseOption && typeof item.purchaseOption === 'object') ? item.purchaseOption : null;
+      const rawUnitPrice = Number(
+        item.unitPrice ??
+        item.unit_price ??
+        item.price ??
+        purchaseOpt?.generalPrice ??
+        purchaseOpt?.price ??
+        shadeObj?.generalPrice ??
+        shadeObj?.price ??
+        prodObj.generalPrice ??
+        prodObj.general_price ??
+        prodObj.sellingPrice ??
+        prodObj.price ??
+        prodObj.mrp ??
+        catalogProd?.generalPrice ??
+        catalogProd?.general_price ??
+        catalogProd?.mrp ??
+        0
+      );
       const discount = Number(item.discount ?? 0);
-      const lineTotal = Number(item.lineTotal ?? Math.max(0, quantity * unitPrice - discount));
+      const rawLineTotal = Number(item.lineTotal ?? item.line_total ?? Math.max(0, quantity * rawUnitPrice - discount));
+      const unitPrice = rawUnitPrice > 0 ? rawUnitPrice : (quantity > 0 && rawLineTotal > 0 ? Math.round((rawLineTotal / quantity) * 100) / 100 : 0);
       const itemStatus = String(item.status || orderStatus).toLowerCase();
+      const shadeName = shadeObj?.name || shadeObj?.color_name || (typeof item.shade === 'string' ? item.shade : '') || item.shadeName || item.shade_name || item.variantName || '';
 
-      rows.push({
+      orderRows.push({
         id: `${ord.id}_${idx + 1}`,
         orderId: ord.id,
         customerId,
         customerName,
         customerPhone,
         productId,
-        productName: prodObj.name || item.productName || item.name || catalogProd?.name || 'Cosmetics Item',
+        productName: prodObj.name || item.productName || item.name || item.product_name || catalogProd?.name || 'Cosmetics Item',
         sku: item.sku || prodObj.sku || catalogProd?.sku || '',
         barcode: item.barcode || prodObj.barcode || catalogProd?.barcode || '',
         category: prodObj.category || item.category || catalogProd?.category || 'Uncategorized',
-        brand: prodObj.brandName || prodObj.brand || item.brand || catalogProd?.brandName || catalogProd?.brand || 'Unbranded',
-        shadeName: item.shadeName || item.variantName || '',
+        brand: prodObj.brandName || prodObj.brand || item.brandName || item.brand_name || item.brand || catalogProd?.brandName || catalogProd?.brand || 'Unbranded',
+        shadeName,
         quantity,
         unitPrice,
         discount,
-        lineTotal,
+        lineTotal: rawLineTotal,
         orderStatus: itemStatus,
         paymentStatus,
+        paymentMethod,
         deliveryStatus,
         employeeId: assignedEmpId,
         employeeName: assignedEmpName,
@@ -219,6 +268,19 @@ export function extractHistoricalTransactions(orders = [], products = []) {
         orderRef: ord
       });
     });
+
+    // If item-level prices were missing (lineTotal === 0) but the order has a real totalAmount,
+    // distribute orderTotalAmount proportionally by quantity so Revenue is never ₹0.
+    const computedOrderSum = orderRows.reduce((s, r) => s + Number(r.lineTotal || 0), 0);
+    if (computedOrderSum <= 0 && orderTotalAmount > 0 && orderRows.length > 0) {
+      orderRows.forEach(r => {
+        const share = Math.round(((orderTotalAmount * Math.max(1, r.quantity)) / totalOrderQty) * 100) / 100;
+        r.lineTotal = share;
+        r.unitPrice = r.quantity > 0 ? Math.round((share / r.quantity) * 100) / 100 : share;
+      });
+    }
+
+    rows.push(...orderRows);
   });
 
   return rows.sort((a, b) => b.purchasedMs - a.purchasedMs);
@@ -278,9 +340,18 @@ export function buildProductReportRows(products = [], transactions = [], dateRan
     const st = statsByProduct.get(pid);
     const qtySold = st ? st.qtySold : 0;
     const totalRevenue = st ? st.revenue : 0;
+    const firstShade = Array.isArray(p.shades) ? p.shades.find(s => s && (s.image || (Array.isArray(s.images) && s.images[0]))) : null;
+    const resolvedImage =
+      p.image ||
+      (Array.isArray(p.images) ? p.images[0] : '') ||
+      firstShade?.image ||
+      (Array.isArray(firstShade?.images) ? firstShade.images[0] : '') ||
+      p.additionalInfo?.image ||
+      p.additional_info?.image ||
+      '';
     return {
       productId: pid,
-      productImage: p.image || (Array.isArray(p.images) ? p.images[0] : '') || '',
+      productImage: resolvedImage,
       productName: p.name || 'Unnamed Product',
       sku: p.sku || p.additionalInfo?.sku || p.additional_info?.sku || (Array.isArray(p.shades) && p.shades[0]?.sku) || 'N/A',
       barcode: p.barcode || (Array.isArray(p.shades) && p.shades[0]?.barcode) || 'N/A',

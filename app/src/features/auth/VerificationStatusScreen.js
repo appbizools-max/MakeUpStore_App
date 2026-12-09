@@ -21,6 +21,8 @@ import {
   isUserB2BVerified
 } from '../../utils/b2bVerificationService';
 import { getSafeImageSource } from '../../utils/imageUtils';
+import { calculateDynamicPrice } from '../../utils/quantityTiersUtils';
+import { cleanProductDisplayName } from '../../utils/productDisplayNameUtils';
 
 export const VerificationStatusScreen = () => {
   const {
@@ -28,6 +30,8 @@ export const VerificationStatusScreen = () => {
     userProfile,
     userVerificationRecord,
     loadUserB2BVerification,
+    activeProducts = [],
+    setSelectedProduct,
     setCurrentScreen,
     storeSettings
   } = useApp();
@@ -261,9 +265,54 @@ export const VerificationStatusScreen = () => {
                   {roleTitle} Pricing Activated
                 </Text>
               </View>
-              <Text className="text-[11px] text-stone-600 leading-relaxed">
-                You will see specialized professional rates and bulk quantity tier discounts across all catalog products.
+              <Text className="text-[11px] text-stone-600 leading-relaxed mb-3">
+                You will see specialized {roleTitle} discounted rates with MRP cut-off across all catalog products.
               </Text>
+
+              {Array.isArray(activeProducts) && activeProducts.length > 0 && (
+                <View className="gap-2 pt-2 border-t border-emerald-100">
+                  {activeProducts.slice(0, 3).map((prod) => {
+                    const effectiveRole = (userProfile?.role || userRole || 'salon').toLowerCase();
+                    const b2bPrice = calculateDynamicPrice(prod, effectiveRole, null, 1);
+                    const mrpVal = Number(prod?.mrp || b2bPrice || 0);
+                    const hasDisc = mrpVal > b2bPrice && mrpVal > 0;
+                    const discPct = hasDisc ? Math.round(((mrpVal - b2bPrice) / mrpVal) * 100) : 0;
+
+                    return (
+                      <TouchableOpacity
+                        key={String(prod.id)}
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          if (setSelectedProduct) setSelectedProduct(prod);
+                          setCurrentScreen('product_detail');
+                        }}
+                        className="flex-row items-center justify-between bg-emerald-50/40 border border-emerald-100 rounded-xl px-3 py-2"
+                      >
+                        <Text numberOfLines={1} className="text-[11px] font-bold text-stone-800 flex-1 mr-2">
+                          {cleanProductDisplayName(prod?.name || prod?.productName || 'Product')}
+                        </Text>
+                        <View className="flex-row items-center gap-1.5">
+                          {hasDisc && (
+                            <Text style={{ textDecorationLine: 'line-through' }} className="text-[10px] font-semibold text-stone-400">
+                              ₹{Math.round(mrpVal)}
+                            </Text>
+                          )}
+                          <Text className="text-xs font-black text-emerald-700">
+                            ₹{Math.round(b2bPrice)}
+                          </Text>
+                          {discPct > 0 && (
+                            <View className="bg-emerald-100 px-1.5 py-0.5 rounded">
+                              <Text className="text-[9px] font-black text-emerald-800">
+                                {discPct}% OFF
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
 
             <TouchableOpacity

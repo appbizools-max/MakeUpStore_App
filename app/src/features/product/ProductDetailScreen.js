@@ -241,8 +241,11 @@ export const ProductDetailScreen = () => {
     const parentName = (selectedProduct.name || selectedProduct.title || '').trim();
     const variantName = (
       selectedShade?.name ||
-      selectedShade?.title ||
+      selectedShade?.color_name ||
+      selectedShade?.shadeName ||
+      selectedShade?.shade_name ||
       selectedShade?.shade ||
+      selectedShade?.title ||
       selectedProduct.variantName ||
       selectedProduct.variant ||
       selectedProduct.size ||

@@ -495,11 +495,17 @@ export const AppProvider = ({ children }) => {
   const goBack = useCallback(() => {
     setNavigationHistory(prev => {
       if (prev.length <= 1) {
-        // Already at root screen; keep stack intact
+        const current = currentScreenRef.current;
+        if (current && current !== 'home' && current !== 'login' && current !== 'delivery_dashboard' && current !== 'splash') {
+          currentScreenRef.current = 'home';
+          _setCurrentScreen('home');
+          return ['home'];
+        }
         return prev;
       }
       const nextStack = prev.slice(0, prev.length - 1);
       const targetScreen = nextStack[nextStack.length - 1];
+      currentScreenRef.current = targetScreen;
       _setCurrentScreen(targetScreen);
       return nextStack;
     });
@@ -1140,7 +1146,29 @@ export const AppProvider = ({ children }) => {
     try { setCachedData('salbeau_cache_cart', cart); } catch (_) { }
   }, [cart]);
 
-  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedProduct, _setSelectedProduct] = useState(null);
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState(() => {
+    try {
+      const saved = getCachedData('salbeau_cache_recently_viewed', []);
+      return Array.isArray(saved) ? saved : [];
+    } catch (_) {
+      return [];
+    }
+  });
+
+  const setSelectedProduct = useCallback((productOrUpdater) => {
+    _setSelectedProduct(prev => {
+      const next = typeof productOrUpdater === 'function' ? productOrUpdater(prev) : productOrUpdater;
+      if (next && next.id) {
+        setRecentlyViewedIds(ids => {
+          const nextIds = [next.id, ...ids.filter(id => id !== next.id)].slice(0, 12);
+          try { setCachedData('salbeau_cache_recently_viewed', nextIds); } catch (_) { }
+          return nextIds;
+        });
+      }
+      return next;
+    });
+  }, []);
   const [selectedShade, setSelectedShade] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
@@ -1279,8 +1307,8 @@ export const AppProvider = ({ children }) => {
           setProductSalesCounts(cachedSales);
         }
 
-        // Resilient per-query 35-second timeout so one slow query never blocks the entire catalog
-        const withQueryTimeout = (promise, ms = 35000) => {
+        // Resilient per-query 12-second timeout so one slow query never blocks the entire catalog
+        const withQueryTimeout = (promise, ms = 12000) => {
           let timerId;
           const timeout = new Promise((resolve) => {
             timerId = setTimeout(() => resolve({ data: null, error: { message: 'Query timeout' } }), ms);
@@ -1304,9 +1332,7 @@ export const AppProvider = ({ children }) => {
             'salbeau_store_settings'
           ])),
           withQueryTimeout(
-            isUserB2BVerified(userProfileRef.current)
-              ? supabase.from('products').select('*').order('created_at', { ascending: false })
-              : supabase.from('products').select('id,name,brand_id,brand_name,category,subcategory,sub_category,variant_type,product_type,product_family,description,how_to_use,barcode,sku,mrp,general_price,image,images,shades,quantity_tiers,additional_info,specifications,key_points,benefits,highlights,ingredients,search_keywords,search_aliases,enabled,status,rating,review_count,is_trending,trending_priority,is_featured,featured_priority,is_bestseller,bestseller_priority,is_recent,recent_priority,is_top_recommendation,recommendation_priority,published_at,created_at,show_in_new_arrivals,sort_order,display_order,channel_visibility,b2b_enabled,b2c_enabled,purchase_options').order('created_at', { ascending: false })
+            supabase.from('products').select('*').order('created_at', { ascending: false }).range(0, 49)
           ),
           withQueryTimeout(supabase.from('categories').select('*').order('sort_order', { ascending: true })),
           withQueryTimeout(supabase.from('subcategories').select('*').order('sort_order', { ascending: true })),
@@ -1510,15 +1536,57 @@ export const AppProvider = ({ children }) => {
         setRawCategories(finalCategories);
         setCachedData('salbeau_cache_categories', finalCategories);
 
-        if (productsRes && Array.isArray(productsRes.data) && !productsRes.error) {
+        let finalProductsRes = productsRes;
+        if (!finalProductsRes || finalProductsRes.error || !Array.isArray(finalProductsRes.data)) {
+          if (finalProductsRes?.error) {
+            captureAppError({
+              category: 'API_FAILURE',
+              severity: ERROR_SEVERITY.MEDIUM,
+              message: `Primary products query error (${finalProductsRes.error.message}), retrying fallback`,
+              screen: 'home',
+              module: 'AppContext',
+              functionality: 'fetchCatalog'
+            });
+          }
+          try {
+            finalProductsRes = await withQueryTimeout(supabase.from('products').select('*'));
+          } catch (_) { }
+        }
+
+        if (finalProductsRes && Array.isArray(finalProductsRes.data) && !finalProductsRes.error) {
           const effRoleForSanitize = getEffectivePricingRole(userProfileRef.current);
-          const mappedProducts = productsRes.data
+          const mappedProducts = finalProductsRes.data
             .map(mapProductFromDb)
             .filter(Boolean)
             .map(p => sanitizeProductPricingForRole(p, effRoleForSanitize));
           mappedProducts.sort((a, b) => (Number(a.sort_order ?? a.display_order ?? a.priority) || 99999) - (Number(b.sort_order ?? b.display_order ?? b.priority) || 99999));
           setProducts(mappedProducts);
-          setCachedData('salbeau_cache_products', mappedProducts);
+
+          // Slim cache payload (cap at 100 items & drop heavy unused blobs) so AsyncStorage stays fast
+          const slimCache = mappedProducts.slice(0, 100).map(({ additionalInfo, specifications, ingredients, ...rest }) => rest);
+          setCachedData('salbeau_cache_products', slimCache);
+
+          // Stage 2: Load remaining catalog pages asynchronously in the background without blocking UI
+          if (finalProductsRes.data.length >= 50) {
+            withQueryTimeout(
+              supabase.from('products').select('*').order('created_at', { ascending: false }).range(50, 999),
+              20000
+            ).then(moreRes => {
+              if (moreRes?.data && Array.isArray(moreRes.data) && moreRes.data.length > 0 && !moreRes.error) {
+                const roleNow = getEffectivePricingRole(userProfileRef.current);
+                const moreMapped = moreRes.data
+                  .map(mapProductFromDb)
+                  .filter(Boolean)
+                  .map(p => sanitizeProductPricingForRole(p, roleNow));
+                setProducts(prev => {
+                  const seen = new Set(prev.map(x => String(x.id)));
+                  const merged = [...prev, ...moreMapped.filter(x => !seen.has(String(x.id)))];
+                  merged.sort((a, b) => (Number(a.sort_order ?? a.display_order ?? a.priority) || 99999) - (Number(b.sort_order ?? b.display_order ?? b.priority) || 99999));
+                  return merged;
+                });
+              }
+            }).catch(() => { });
+          }
         } else {
           // Preserve existing or cached products if background refresh failed or timed out
           setProducts(prev => {
@@ -1954,7 +2022,7 @@ export const AppProvider = ({ children }) => {
           });
 
           // Reconcile selectedProduct: update if still active, or clear if product was disabled
-          setSelectedProduct(prev => {
+          _setSelectedProduct(prev => {
             if (prev && prev.id === updatedProduct.id) {
               if (!updatedProduct.enabled || updatedProduct.status === 'inactive' || updatedProduct.status === 'draft') {
                 return null;
@@ -2012,7 +2080,7 @@ export const AppProvider = ({ children }) => {
           const deletedId = payload.old?.id;
           if (deletedId) {
             setProducts(prev => prev.filter(item => item.id !== deletedId));
-            setSelectedProduct(prev => (prev && prev.id === deletedId ? null : prev));
+            _setSelectedProduct(prev => (prev && prev.id === deletedId ? null : prev));
             setCart(prev => prev.filter(item => (item.product?.id || item.id) !== deletedId && !item.id?.startsWith(deletedId + '_')));
             setFavorites(prev => prev.filter(item => (item.id || item) !== deletedId));
           }
@@ -3049,33 +3117,17 @@ export const AppProvider = ({ children }) => {
     return updatedProfile;
   };
 
-  // Complete logout: clears all stored session, state, and caches
+  // Complete logout: clears all stored session, state, and caches immediately
   const logout = async () => {
-    try {
-      // Clear FCM Token from device and Supabase user record to prevent notification bleed
-      await clearFCMToken(userProfile?.id, userProfile?.phone);
-      await storage.removeItem(AUTH_SESSION_KEY);
-      await storage.removeItem('salbeau_user_profile');
-      await storage.removeItem('salbeau_cart');
-      await storage.removeItem('salbeau_cache_cart');
-      await storage.removeItem('salbeau_cache_orders');
-      await storage.removeItem('salbeau_cache_favorites');
-      await storage.removeItem('salbeau_pending_deep_link');
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.removeItem(AUTH_SESSION_KEY);
-        window.localStorage.removeItem('salbeau_user_profile');
-        window.localStorage.removeItem('salbeau_cart');
-        window.localStorage.removeItem('salbeau_cache_orders');
-        window.localStorage.removeItem('salbeau_cache_favorites');
-        window.localStorage.removeItem('salbeau_pending_deep_link');
-      }
-    } catch (e) { }
+    const prevUserId = userProfile?.id;
+    const prevPhone = userProfile?.phone;
 
     profileCacheRef.current.clear();
     pendingPrefetchRef.current.clear();
 
     setPendingNotificationDeepLink(null);
     setSelectedOrderIdForDetails(null);
+    setRecentlyViewedIds([]);
     setNavigationHistory(['login']);
 
     setUserProfile(EMPTY_USER_PROFILE);
@@ -3084,7 +3136,33 @@ export const AppProvider = ({ children }) => {
     setCart([]);
     setOrders([]);
     setFavorites([]);
-    setCurrentScreen('login');
+    currentScreenRef.current = 'login';
+    _setCurrentScreen('login');
+
+    // Clear persistent storage and FCM token in background without blocking UI navigation
+    Promise.allSettled([
+      clearFCMToken(prevUserId, prevPhone),
+      storage.removeItem(AUTH_SESSION_KEY),
+      storage.removeItem('salbeau_user_profile'),
+      storage.removeItem('salbeau_cart'),
+      storage.removeItem('salbeau_cache_cart'),
+      storage.removeItem('salbeau_cache_orders'),
+      storage.removeItem('salbeau_cache_favorites'),
+      storage.removeItem('salbeau_cache_recently_viewed'),
+      storage.removeItem('salbeau_pending_deep_link'),
+    ]).catch(() => {});
+
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(AUTH_SESSION_KEY);
+        window.localStorage.removeItem('salbeau_user_profile');
+        window.localStorage.removeItem('salbeau_cart');
+        window.localStorage.removeItem('salbeau_cache_orders');
+        window.localStorage.removeItem('salbeau_cache_favorites');
+        window.localStorage.removeItem('salbeau_cache_recently_viewed');
+        window.localStorage.removeItem('salbeau_pending_deep_link');
+      }
+    } catch (_) { }
   };
 
   const isB2BVerified = useMemo(() => {
@@ -3843,6 +3921,17 @@ export const AppProvider = ({ children }) => {
     setCurrentScreen(targetScreen);
   }, [userProfile?.phone, userProfile?.isProfileComplete, userProfile?.name, userProfile?.verificationStatus, userRole]);
 
+  const recentlyViewedProducts = useMemo(() => {
+    if (!Array.isArray(recentlyViewedIds) || recentlyViewedIds.length === 0) return [];
+    const byId = new Map();
+    for (const p of (activeProducts || [])) {
+      if (p && p.id != null) byId.set(String(p.id), p);
+    }
+    return recentlyViewedIds
+      .map(id => byId.get(String(id)))
+      .filter(Boolean);
+  }, [recentlyViewedIds, activeProducts]);
+
   const contextValue = useMemo(() => ({
     currentUpiOrder,
     setCurrentUpiOrder,
@@ -3876,6 +3965,7 @@ export const AppProvider = ({ children }) => {
     activeBranch,
     selectedProduct,
     setSelectedProduct,
+    recentlyViewedProducts,
     selectedShade,
     setSelectedShade,
     selectedCategory,
@@ -3995,6 +4085,7 @@ export const AppProvider = ({ children }) => {
     activeProducts,
     selectedBranch,
     selectedProduct,
+    recentlyViewedProducts,
     selectedShade,
     selectedCategory,
     selectedSubcategory,

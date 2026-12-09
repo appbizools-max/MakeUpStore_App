@@ -172,6 +172,8 @@ export const MobileLoginScreen = () => {
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={true}
       contentContainerStyle={{ padding: 24, paddingBottom: 40, flexGrow: 1, justifyContent: 'space-between' }}
       className="flex-1 bg-white"
     >

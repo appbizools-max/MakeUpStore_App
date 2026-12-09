@@ -292,6 +292,7 @@ const AdminDashboard = () => {
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [prefilledProductName, setPrefilledProductName] = useState('');
+  const [pendingSearchRequestId, setPendingSearchRequestId] = useState(null);
   const [loginError, setLoginError] = useState(null);
 
   const [dashboardToast, setDashboardToast] = useState(null);
@@ -2942,9 +2943,13 @@ const AdminDashboard = () => {
     };
 
     return matched.sort((a, b) => {
-      // 0. Primary Sort: Display sequence / Priority order assigned by Admin
-      const orderA = Number(a.display_order ?? a.sort_order ?? a.priority) || 99999;
-      const orderB = Number(b.display_order ?? b.sort_order ?? b.priority) || 99999;
+      // 0. Primary Sort: Display sequence / Priority order assigned by Admin (preserve 0 as valid order)
+      const getOrderVal = (item) => {
+        const raw = item.display_order ?? item.sort_order ?? item.priority;
+        return raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : 99999;
+      };
+      const orderA = getOrderVal(a);
+      const orderB = getOrderVal(b);
       if (orderA !== orderB) return orderA - orderB;
 
       const brandA = getCanonicalBrand(a);
@@ -4361,6 +4366,7 @@ const AdminDashboard = () => {
                 setPrefilledBarcodeForNewProduct({ barcode: '', format: '' });
                 setPrefilledHierarchyForNewProduct({ category: '', subcategory: '' });
                 setPrefilledProductName('');
+                setPendingSearchRequestId(null);
                 setProductSearch('');
                 setProductBrandFilter('all');
                 setProductCategoryFilter('all');
@@ -4368,6 +4374,12 @@ const AdminDashboard = () => {
                 setShowProductSuccess(true);
                 setTimeout(() => setShowProductSuccess(false), 4000);
                 navigateToTab('products');
+              }}
+              onProductCreated={async () => {
+                if (pendingSearchRequestId && typeof updateSearchRequestStatus === 'function') {
+                  await updateSearchRequestStatus(pendingSearchRequestId, 'product_added');
+                  setPendingSearchRequestId(null);
+                }
               }}
               initialProductName={prefilledProductName}
               initialBarcode={prefilledBarcodeForNewProduct.barcode}
@@ -4418,8 +4430,9 @@ const AdminDashboard = () => {
           {/* 5E. CUSTOMER SEARCH REQUESTS TRACKING PAGE */}
           {activeTab === 'search_requests' && (
             <CustomerSearchRequestsPage
-              onNavigateToNewProduct={(productName) => {
+              onNavigateToNewProduct={(productName, requestId) => {
                 setPrefilledProductName(productName || '');
+                setPendingSearchRequestId(requestId || null);
                 navigateToTab('products/new');
               }}
             />

@@ -610,7 +610,7 @@ export default function CustomerSearchRequestsPage({ onNavigateToNewProduct }) {
                               type="button"
                               onClick={() => {
                                 if (onNavigateToNewProduct) {
-                                  onNavigateToNewProduct(request.query);
+                                  onNavigateToNewProduct(request.query, request.id);
                                 }
                               }}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#D81B60] hover:bg-[#9E2D5B] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"

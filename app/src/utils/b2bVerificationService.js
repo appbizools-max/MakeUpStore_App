@@ -587,6 +587,10 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
         });
         binaryBody = decodeBase64ToUint8Array(base64Data);
         finalFileSize = binaryBody.byteLength;
+        // Ensure fallback URL is a portable inline data URI (viewable in Admin Panel) instead of a phone-local file:// path
+        if (!validation.isPdf && base64Data && finalFileSize <= 750 * 1024) {
+          fallbackUrl = `data:${uploadContentType};base64,${base64Data}`;
+        }
       } else {
         const resp = await fetch(uploadPayload.uri);
         const ab = await resp.arrayBuffer();
@@ -725,16 +729,12 @@ export const getVerificationDocumentSignedUrl = async (supabase, doc, expiresIn 
 
   if (!rawPath) return '';
 
-  if (rawPath.includes('token=') && rawPath.startsWith('http')) {
-    return rawPath;
-  }
-
   let cleanPath = rawPath;
   const bucketMarker = '/verification-docs/';
   if (cleanPath.includes(bucketMarker)) {
     cleanPath = cleanPath.substring(cleanPath.indexOf(bucketMarker) + bucketMarker.length).split('?')[0];
-  } else if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://')) {
-    return cleanPath;
+  } else if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+    return rawPath;
   }
 
   try {

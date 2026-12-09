@@ -716,7 +716,7 @@ export const SearchScreen = () => {
                   >
                     {/* Visual Media Thumbnail */}
                     {isProduct ? (
-                      <View className="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-gray-100 items-center justify-center overflow-hidden p-0.5">
+                      <View className="w-10 h-10 rounded-xl bg-transparent border border-gray-100 items-center justify-center overflow-hidden p-0.5">
                         <Image
                           source={getSafeImageSource(item.image)}
                           style={{ width: '100%', height: '100%' }}

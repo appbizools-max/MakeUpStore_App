@@ -817,8 +817,9 @@ export const HomeScreen = () => {
   // Animated Values & Layout Measurements for Raised Curved Arch Indicator
   const departmentTabLayouts = useRef({}).current;
   const departmentTabsScrollRef = useRef(null);
+  const DEPARTMENT_INDICATOR_BASE_WIDTH = 76;
   const departmentIndicatorX = useRef(new Animated.Value(0)).current;
-  const departmentIndicatorWidth = useRef(new Animated.Value(72)).current;
+  const departmentIndicatorScaleX = useRef(new Animated.Value(1)).current;
   const departmentHasMeasured = useRef(false);
   const categoryCarouselFadeAnim = useRef(new Animated.Value(1)).current;
   const categoryCarouselScaleAnim = useRef(new Animated.Value(1)).current;
@@ -917,26 +918,27 @@ export const HomeScreen = () => {
     return prods;
   }, [activeProducts, isCategoryMode, activeDepartmentTab, categoryNavTabs, selectedCategoryFilter]);
 
-  // Tab Switching Handler with Spring Animation Physics & Soft Centering Scroll
+  // Tab Switching Handler with Native-Driver Spring Animation & Soft Centering Scroll
   const handleDepartmentTabPress = useCallback((tab) => {
     if (tab === activeDepartmentTab) return;
-    setActiveDepartmentTab(tab);
-    setSelectedCategoryFilter('All');
 
     const layout = departmentTabLayouts[tab];
     if (layout && typeof layout.x === 'number') {
+      const targetScaleX = layout.width > 0 ? layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH : 1;
+      const targetTranslateX = layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2;
+
       Animated.parallel([
         Animated.spring(departmentIndicatorX, {
-          toValue: layout.x,
-          friction: 8,
-          tension: 65,
-          useNativeDriver: false,
+          toValue: targetTranslateX,
+          friction: 12,
+          tension: 120,
+          useNativeDriver: true,
         }),
-        Animated.spring(departmentIndicatorWidth, {
-          toValue: layout.width,
-          friction: 8,
-          tension: 65,
-          useNativeDriver: false,
+        Animated.spring(departmentIndicatorScaleX, {
+          toValue: targetScaleX,
+          friction: 12,
+          tension: 120,
+          useNativeDriver: true,
         }),
       ]).start();
 
@@ -945,23 +947,29 @@ export const HomeScreen = () => {
       departmentTabsScrollRef.current?.scrollTo({ x: targetScrollX, animated: true });
     }
 
-    // Spring & Scale Animation for Content Transition
-    categoryCarouselFadeAnim.setValue(0.25);
-    categoryCarouselScaleAnim.setValue(0.95);
-    Animated.parallel([
-      Animated.timing(categoryCarouselFadeAnim, {
-        toValue: 1,
-        duration: 220,
-        useNativeDriver: true,
-      }),
-      Animated.spring(categoryCarouselScaleAnim, {
-        toValue: 1,
-        friction: 8,
-        tension: 65,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [activeDepartmentTab, departmentTabLayouts, departmentIndicatorX, departmentIndicatorWidth, categoryCarouselFadeAnim, categoryCarouselScaleAnim]);
+    // Defer heavy state/list re-render by 1 frame so the native indicator spring starts smoothly
+    requestAnimationFrame(() => {
+      setActiveDepartmentTab(tab);
+      setSelectedCategoryFilter('All');
+
+      // Spring & Scale Animation for Content Transition
+      categoryCarouselFadeAnim.setValue(0.4);
+      categoryCarouselScaleAnim.setValue(0.97);
+      Animated.parallel([
+        Animated.timing(categoryCarouselFadeAnim, {
+          toValue: 1,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+        Animated.spring(categoryCarouselScaleAnim, {
+          toValue: 1,
+          friction: 12,
+          tension: 120,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  }, [activeDepartmentTab, departmentTabLayouts, departmentIndicatorX, departmentIndicatorScaleX, categoryCarouselFadeAnim, categoryCarouselScaleAnim, screenWidth]);
 
   useEffect(() => {
     if (displayCategories.length > 0) {
@@ -1474,8 +1482,8 @@ export const HomeScreen = () => {
                   const layout = e.nativeEvent.layout;
                   departmentTabLayouts['All'] = layout;
                   if (activeDepartmentTab === 'All' && layout.width > 0) {
-                    departmentIndicatorX.setValue(layout.x);
-                    departmentIndicatorWidth.setValue(layout.width);
+                    departmentIndicatorX.setValue(layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2);
+                    departmentIndicatorScaleX.setValue(layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH);
                   }
                 }}
                 style={{
@@ -1540,8 +1548,12 @@ export const HomeScreen = () => {
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  left: departmentIndicatorX,
-                  width: departmentIndicatorWidth,
+                  left: 0,
+                  width: DEPARTMENT_INDICATOR_BASE_WIDTH,
+                  transform: [
+                    { translateX: departmentIndicatorX },
+                    { scaleX: departmentIndicatorScaleX },
+                  ],
                   bottom: 0,
                   height: 90,
                   borderTopLeftRadius: 24,
@@ -1575,8 +1587,8 @@ export const HomeScreen = () => {
                       const layout = e.nativeEvent.layout;
                       departmentTabLayouts[catTab.label] = layout;
                       if (activeDepartmentTab.toLowerCase() === catTab.label.toLowerCase() && layout.width > 0) {
-                        departmentIndicatorX.setValue(layout.x);
-                        departmentIndicatorWidth.setValue(layout.width);
+                        departmentIndicatorX.setValue(layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2);
+                        departmentIndicatorScaleX.setValue(layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH);
                         departmentHasMeasured.current = true;
                       }
                     }}

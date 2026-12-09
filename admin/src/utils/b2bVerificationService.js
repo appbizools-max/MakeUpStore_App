@@ -167,11 +167,66 @@ export const fetchAllB2BVerifications = async (supabase) => {
     // Silent notice
   }
 
-  // 3. Synthesize any registered users with role in ['salon', 'artist', 'beautician']
-  // from public.users table so Admin sees real DB customer accounts immediately
+  // 3. Enrich existing verifications and synthesize any missing B2B users from public.users
   try {
     const { data: usersData } = await supabase.from('users').select('*');
     if (Array.isArray(usersData)) {
+      const usersById = new Map(usersData.map(u => [u.id, u]));
+
+      const parseRegDetails = (raw) => {
+        if (!raw) return {};
+        if (typeof raw === 'object') return raw;
+        try { return JSON.parse(raw) || {}; } catch (_) { return {}; }
+      };
+
+      const buildFullAddress = (src) => {
+        if (!src) return '';
+        if (src.professional_address) return src.professional_address;
+        if (src.address) return src.address;
+        if (src.street_address) return src.street_address;
+        return [src.house_no, src.street_area, src.landmark, src.city, src.state, src.pincode]
+          .filter(Boolean)
+          .join(', ');
+      };
+
+      // Enrich existing records from users + registration_details
+      verifications = verifications.map(v => {
+        const u = usersById.get(v.user_id || v.userId) || {};
+        const regV = parseRegDetails(v.registration_details);
+        const regU = parseRegDetails(u.registration_details);
+        const reg = { ...regU, ...regV };
+        const fullAddr = buildFullAddress(v) || buildFullAddress(reg) || buildFullAddress(u);
+
+        return {
+          ...v,
+          professional_name: v.professional_name || v.name || u.full_name || u.name || reg.fullName || reg.name || '',
+          name: v.name || v.professional_name || u.full_name || u.name || '',
+          phone: v.phone || u.phone || reg.phone || '',
+          email: v.email || u.email || reg.email || '',
+          experience: v.experience || u.experience || reg.experience || '',
+          specializations: (Array.isArray(v.specializations) && v.specializations.length > 0)
+            ? v.specializations
+            : (Array.isArray(reg.specializations) && reg.specializations.length > 0
+              ? reg.specializations
+              : (u.specializations || v.business_type || u.business_type || null)),
+          gstin: v.gstin || u.gstin || reg.gstin || '',
+          website_or_social_link: v.website_or_social_link || u.website_or_social_link || reg.website || reg.socialLink || '',
+          professional_address: fullAddr,
+          address: v.address || fullAddr,
+          house_no: v.house_no || u.house_no || reg.houseNo || '',
+          street_area: v.street_area || u.street_area || reg.streetArea || '',
+          landmark: v.landmark || u.landmark || reg.landmark || '',
+          city: v.city || u.city || reg.city || '',
+          state: v.state || u.state || reg.state || '',
+          pincode: v.pincode || u.pincode || reg.pincode || '',
+          business_name: v.business_name || u.business_name || reg.businessName || '',
+          business_address: v.business_address || reg.businessAddress || '',
+          business_city: v.business_city || reg.businessCity || '',
+          business_state: v.business_state || reg.businessState || '',
+          business_pincode: v.business_pincode || reg.businessPincode || '',
+        };
+      });
+
       const existingUserIds = new Set(verifications.map(v => v.user_id || v.userId));
 
       for (const u of usersData) {
@@ -180,21 +235,30 @@ export const fetchAllB2BVerifications = async (supabase) => {
           const rawStatus = (u.verification_status || 'submitted').toLowerCase();
           const isVerified = rawStatus === 'verified' || rawStatus === 'approved' || Boolean(u.b2b_verified);
           const normalizedStatus = isVerified ? 'approved' : (rawStatus === 'verified' ? 'approved' : (rawStatus || 'submitted'));
+          const reg = parseRegDetails(u.registration_details);
+          const fullAddr = buildFullAddress(u) || buildFullAddress(reg);
 
           verifications.push({
             id: `v_${u.id}`,
             user_id: u.id,
             role: uRole,
-            business_name: u.business_name || `${u.name || 'Professional'} Studio`,
-            professional_name: u.full_name || u.name,
-            name: u.full_name || u.name,
-            phone: u.phone,
-            email: u.email || '',
-            address: `${u.city || ''}, ${u.state || ''} ${u.pincode ? `(${u.pincode})` : ''}`.trim(),
-            city: u.city || '',
-            state: u.state || '',
-            pincode: u.pincode || '',
-            experience: '2+ Years',
+            business_name: u.business_name || reg.businessName || `${u.name || 'Professional'} Studio`,
+            professional_name: u.full_name || u.name || reg.fullName || '',
+            name: u.full_name || u.name || reg.fullName || '',
+            phone: u.phone || reg.phone || '',
+            email: u.email || reg.email || '',
+            professional_address: fullAddr,
+            address: fullAddr || `${u.city || ''}, ${u.state || ''} ${u.pincode ? `(${u.pincode})` : ''}`.trim(),
+            house_no: u.house_no || reg.houseNo || '',
+            street_area: u.street_area || reg.streetArea || '',
+            landmark: u.landmark || reg.landmark || '',
+            city: u.city || reg.city || '',
+            state: u.state || reg.state || '',
+            pincode: u.pincode || reg.pincode || '',
+            experience: u.experience || reg.experience || '',
+            specializations: u.specializations || reg.specializations || u.business_type || null,
+            gstin: u.gstin || reg.gstin || '',
+            website_or_social_link: u.website_or_social_link || reg.website || reg.socialLink || '',
             verification_status: normalizedStatus,
             b2b_verified: isVerified,
             submitted_at: u.last_active || u.created_at || new Date().toISOString(),
@@ -282,6 +346,7 @@ export const updateVerificationStatus = async (supabase, {
   };
 
   // 3. Update public.b2b_verifications
+  let vTableErr = null;
   try {
     const vUpdates = {
       verification_status: newStatus,
@@ -293,10 +358,11 @@ export const updateVerificationStatus = async (supabase, {
       updated_at: timestamp
     };
 
-    await supabase
+    const { error: vErr } = await supabase
       .from('b2b_verifications')
       .update(vUpdates)
       .eq('id', verificationId);
+    if (vErr) vTableErr = vErr;
 
     // Insert history
     await supabase.from('verification_history').insert(historyRecord);
@@ -304,10 +370,12 @@ export const updateVerificationStatus = async (supabase, {
     // Insert customer notification
     await supabase.from('notifications').insert(customerNotification);
   } catch (err) {
+    vTableErr = err;
     console.warn('b2b_verifications DB table update error:', err);
   }
 
   // 4. Update public.users table (The single source of truth for B2B Pricing eligibility)
+  let uTableErr = null;
   try {
     const userUpdates = {
       verification_status: newStatus,
@@ -324,12 +392,18 @@ export const updateVerificationStatus = async (supabase, {
 
     if (uErr) {
       // Fallback update if new columns not yet migrated
-      await supabase.from('users').update({
+      const { error: fallbackUErr } = await supabase.from('users').update({
         verification_status: newStatus
       }).eq('id', userId);
+      if (fallbackUErr) uTableErr = fallbackUErr;
     }
   } catch (uErr) {
+    uTableErr = uErr;
     console.warn('User table update verification status error:', uErr);
+  }
+
+  if (vTableErr && uTableErr) {
+    throw new Error(uTableErr.message || vTableErr.message || 'Database rejected verification status update (check RLS/service key).');
   }
 
   // 5. Update fallback sync row in brands

@@ -140,12 +140,16 @@ export default function CustomerReportsView({
         { label: 'Purchase Date', exportValue: r => formatDateShort(r.purchasedAt) },
         { label: 'Order ID', key: 'orderId' },
         { label: 'Product Name', key: 'productName' },
+        { label: 'Brand', key: 'brand' },
+        { label: 'Shade / Variant', exportValue: r => r.shadeName || '-' },
         { label: 'SKU / Barcode', exportValue: r => r.sku || r.barcode || 'N/A' },
         { label: 'Category', key: 'category' },
         { label: 'Qty', key: 'quantity' },
         { label: 'Unit Price Paid', key: 'unitPrice' },
         { label: 'Discount', key: 'discount' },
         { label: 'Total Amount', key: 'lineTotal' },
+        { label: 'Payment Method', key: 'paymentMethod' },
+        { label: 'Payment Status', key: 'paymentStatus' },
         { label: 'Order Status', key: 'orderStatus' }
       ],
       rows: filteredHistory

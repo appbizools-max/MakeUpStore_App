@@ -96,15 +96,20 @@ export default function ProductReportsView({
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const catNorm = categoryFilter.trim().toLowerCase();
+    const brandNorm = brandFilter.trim().toLowerCase();
     return productRows.filter(r => {
-      if (categoryFilter !== 'all' && r.category !== categoryFilter) return false;
-      if (brandFilter !== 'all' && r.brand !== brandFilter) return false;
+      if (Number(r.totalQuantitySold || 0) <= 0 && Number(r.totalOrders || 0) <= 0) return false;
+      if (categoryFilter !== 'all' && String(r.category || '').trim().toLowerCase() !== catNorm) return false;
+      if (brandFilter !== 'all' && String(r.brand || '').trim().toLowerCase() !== brandNorm) return false;
       if (statusFilter !== 'all' && r.status !== statusFilter) return false;
       if (q) {
         const match =
-          r.productName.toLowerCase().includes(q) ||
-          String(r.sku).toLowerCase().includes(q) ||
-          String(r.barcode).toLowerCase().includes(q);
+          String(r.productName || '').toLowerCase().includes(q) ||
+          String(r.sku || '').toLowerCase().includes(q) ||
+          String(r.barcode || '').toLowerCase().includes(q) ||
+          String(r.brand || '').toLowerCase().includes(q) ||
+          String(r.category || '').toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
@@ -720,14 +725,19 @@ export default function ProductReportsView({
                 <tr><td colSpan={12} className="py-10 text-center text-gray-400">No products found matching filters.</td></tr>
               ) : paginatedProducts.map(row => (
                 <tr key={row.productId} className="hover:bg-pink-50/30 transition-colors">
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-3 min-w-[240px]">
                     <div className="flex items-center gap-2.5">
                       {row.productImage ? (
-                        <img src={row.productImage} alt="" className="w-8 h-8 rounded-lg object-cover border border-pink-100 shrink-0" />
+                        <img
+                          src={row.productImage}
+                          alt={row.productName}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          className="w-9 h-9 rounded-lg object-contain bg-white border border-pink-100 shrink-0 p-0.5"
+                        />
                       ) : (
-                        <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 shrink-0">IMG</div>
+                        <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 shrink-0">IMG</div>
                       )}
-                      <span className="font-semibold text-gray-900 line-clamp-1">{row.productName}</span>
+                      <span className="font-semibold text-gray-900 whitespace-normal break-words leading-snug">{row.productName}</span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3 font-mono text-gray-700">{row.sku}</td>

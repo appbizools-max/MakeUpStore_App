@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   Image,
   Dimensions,
   SafeAreaView,
   StatusBar,
-  BackHandler
+  BackHandler,
+  Platform
 } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -23,6 +24,92 @@ import { getSafeImageSource } from '../../utils/imageUtils';
 import { CategoryDetailView } from './CategoryDetailView';
 import { SubcategoryView } from './SubcategoryView';
 import { ProductListingView } from './ProductListingView';
+
+const CategoryRowCard = React.memo(({ cat, onPress }) => (
+  <TouchableOpacity
+    activeOpacity={0.88}
+    onPress={() => onPress(cat)}
+    style={{
+      backgroundColor: '#FFFFFF',
+      borderColor: '#F3E8EE',
+      borderWidth: 1.2,
+      borderRadius: 20,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      shadowColor: '#D81B60',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      elevation: 2,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between'
+    }}
+  >
+    {/* Left Side: 3D Golden/Pink Circular Icon + Category Title */}
+    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+      {/* 3D Circular Avatar Container */}
+      <View
+        style={{
+          width: 66,
+          height: 66,
+          borderRadius: 33,
+          backgroundColor: '#FFFFFF',
+          borderColor: '#F8B4D9',
+          borderWidth: 1.5,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#D81B60',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.16,
+          shadowRadius: 4,
+          elevation: 3,
+          marginRight: 14,
+          flexShrink: 0
+        }}
+      >
+        {cat.image ? (
+          <Image
+            source={getSafeImageSource(cat.image)}
+            style={{ width: '100%', height: '100%', borderRadius: 33 }}
+            resizeMode="cover"
+          />
+        ) : (
+          <FontAwesome5 name={cat.icon || 'sparkles'} size={24} color={cat.iconColor || '#D81B60'} />
+        )}
+      </View>
+
+      {/* Typography Area: Category Name */}
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Text
+          style={{ color: '#2B1A24', fontSize: 15, fontWeight: '800', lineHeight: 20 }}
+          numberOfLines={2}
+        >
+          {cat.name}
+        </Text>
+      </View>
+    </View>
+
+    {/* Right Side: Simple, Elegant Arrow Indicator */}
+    <View
+      style={{
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#FFF0F5',
+        borderColor: '#F8B4D9',
+        borderWidth: 1.2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0
+      }}
+    >
+      <Ionicons name="chevron-forward" size={17} color="#D81B60" />
+    </View>
+  </TouchableOpacity>
+));
 
 /**
  * CategoryScreen - Luxury Cosmetics Category Experience (Nykaa-inspired)
@@ -42,6 +129,7 @@ export const CategoryScreen = () => {
     selectedSubcategory,
     setSelectedSubcategory,
     activeProducts = [],
+    currentScreen,
     setCurrentScreen,
     goBack,
     cart = []
@@ -60,17 +148,6 @@ export const CategoryScreen = () => {
     });
     return () => subscription?.remove?.();
   }, []);
-
-  // ── NAVIGATION LEVELS ───────────────────────────────────────────
-  // level 1: Main Categories Vertical List ("Shop by Category")
-  // level 2: Category Detail (Hero Banner + Subcategories visual list)
-  // level 3: Subcategory Screen (Subcategory Banner + Leaf Categories)
-  // level 4: Product Listing Screen (2-column products grid with search & filters)
-  const [navLevel, setNavLevel] = useState(1);
-  const [activeCategory, setActiveCategory] = useState(null);
-  const [activeSubcategory, setActiveSubcategory] = useState(null);
-  const [activeLeafCategory, setActiveLeafCategory] = useState(null);
-  const [openedFromHome, setOpenedFromHome] = useState(false);
 
   // ── DYNAMIC SINGLE SOURCE OF TRUTH: LIVE SUPABASE CATEGORIES ────
   const displayCategories = useMemo(() => {
@@ -118,6 +195,35 @@ export const CategoryScreen = () => {
       });
   }, [dbCategories, liveSubcategories]);
 
+  // Resolve initial selection synchronously so first mount never double-renders Level 1 -> Level 2/3
+  const initialSelection = useMemo(() => {
+    if (selectedCategory) {
+      const categoryName = typeof selectedCategory === 'string' ? selectedCategory : selectedCategory?.name;
+      const matched = displayCategories.find(c => c.name.toLowerCase() === (categoryName || '').toLowerCase());
+      if (matched) {
+        const config = findCategoryConfig(matched.name) || {};
+        const fullCategory = { ...matched, ...config };
+        if (selectedSubcategory) {
+          const subName = typeof selectedSubcategory === 'string' ? selectedSubcategory : selectedSubcategory?.name;
+          return { navLevel: 3, category: fullCategory, subcategory: { name: subName }, fromHome: true };
+        }
+        return { navLevel: 2, category: fullCategory, subcategory: null, fromHome: true };
+      }
+    }
+    return { navLevel: 1, category: null, subcategory: null, fromHome: false };
+  }, []); // mount-only snapshot
+
+  // ── NAVIGATION LEVELS ───────────────────────────────────────────
+  // level 1: Main Categories Vertical List ("Shop by Category")
+  // level 2: Category Detail (Hero Banner + Subcategories visual list)
+  // level 3: Subcategory Screen (Subcategory Banner + Leaf Categories)
+  // level 4: Product Listing Screen (2-column products grid with search & filters)
+  const [navLevel, setNavLevel] = useState(initialSelection.navLevel);
+  const [activeCategory, setActiveCategory] = useState(initialSelection.category);
+  const [activeSubcategory, setActiveSubcategory] = useState(initialSelection.subcategory);
+  const [activeLeafCategory, setActiveLeafCategory] = useState(null);
+  const [openedFromHome, setOpenedFromHome] = useState(initialSelection.fromHome);
+
   // Synchronize when navigating with selectedCategory or selectedSubcategory from HomeScreen
   useEffect(() => {
     if (selectedCategory) {
@@ -151,6 +257,7 @@ export const CategoryScreen = () => {
   // ── HARDWARE BACK BUTTON NAVIGATION ─────────────────────────────
   useEffect(() => {
     const onBackPress = () => {
+      if (currentScreen !== 'category') return false;
       if (navLevel > 1) {
         handleBack();
         return true;
@@ -159,10 +266,10 @@ export const CategoryScreen = () => {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [navLevel, activeCategory, activeSubcategory]);
+  }, [currentScreen, navLevel, activeCategory, activeSubcategory]);
 
   // ── NAVIGATION HANDLERS ─────────────────────────────────────────
-  const handleSelectCategory = (cat) => {
+  const handleSelectCategory = useCallback((cat) => {
     const config = findCategoryConfig(cat.name) || {};
     const fullCategory = { ...cat, ...config };
     setActiveCategory(fullCategory);
@@ -178,7 +285,7 @@ export const CategoryScreen = () => {
     }
 
     if (setSelectedCategory) setSelectedCategory(cat.name);
-  };
+  }, [setSelectedCategory]);
 
   const handleSelectSubcategory = (subcat) => {
     setActiveSubcategory(subcat);
@@ -212,19 +319,27 @@ export const CategoryScreen = () => {
     } else {
       if (setSelectedCategory) setSelectedCategory(null);
       if (setSelectedSubcategory) setSelectedSubcategory(null);
-      setCurrentScreen('home');
+      if (typeof goBack === 'function') goBack();
+      else setCurrentScreen('home');
     }
   };
 
-  // Filtered products for Level 4
+  // Filtered products for Level 3 / Level 4 only
   const currentProducts = useMemo(() => {
+    if (navLevel !== 3 && navLevel !== 4) return [];
     return filterProductsByHierarchy(
       activeProducts,
       activeCategory?.name,
       activeSubcategory?.name,
       activeLeafCategory
     );
-  }, [activeProducts, activeCategory, activeSubcategory, activeLeafCategory]);
+  }, [navLevel, activeProducts, activeCategory, activeSubcategory, activeLeafCategory]);
+
+  const renderCategoryRow = useCallback(({ item }) => (
+    <CategoryRowCard cat={item} onPress={handleSelectCategory} />
+  ), [handleSelectCategory]);
+
+  const keyExtractorCategory = useCallback((item) => String(item.id || item.name), []);
 
   // ── LEVEL 3: PRODUCT LISTING (2-Level Hierarchy: Main Category -> Subcategory) ──
   if (navLevel === 3 || navLevel === 4) {
@@ -330,118 +445,34 @@ export const CategoryScreen = () => {
         </View>
       </View>
 
-      {/* ── VERTICAL ONE-CATEGORY-PER-ROW LIST ───────────────────────── */}
-      <ScrollView
+      {/* ── VERTICAL ONE-CATEGORY-PER-ROW LIST (VIRTUALIZED) ─────────── */}
+      <FlatList
+        data={displayCategories}
+        keyExtractor={keyExtractorCategory}
+        renderItem={renderCategoryRow}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         overScrollMode="never"
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
           paddingBottom: 110
         }}
         className="bg-white flex-1"
-      >
-        {/* Module Sub-Header */}
-        <View className="mb-4">
-          <Text style={{ color: '#2B1A24' }} className="text-base font-black">
-            Explore All Collections
-          </Text>
-          <Text style={{ color: '#8A7A84' }} className="text-xs font-medium mt-0.5">
-            Discover 100% authentic cosmetic formulations & beauty essentials
-          </Text>
-        </View>
-
-        {/* Vertical Category Rows */}
-        <View className="space-y-3">
-          {displayCategories.map((cat) => (
-            <TouchableOpacity
-              key={cat.id || cat.name}
-              activeOpacity={0.88}
-              onPress={() => handleSelectCategory(cat)}
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderColor: '#F3E8EE',
-                borderWidth: 1.2,
-                borderRadius: 20,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                marginBottom: 12,
-                shadowColor: '#D81B60',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.06,
-                shadowRadius: 8,
-                elevation: 2,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}
-            >
-              {/* Left Side: 3D Golden/Pink Circular Icon + Category Title */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
-                {/* 3D Circular Avatar Container */}
-                <View
-                  style={{
-                    width: 66,
-                    height: 66,
-                    borderRadius: 33,
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#F8B4D9',
-                    borderWidth: 1.5,
-                    overflow: 'hidden',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    shadowColor: '#D81B60',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.16,
-                    shadowRadius: 4,
-                    elevation: 3,
-                    marginRight: 14,
-                    flexShrink: 0
-                  }}
-                >
-                  {cat.image ? (
-                    <Image
-                      source={getSafeImageSource(cat.image)}
-                      style={{ width: '100%', height: '100%', borderRadius: 33 }}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <FontAwesome5 name={cat.icon || 'sparkles'} size={24} color={cat.iconColor || '#D81B60'} />
-                  )}
-                </View>
-
-                {/* Typography Area: Category Name */}
-                <View style={{ flex: 1, justifyContent: 'center' }}>
-                  <Text
-                    style={{ color: '#2B1A24', fontSize: 15, fontWeight: '800', lineHeight: 20 }}
-                    numberOfLines={2}
-                  >
-                    {cat.name}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Right Side: Simple, Elegant Arrow Indicator */}
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: '#FFF0F5',
-                  borderColor: '#F8B4D9',
-                  borderWidth: 1.2,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}
-              >
-                <Ionicons name="chevron-forward" size={17} color="#D81B60" />
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
+        ListHeaderComponent={
+          <View className="mb-4">
+            <Text style={{ color: '#2B1A24' }} className="text-base font-black">
+              Explore All Collections
+            </Text>
+            <Text style={{ color: '#8A7A84' }} className="text-xs font-medium mt-0.5">
+              Discover 100% authentic cosmetic formulations & beauty essentials
+            </Text>
+          </View>
+        }
+      />
     </SafeAreaView>
   );
 };

@@ -188,7 +188,7 @@ export const PurplleProductCard = React.memo(({
         activeOpacity={0.88}
         onPress={() => onPressProduct?.(product, selectedShade)}
       >
-        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-[#FAFAFA] items-center justify-center p-2">
+        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-transparent items-center justify-center p-2">
           <Image
             source={getSafeImageSource(displayImage, '')}
             style={{ width: '92%', height: '92%' }}
@@ -259,7 +259,7 @@ export const PurplleProductCard = React.memo(({
                 <Ionicons name="chevron-down" size={9} color="#D81B60" />
               </View>
               <Text style={{ fontSize: 8.5, fontWeight: '700', color: '#8C7078', maxWidth: 85 }} numberOfLines={1}>
-                {selectedShade?.name || selectedShade?.title || ''}
+                {selectedShade?.name || selectedShade?.color_name || selectedShade?.shadeName || selectedShade?.shade_name || selectedShade?.shade || selectedShade?.title || ''}
               </Text>
             </TouchableOpacity>
 
@@ -330,9 +330,16 @@ export const PurplleProductCard = React.memo(({
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F3F4F6', minHeight: 36, marginTop: 'auto' }}>
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           {mrp > rolePrice && (
-            <Text style={{ fontSize: 9, fontWeight: '600', color: '#9CA3AF', textDecorationLine: 'line-through' }} numberOfLines={1}>
-              ₹{mrp}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontSize: 9, fontWeight: '600', color: '#9CA3AF', textDecorationLine: 'line-through' }} numberOfLines={1}>
+                ₹{mrp}
+              </Text>
+              {discountPercent > 0 && (
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#16834A' }} numberOfLines={1}>
+                  {discountPercent}% OFF
+                </Text>
+              )}
+            </View>
           )}
           <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#111827' }} numberOfLines={1}>
             ₹{rolePrice}

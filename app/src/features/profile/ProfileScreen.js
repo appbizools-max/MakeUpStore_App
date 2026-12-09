@@ -4,17 +4,21 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
+  Image,
   Modal,
   TextInput,
   Alert,
   Platform,
   StatusBar,
-  ActivityIndicator
+  ActivityIndicator,
+  KeyboardAvoidingView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { lookupIndianPincode, validateIndianPincode } from '../../utils/pincodeService';
 import { isB2BRole, isUserB2BVerified, ROLE_SHORT_TITLES } from '../../utils/b2bVerificationService';
+import { getSafeImageSource } from '../../utils/imageUtils';
+import { cleanProductDisplayName } from '../../utils/productDisplayNameUtils';
 
 // Salbeau Brand Design Tokens - Clean White Background Palette (No Pink Canvas)
 const PALETTE = {
@@ -41,6 +45,10 @@ export const ProfileScreen = () => {
     userRole,
     setCurrentScreen,
     orders = [],
+    recentlyViewedProducts = [],
+    setSelectedProduct,
+    setSelectedOrderIdForDetails,
+    getRolePrice,
     addresses = [],
     favorites = [],
     addAddress,
@@ -89,7 +97,7 @@ export const ProfileScreen = () => {
       case 'artist': return 'Makeup Artist Partner';
       case 'beautician': return 'Beautician Partner';
       case 'general':
-      default: return 'Retail Customer';
+      default: return '';
     }
   };
 
@@ -398,23 +406,25 @@ export const ProfileScreen = () => {
                 {phone}
               </Text>
 
-              {/* Role Pill Badge */}
-              <View
-                style={{
-                  backgroundColor: PALETTE.logoPinkLight,
-                  borderColor: PALETTE.borderAccent,
-                  borderWidth: 1
-                }}
-                className="self-start px-2.5 py-0.5 rounded-full flex-row items-center gap-1"
-              >
-                <Ionicons name="sparkles" size={10} color={PALETTE.logoPink} />
-                <Text
-                  style={{ color: PALETTE.logoPink }}
-                  className="text-[10px] font-black uppercase tracking-wider"
+              {/* Role Pill Badge (B2B partners only) */}
+              {Boolean(getRoleTitle()) && (
+                <View
+                  style={{
+                    backgroundColor: PALETTE.logoPinkLight,
+                    borderColor: PALETTE.borderAccent,
+                    borderWidth: 1
+                  }}
+                  className="self-start px-2.5 py-0.5 rounded-full flex-row items-center gap-1"
                 >
-                  {getRoleTitle()}
-                </Text>
-              </View>
+                  <Ionicons name="sparkles" size={10} color={PALETTE.logoPink} />
+                  <Text
+                    style={{ color: PALETTE.logoPink }}
+                    className="text-[10px] font-black uppercase tracking-wider"
+                  >
+                    {getRoleTitle()}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
@@ -616,6 +626,219 @@ export const ProfileScreen = () => {
               Wishlist
             </Text>
           </TouchableOpacity>
+        </View>
+
+        {/* My Orders Preview List */}
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderColor: PALETTE.borderLight,
+            borderWidth: 1
+          }}
+          className="rounded-2xl p-4 mb-4 shadow-xs"
+        >
+          <View className="flex-row justify-between items-center mb-3">
+            <View className="flex-row items-center gap-1.5">
+              <Ionicons name="bag-handle-outline" size={16} color={PALETTE.logoPink} />
+              <Text style={{ color: PALETTE.textDark }} className="text-xs font-black uppercase tracking-wider">
+                My Orders ({orders.length})
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setCurrentScreen('orders')}
+              className="flex-row items-center gap-1"
+            >
+              <Text style={{ color: PALETTE.logoPink }} className="text-[11px] font-bold">
+                View All
+              </Text>
+              <Ionicons name="arrow-forward" size={11} color={PALETTE.logoPink} />
+            </TouchableOpacity>
+          </View>
+
+          {orders.length === 0 ? (
+            <View className="py-3 items-center">
+              <Text style={{ color: PALETTE.textMuted }} className="text-xs font-medium mb-2">
+                You haven&apos;t placed any orders yet.
+              </Text>
+              <TouchableOpacity
+                onPress={() => setCurrentScreen('home')}
+                style={{ backgroundColor: PALETTE.logoPinkLight, borderColor: PALETTE.borderAccent, borderWidth: 1 }}
+                className="px-3.5 py-1.5 rounded-full"
+              >
+                <Text style={{ color: PALETTE.logoPink }} className="text-[11px] font-bold">
+                  Start Shopping
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View className="gap-2">
+              {orders.slice(0, 3).map((order, idx) => {
+                const statusRaw = String(order?.status || 'placed').toLowerCase();
+                const isDelivered = statusRaw === 'delivered';
+                const isCancelled = statusRaw === 'cancelled' || statusRaw === 'rejected';
+                const statusBg = isDelivered ? '#ECFDF5' : isCancelled ? '#FEF2F2' : '#FDF2F8';
+                const statusColor = isDelivered ? '#059669' : isCancelled ? '#DC2626' : PALETTE.logoPink;
+                const itemCount = Array.isArray(order?.items)
+                  ? order.items.reduce((sum, it) => sum + (Number(it?.quantity) || 1), 0)
+                  : 0;
+                const orderLabel = order?.orderNumber || order?.order_number || `#${String(order?.id || '').slice(0, 8)}`;
+                const orderTotal = Number(order?.total ?? order?.total_amount ?? order?.finalAmount ?? 0);
+
+                return (
+                  <TouchableOpacity
+                    key={String(order?.id || idx)}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      if (setSelectedOrderIdForDetails && order?.id) {
+                        setSelectedOrderIdForDetails(order.id);
+                        setCurrentScreen('order_details');
+                      } else {
+                        setCurrentScreen('orders');
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#FAFAFA',
+                      borderColor: PALETTE.borderLight,
+                      borderWidth: 1
+                    }}
+                    className="rounded-xl p-3 flex-row items-center justify-between"
+                  >
+                    <View className="flex-1 mr-2">
+                      <Text style={{ color: PALETTE.textDark }} numberOfLines={1} className="text-xs font-extrabold">
+                        {orderLabel}
+                      </Text>
+                      <Text style={{ color: PALETTE.textMuted }} className="text-[11px] font-medium mt-0.5">
+                        {itemCount} {itemCount === 1 ? 'item' : 'items'} · ₹{Math.round(orderTotal)}
+                      </Text>
+                    </View>
+
+                    <View className="flex-row items-center gap-2">
+                      <View style={{ backgroundColor: statusBg }} className="px-2.5 py-1 rounded-full">
+                        <Text style={{ color: statusColor }} className="text-[10px] font-extrabold uppercase">
+                          {statusRaw.replace(/_/g, ' ')}
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={14} color={PALETTE.textSubtle} />
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* Recently Viewed Products List */}
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderColor: PALETTE.borderLight,
+            borderWidth: 1
+          }}
+          className="rounded-2xl p-4 mb-4 shadow-xs"
+        >
+          <View className="flex-row justify-between items-center mb-3">
+            <View className="flex-row items-center gap-1.5">
+              <Ionicons name="time-outline" size={16} color={PALETTE.logoPink} />
+              <Text style={{ color: PALETTE.textDark }} className="text-xs font-black uppercase tracking-wider">
+                Recently Viewed ({recentlyViewedProducts.length})
+              </Text>
+            </View>
+            {recentlyViewedProducts.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setCurrentScreen('home')}
+                className="flex-row items-center gap-1"
+              >
+                <Text style={{ color: PALETTE.logoPink }} className="text-[11px] font-bold">
+                  Browse More
+                </Text>
+                <Ionicons name="arrow-forward" size={11} color={PALETTE.logoPink} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {recentlyViewedProducts.length === 0 ? (
+            <View className="py-3 items-center">
+              <Text style={{ color: PALETTE.textMuted }} className="text-xs font-medium mb-2">
+                Products you view will appear here for quick access.
+              </Text>
+              <TouchableOpacity
+                onPress={() => setCurrentScreen('home')}
+                style={{ backgroundColor: PALETTE.logoPinkLight, borderColor: PALETTE.borderAccent, borderWidth: 1 }}
+                className="px-3.5 py-1.5 rounded-full"
+              >
+                <Text style={{ color: PALETTE.logoPink }} className="text-[11px] font-bold">
+                  Explore Products
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 10 }}
+            >
+              {recentlyViewedProducts.map((product) => {
+                const imgSource = getSafeImageSource(product?.image || product?.image_url);
+                const displayTitle = cleanProductDisplayName(product?.name || product?.productName || 'Product');
+                const priceVal = typeof getRolePrice === 'function'
+                  ? getRolePrice(product, userRole)
+                  : (product?.price ?? product?.mrp ?? 0);
+
+                return (
+                  <TouchableOpacity
+                    key={String(product.id)}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      if (setSelectedProduct) setSelectedProduct(product);
+                      setCurrentScreen('product_detail');
+                    }}
+                    style={{
+                      width: 122,
+                      backgroundColor: '#FFFFFF',
+                      borderColor: PALETTE.borderLight,
+                      borderWidth: 1,
+                      borderRadius: 14,
+                      padding: 8
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: '100%',
+                        height: 86,
+                        borderRadius: 10,
+                        backgroundColor: '#FFFFFF',
+                        overflow: 'hidden',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginBottom: 6
+                      }}
+                    >
+                      {imgSource ? (
+                        <Image
+                          source={imgSource}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <Ionicons name="sparkles-outline" size={22} color={PALETTE.textSubtle} />
+                      )}
+                    </View>
+                    <Text
+                      style={{ color: PALETTE.textDark }}
+                      numberOfLines={2}
+                      className="text-[11px] font-bold leading-tight mb-1"
+                    >
+                      {displayTitle}
+                    </Text>
+                    <Text style={{ color: PALETTE.logoPink }} className="text-xs font-black">
+                      ₹{Math.round(Number(priceVal) || 0)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
         </View>
 
         {/* Primary Delivery Address Box */}
@@ -842,7 +1065,7 @@ export const ProfileScreen = () => {
         {/* Footer Brand Mark */}
         <View className="items-center mb-6">
           <Text style={{ color: PALETTE.textSubtle }} className="text-[11px] font-semibold">
-            Salbeau Beauty Platform • Version 2.4.1
+            Salbeau Beauty Platform • Version 1.0.0
           </Text>
           <Text style={{ color: PALETTE.textSubtle }} className="text-[10px] mt-0.5">
             Designed for Salon Owners, Artists & Beauty Lovers
@@ -859,7 +1082,8 @@ export const ProfileScreen = () => {
         transparent={true}
         onRequestClose={() => setEditType(null)}
       >
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.45)' }}
           className="flex-1 justify-center items-center p-4"
         >
@@ -996,7 +1220,7 @@ export const ProfileScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================
@@ -1008,7 +1232,7 @@ export const ProfileScreen = () => {
         transparent={false}
         onRequestClose={() => setEditType(null)}
       >
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
           {/* Clean Top Header */}
@@ -1198,7 +1422,7 @@ export const ProfileScreen = () => {
               </View>
             )}
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================
@@ -1210,7 +1434,7 @@ export const ProfileScreen = () => {
         transparent={false}
         onRequestClose={() => setEditType(null)}
       >
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
           {/* Clean Top Header */}
@@ -1247,7 +1471,7 @@ export const ProfileScreen = () => {
             </View>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
             {/* Address Tag Selector */}
             <View
               style={{
@@ -1613,7 +1837,7 @@ export const ProfileScreen = () => {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
       {/* ========================================================
           4. Custom Logout Confirmation Modal

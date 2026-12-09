@@ -109,6 +109,7 @@ import {
 
 export default function AddNewProductPage({
   onNavigateBack,
+  onProductCreated,
   initialProductName = '',
   initialBarcode = '',
   initialBarcodeFormat = '',
@@ -356,7 +357,7 @@ export default function AddNewProductPage({
 
   // Load persisted draft from localStorage on mount (only for new products or when draft exists)
   useEffect(() => {
-    if (!editingProduct) {
+    if (!editingProduct && !initialProductName && !initialBarcode) {
       try {
         const savedDraftStr = localStorage.getItem(DRAFT_STORAGE_KEY);
         if (savedDraftStr) {
@@ -379,7 +380,7 @@ export default function AddNewProductPage({
         console.warn('Failed restoring draft from localStorage:', err);
       }
     }
-  }, [DRAFT_STORAGE_KEY, editingProduct]);
+  }, [DRAFT_STORAGE_KEY, editingProduct, initialProductName, initialBarcode]);
 
   // Auto-persist draft to localStorage when data changes
   useEffect(() => {
@@ -1504,6 +1505,9 @@ export default function AddNewProductPage({
     } else {
       const res = await addProduct(payload);
       savedRecord = res?.product || payload;
+      if (typeof onProductCreated === 'function') {
+        try { await onProductCreated(savedRecord); } catch (_) { }
+      }
     }
 
     if (savedRecord?.id) {

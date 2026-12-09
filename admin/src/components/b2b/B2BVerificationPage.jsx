@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -41,7 +42,11 @@ import {
   Plus,
   Trash2,
   Edit2,
-  Tag
+  Tag,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import {
@@ -97,6 +102,10 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
   const [selectedDocsForRequest, setSelectedDocsForRequest] = useState([]);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
+  const [resolvedDocUrls, setResolvedDocUrls] = useState({});
+  const [failedDocImages, setFailedDocImages] = useState({});
+  const [isPreviewFullPage, setIsPreviewFullPage] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(1);
   const [showContactDropdown, setShowContactDropdown] = useState(false);
   const contactContainerRef = useRef(null);
   const [contactPlacement, setContactPlacement] = useState({ opensUpward: false });
@@ -116,6 +125,34 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
   const [isSavingSpec, setIsSavingSpec] = useState(false);
 
   const dbClient = supabaseAdmin || supabase;
+
+  // Pre-resolve signed URLs for all uploaded documents when opening an application
+  useEffect(() => {
+    let active = true;
+    setFailedDocImages({});
+    const docs = Array.isArray(reviewApplication?.documents) ? reviewApplication.documents : [];
+    if (docs.length === 0) {
+      setResolvedDocUrls({});
+      return () => { active = false; };
+    }
+
+    (async () => {
+      const entries = await Promise.all(
+        docs.map(async (doc, idx) => {
+          const key = String(doc?.id || doc?.document_type || doc?.file_url || doc?.url || idx);
+          const raw = doc?.path || doc?.file_path || doc?.file_url || doc?.url || doc?.fileUrl || '';
+          if (!raw) return [key, ''];
+          const signed = await getVerificationDocumentSignedUrl(dbClient, doc);
+          return [key, signed || raw];
+        })
+      );
+      if (active) {
+        setResolvedDocUrls(Object.fromEntries(entries));
+      }
+    })();
+
+    return () => { active = false; };
+  }, [reviewApplication, dbClient]);
 
   // Load Specializations Master
   const loadSpecializations = useCallback(async () => {
@@ -383,17 +420,45 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
 
     try {
       setIsProcessingAction(true);
+      let actionResult = null;
+      let nextStatus = app.verification_status;
+
       if (type === 'approve') {
-        await approveB2BVerification(app.id, adminNotes);
+        actionResult = await approveB2BVerification(app.id, adminNotes);
+        nextStatus = 'approved';
       } else if (type === 'reject') {
-        await rejectB2BVerification(app.id, actionReason, adminNotes);
+        actionResult = await rejectB2BVerification(app.id, actionReason, adminNotes);
+        nextStatus = 'rejected';
       } else if (type === 'request_documents') {
-        await requestResubmissionB2BVerification(app.id, actionReason, adminNotes, selectedDocsForRequest);
+        actionResult = await requestResubmissionB2BVerification(app.id, actionReason, adminNotes, selectedDocsForRequest);
+        nextStatus = 'resubmission_required';
       } else if (type === 'request_info') {
-        await requestResubmissionB2BVerification(app.id, actionReason, adminNotes, []);
+        actionResult = await requestResubmissionB2BVerification(app.id, actionReason, adminNotes, []);
+        nextStatus = 'resubmission_required';
       } else if (type === 'suspend') {
-        await suspendB2BVerification(app.id, actionReason, adminNotes);
+        actionResult = await suspendB2BVerification(app.id, actionReason, adminNotes);
+        nextStatus = 'suspended';
       }
+
+      const nowIso = new Date().toISOString();
+      setReviewApplication(prev => {
+        if (!prev || prev.id !== app.id) return prev;
+        return {
+          ...prev,
+          verification_status: nextStatus,
+          b2b_verified: type === 'approve',
+          b2bVerified: type === 'approve',
+          admin_notes: adminNotes || prev.admin_notes,
+          rejection_reason: (type === 'reject' || type === 'request_documents' || type === 'request_info' || type === 'suspend')
+            ? actionReason
+            : null,
+          requested_documents: type === 'request_documents' ? selectedDocsForRequest : [],
+          reviewed_at: nowIso,
+          history: actionResult?.historyRecord
+            ? [actionResult.historyRecord, ...(prev.history || [])]
+            : (prev.history || [])
+        };
+      });
 
       setActionModal(null);
     } catch (err) {
@@ -1220,11 +1285,22 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
                     <div className="sm:col-span-2">
-                      <span className="text-gray-400 block text-[11px] font-semibold">Street Address</span>
+                      <span className="text-gray-400 block text-[11px] font-semibold">Professional / Street Address</span>
                       <span className="font-medium text-gray-800">
-                        {reviewApplication.address || '—'}
+                        {reviewApplication.professional_address ||
+                          reviewApplication.address ||
+                          [reviewApplication.house_no, reviewApplication.street_area, reviewApplication.landmark, reviewApplication.city, reviewApplication.state, reviewApplication.pincode].filter(Boolean).join(', ') ||
+                          '—'}
                       </span>
                     </div>
+                    {reviewApplication.landmark && (
+                      <div className="sm:col-span-2">
+                        <span className="text-gray-400 block text-[11px] font-semibold">Landmark</span>
+                        <span className="font-medium text-gray-800">
+                          {reviewApplication.landmark}
+                        </span>
+                      </div>
+                    )}
                     <div>
                       <span className="text-gray-400 block text-[11px] font-semibold">City</span>
                       <span className="font-bold text-gray-800">
@@ -1420,16 +1496,21 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                             {uploadedDoc ? (
                               <div>
                                 {(() => {
-                                  const docUrl = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl || '';
+                                  const docKey = String(uploadedDoc.id || uploadedDoc.document_type || uploadedDoc.file_url || uploadedDoc.url || slot.key);
+                                  const rawDocUrl = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl || '';
                                   const docPath = uploadedDoc.path || uploadedDoc.file_path;
+                                  const displayUrl = resolvedDocUrls[docKey] || rawDocUrl;
                                   const isPdf = uploadedDoc.mime_type === 'application/pdf' ||
-                                    docUrl.toLowerCase().includes('.pdf') ||
+                                    rawDocUrl.toLowerCase().includes('.pdf') ||
+                                    displayUrl.toLowerCase().includes('.pdf') ||
                                     (uploadedDoc.file_name || '').toLowerCase().endsWith('.pdf');
 
-                                  const handleOpenPreview = async () => {
-                                    const signedUrl = await getVerificationDocumentSignedUrl(supabase, docPath || docUrl);
-                                    const finalUrl = signedUrl || docUrl;
+                                  const handleOpenPreview = async (fullPageMode = false) => {
+                                    const signedUrl = resolvedDocUrls[docKey] || await getVerificationDocumentSignedUrl(dbClient, uploadedDoc);
+                                    const finalUrl = signedUrl || rawDocUrl;
                                     if (finalUrl) {
+                                      setPreviewZoom(1);
+                                      setIsPreviewFullPage(Boolean(fullPageMode));
                                       setPreviewImage({
                                         url: finalUrl,
                                         title: `${slot.label} - ${reviewApplication.business_name || reviewApplication.professional_name || 'Verification'}`,
@@ -1438,32 +1519,39 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                                     }
                                   };
 
-                                  if (!(docUrl || docPath)) {
+                                  if (!(displayUrl || docPath)) {
                                     return (
-                                      <div className="w-full h-20 rounded-lg bg-emerald-50/50 flex items-center justify-center text-emerald-700 text-xs mb-2 border border-emerald-100">
-                                        <FileText size={20} />
+                                      <div className="w-full h-28 rounded-lg bg-emerald-50/50 flex flex-col items-center justify-center text-emerald-700 text-xs mb-2 border border-emerald-100">
+                                        <FileText size={22} />
+                                        <span className="text-[10px] font-bold mt-1">Document Attached</span>
                                       </div>
                                     );
                                   }
 
                                   return (
                                     <div
-                                      onClick={handleOpenPreview}
-                                      className="w-full h-28 rounded-lg bg-gray-100 overflow-hidden relative group cursor-pointer border border-gray-100 mb-2 flex items-center justify-center"
+                                      onClick={() => handleOpenPreview(false)}
+                                      className="w-full h-32 rounded-lg bg-gray-50 overflow-hidden relative group cursor-pointer border border-gray-200 mb-2 flex items-center justify-center"
                                     >
                                       {isPdf ? (
                                         <div className="flex flex-col items-center justify-center text-[#D81B60] p-2">
-                                          <FileText size={28} />
+                                          <FileText size={30} />
                                           <span className="text-[10px] font-black uppercase mt-1 tracking-wider">PDF Document</span>
+                                          <span className="text-[9.5px] text-gray-500 mt-0.5">Click to view</span>
+                                        </div>
+                                      ) : failedDocImages[docKey] ? (
+                                        <div className="flex flex-col items-center justify-center text-gray-500 p-2 text-center">
+                                          <ImageIcon size={26} className="text-[#D81B60] mb-1" />
+                                          <span className="text-[10px] font-bold text-gray-700">Preview Unavailable</span>
+                                          <span className="text-[9px] text-gray-400">Click to open full page</span>
                                         </div>
                                       ) : (
                                         <img
-                                          src={docUrl}
+                                          src={displayUrl}
                                           alt={slot.label}
-                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                          onError={(e) => {
-                                            e.target.onerror = null;
-                                            e.target.style.display = 'none';
+                                          className="w-full h-full object-contain bg-white group-hover:scale-105 transition-transform"
+                                          onError={() => {
+                                            setFailedDocImages(prev => ({ ...prev, [docKey]: true }));
                                           }}
                                         />
                                       )}
@@ -1495,19 +1583,27 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const fallback = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl;
-                                  const path = uploadedDoc.path || uploadedDoc.file_path;
-                                  const signedUrl = await getVerificationDocumentSignedUrl(supabase, path || fallback);
-                                  if (signedUrl) {
+                                  const docKey = String(uploadedDoc.id || uploadedDoc.document_type || uploadedDoc.file_url || uploadedDoc.url || slot.key);
+                                  const fallback = uploadedDoc.file_url || uploadedDoc.url || uploadedDoc.fileUrl || '';
+                                  const signedUrl = resolvedDocUrls[docKey] || await getVerificationDocumentSignedUrl(dbClient, uploadedDoc);
+                                  const finalUrl = signedUrl || fallback;
+                                  const isPdf = uploadedDoc.mime_type === 'application/pdf' ||
+                                    fallback.toLowerCase().includes('.pdf') ||
+                                    finalUrl.toLowerCase().includes('.pdf') ||
+                                    (uploadedDoc.file_name || '').toLowerCase().endsWith('.pdf');
+                                  if (finalUrl) {
+                                    setPreviewZoom(1);
+                                    setIsPreviewFullPage(true);
                                     setPreviewImage({
-                                      url: signedUrl,
-                                      title: `${slot.label} - ${reviewApplication.business_name || reviewApplication.professional_name || 'Verification'}`
+                                      url: finalUrl,
+                                      title: `${slot.label} - ${reviewApplication.business_name || reviewApplication.professional_name || 'Verification'}`,
+                                      isPdf
                                     });
                                   }
                                 }}
                                 className="font-bold text-[#D81B60] hover:underline flex items-center gap-1 cursor-pointer"
                               >
-                                <ExternalLink size={11} /> Open full size
+                                <Maximize2 size={11} /> View Full Page
                               </button>
                             ) : (
                               <button
@@ -1531,21 +1627,35 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                         {reviewApplication.documents
                           .filter(d => !STANDARD_DOCUMENT_SLOTS.some(s => s.key === d.document_type))
-                          .map((doc, idx) => (
-                            <div key={doc.id || idx} className="bg-white p-2.5 rounded-xl border border-gray-200 text-xs flex items-center justify-between">
-                              <span className="font-bold text-gray-800 truncate">{doc.file_name || doc.document_type}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const url = doc.file_url || doc.url || doc.fileUrl;
-                                  if (url) setPreviewImage({ url, title: doc.file_name || doc.document_type || 'Attachment' });
-                                }}
-                                className="text-[#D81B60] font-bold text-[10px] ml-2 hover:underline cursor-pointer"
-                              >
-                                View
-                              </button>
-                            </div>
-                          ))}
+                          .map((doc, idx) => {
+                            const docKey = String(doc.id || doc.document_type || doc.file_url || doc.url || idx);
+                            const raw = doc.file_url || doc.url || doc.fileUrl || '';
+                            const resolved = resolvedDocUrls[docKey] || raw;
+                            const isPdf = doc.mime_type === 'application/pdf' ||
+                              raw.toLowerCase().includes('.pdf') ||
+                              resolved.toLowerCase().includes('.pdf') ||
+                              (doc.file_name || '').toLowerCase().endsWith('.pdf');
+                            return (
+                              <div key={doc.id || idx} className="bg-white p-2.5 rounded-xl border border-gray-200 text-xs flex items-center justify-between gap-2">
+                                <span className="font-bold text-gray-800 truncate">{doc.file_name || doc.document_type}</span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const signed = resolvedDocUrls[docKey] || await getVerificationDocumentSignedUrl(dbClient, doc);
+                                    const finalUrl = signed || raw;
+                                    if (finalUrl) {
+                                      setPreviewZoom(1);
+                                      setIsPreviewFullPage(true);
+                                      setPreviewImage({ url: finalUrl, title: doc.file_name || doc.document_type || 'Attachment', isPdf });
+                                    }
+                                  }}
+                                  className="text-[#D81B60] font-bold text-[10px] shrink-0 hover:underline cursor-pointer flex items-center gap-1"
+                                >
+                                  <Maximize2 size={10} /> View Full Page
+                                </button>
+                              </div>
+                            );
+                          })}
                       </div>
                     </div>
                   )}
@@ -1707,8 +1817,11 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
       })()}
 
       {/* 6. Action Confirmation & Reason Dialog Modal */}
-      {actionModal && (
-        <div className="fixed inset-0 z-60 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+      {actionModal && createPortal(
+        <div
+          style={{ zIndex: 9990 }}
+          className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1915,12 +2028,13 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── B2B SPECIALIZATIONS MASTER MANAGEMENT MODAL ── */}
       {manageSpecsModalOpen && (
-        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-gray-100 bg-gradient-to-r from-pink-50/50 via-white to-purple-50/30 flex items-center justify-between">
@@ -2213,7 +2327,7 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
 
       {/* ── ADD / EDIT SPECIALIZATION SUB-MODAL ── */}
       {addSpecModalOpen && (
-        <div className="fixed inset-0 z-70 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h4 className="font-black text-gray-900 text-base">
@@ -2309,56 +2423,104 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
         </div>
       )}
 
-      {/* 7. Document Preview Lightbox Modal (Supports Images & PDFs) */}
+      {/* 7. Document Preview Lightbox Modal (Supports Images, PDFs & Full Page Mode) */}
       {previewImage && (() => {
         const previewUrl = typeof previewImage === 'string' ? previewImage : (previewImage.url || '');
         const previewTitle = typeof previewImage === 'object' ? previewImage.title : 'Enlarged Document';
         const isPdf = (typeof previewImage === 'object' && previewImage.isPdf) || previewUrl.toLowerCase().includes('.pdf');
 
-        return (
+        const closePreview = () => {
+          setPreviewImage(null);
+          setIsPreviewFullPage(false);
+          setPreviewZoom(1);
+        };
+
+        return createPortal(
           <div
-            onClick={() => setPreviewImage(null)}
-            className="fixed inset-0 z-70 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+            onClick={closePreview}
+            style={{ zIndex: 9999 }}
+            className={`fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center ${isPreviewFullPage ? 'p-0' : 'p-4'} cursor-pointer`}
           >
-            <div className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
-              <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50">
-                <span className="text-xs font-bold text-gray-800 truncate pr-4">{previewTitle || 'Verification Document'}</span>
-                <div className="flex items-center gap-2">
+            <div
+              className={`relative bg-white overflow-hidden shadow-2xl flex flex-col ${
+                isPreviewFullPage ? 'w-screen h-screen rounded-none' : 'w-full max-w-5xl max-h-[92vh] rounded-2xl'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50 gap-2">
+                <span className="text-xs font-bold text-gray-800 truncate pr-2">{previewTitle || 'Verification Document'}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {!isPdf && (
+                    <div className="hidden sm:flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-1.5 py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(z => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                        className="p-1 text-gray-600 hover:text-gray-900 cursor-pointer"
+                        title="Zoom Out"
+                      >
+                        <ZoomOut size={14} />
+                      </button>
+                      <span className="text-[11px] font-bold text-gray-700 w-10 text-center">
+                        {Math.round(previewZoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(z => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                        className="p-1 text-gray-600 hover:text-gray-900 cursor-pointer"
+                        title="Zoom In"
+                      >
+                        <ZoomIn size={14} />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewFullPage(fp => !fp)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-gray-300 text-gray-700 text-[11px] font-bold hover:bg-gray-100 flex items-center gap-1 cursor-pointer"
+                  >
+                    {isPreviewFullPage ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+                    {isPreviewFullPage ? 'Exit Full Page' : 'Full Page'}
+                  </button>
                   {previewUrl && (
                     <a
                       href={previewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1 rounded-lg bg-[#D81B60] text-white text-[11px] font-bold hover:bg-[#AD1457]"
+                      className="px-3 py-1 rounded-lg bg-[#D81B60] text-white text-[11px] font-bold hover:bg-[#AD1457] flex items-center gap-1"
                     >
-                      Open in New Tab
+                      <ExternalLink size={11} /> Open in New Tab
                     </a>
                   )}
                   <button
-                    onClick={() => setPreviewImage(null)}
+                    type="button"
+                    onClick={closePreview}
                     className="w-8 h-8 rounded-full bg-gray-200 text-gray-800 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
                   >
                     <X size={16} />
                   </button>
                 </div>
               </div>
-              <div className="flex-1 bg-black/90 flex items-center justify-center p-3 overflow-auto min-h-[60vh]">
+              <div className="flex-1 bg-neutral-900 flex items-center justify-center p-4 overflow-auto min-h-[65vh]">
                 {isPdf ? (
                   <iframe
                     src={previewUrl}
                     title={previewTitle || 'PDF Document'}
-                    className="w-full h-[75vh] bg-white rounded-lg"
+                    className={`w-full bg-white rounded-lg ${isPreviewFullPage ? 'h-full' : 'h-[78vh]'}`}
                   />
                 ) : (
                   <img
                     src={previewUrl}
                     alt={previewTitle || 'Enlarged Document'}
-                    className="max-w-full max-h-[78vh] object-contain rounded-xl"
+                    style={{ transform: `scale(${previewZoom})`, transformOrigin: 'center center' }}
+                    className={`transition-transform duration-150 object-contain rounded-lg ${
+                      isPreviewFullPage ? 'max-w-full max-h-full' : 'max-w-full max-h-[80vh]'
+                    }`}
                   />
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
     </div>

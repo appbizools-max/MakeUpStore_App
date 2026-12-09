@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StatusBar, BackHandler, ToastAndroid, Platform } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StatusBar, BackHandler, ToastAndroid, Platform, InteractionManager, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFonts,
@@ -93,8 +93,8 @@ const MainShell = () => {
       supabaseAnonKey: SUPABASE_ANON_KEY,
       supabaseClient: supabase,
       storage: AsyncStorage,
-      retries: 0,
-      timeoutMs: 3000
+      retries: 1,
+      timeoutMs: 8000
     });
     setStartupHealth({
       status: res.canStart ? 'ready' : 'blocked',
@@ -115,6 +115,18 @@ const MainShell = () => {
   }, []);
 
   const lastBackPressTimeRef = useRef(0);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     requestFCMToken().catch(() => { });
@@ -127,7 +139,7 @@ const MainShell = () => {
       // Root screen double-tap exit check
       const isCustomerLoggedIn = Boolean(userProfile?.phone && (userProfile?.isProfileComplete || userProfile?.name));
       const isRootScreen =
-        (currentScreen === 'home' && isCustomerLoggedIn) ||
+        currentScreen === 'home' ||
         currentScreen === 'login' ||
         currentScreen === 'delivery_dashboard';
 
@@ -193,6 +205,25 @@ const MainShell = () => {
       });
     }
   }, [currentScreen]);
+
+  // Pre-warm CategoryScreen in the background once Home is idle so "Shop by Categories" opens instantaneously
+  useEffect(() => {
+    if (isRestoringSession || visitedTabs.has('category')) return;
+    let cancelled = false;
+    const handle = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      setVisitedTabs(prev => {
+        if (prev.has('category')) return prev;
+        const next = new Set(prev);
+        next.add('category');
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+      handle?.cancel?.();
+    };
+  }, [isRestoringSession, visitedTabs]);
 
   const isTabScreen = TAB_SCREENS.includes(currentScreen);
 
@@ -308,9 +339,15 @@ const MainShell = () => {
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <NetworkStatusBanner />
 
-      <View style={{ flex: 1 }} pointerEvents="box-none">{renderScreen()}</View>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        pointerEvents="box-none"
+      >
+        <View style={{ flex: 1 }} pointerEvents="box-none">{renderScreen()}</View>
+      </KeyboardAvoidingView>
 
-      {!hideBottomNav && <FloatingCenterTabBar fourthTabMode="orders" />}
+      {!hideBottomNav && !isKeyboardVisible && <FloatingCenterTabBar fourthTabMode="orders" />}
 
       <SelectShadeBottomSheet />
     </SafeAreaView>

@@ -147,7 +147,7 @@ export const CartScreen = () => {
 
   return (
     <View className="flex-1 bg-white">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 110 }} className="bg-white">
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 110 }} className="bg-white">
         {/* Header Title with Back Button & Clear All Button */}
         <View className="flex-row items-center justify-between mb-4 mt-1">
           <View className="flex-row items-center gap-2">

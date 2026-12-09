@@ -73,7 +73,7 @@ export const SelectShadeBottomSheet = ({
       return list.map((s, idx) => ({
         ...s,
         id: s.id || `var_${idx}`,
-        name: s.name || s.color_name || s.title || `Variant ${idx + 1}`,
+        name: s.name || s.color_name || s.shadeName || s.shade_name || s.shade || s.title || (s.code ? `Shade ${s.code}` : `Shade ${idx + 1}`),
         undertone: s.undertone || '',
         isBestseller: Boolean(s.isBestseller || s.bestseller),
         hexColor: s.hexColor || s.hex_color || '#D81B60'

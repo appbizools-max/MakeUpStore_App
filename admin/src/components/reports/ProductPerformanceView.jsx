@@ -45,7 +45,9 @@ export default function ProductPerformanceView({
         fileName,
         columns: [
           { label: 'Product', key: 'productName' },
+          { label: 'Brand', key: 'brand' },
           { label: 'SKU', key: 'sku' },
+          { label: 'Barcode', key: 'barcode' },
           { label: 'Category', key: 'category' },
           { label: 'Current Stock', key: 'currentStock' },
           { label: 'Last Sold Date', exportValue: r => formatDateShort(r.lastSoldDate) },
@@ -61,7 +63,10 @@ export default function ProductPerformanceView({
       columns: [
         { label: 'Rank', key: 'rank' },
         { label: 'Product Name', key: 'productName' },
+        { label: 'Brand', key: 'brand' },
+        { label: 'Category', key: 'category' },
         { label: 'SKU', key: 'sku' },
+        { label: 'Barcode', key: 'barcode' },
         { label: 'Quantity Sold', key: 'totalQuantitySold' },
         { label: 'Orders', key: 'totalOrders' },
         { label: 'Customers', key: 'totalCustomers' },

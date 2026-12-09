@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal, Platform, ActivityIndicator, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { lookupIndianPincode, validateIndianPincode } from '../../utils/pincodeService';
@@ -357,7 +357,7 @@ export const PlaceOrderScreen = () => {
   };
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 110 }} className="bg-gray-50">
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 110 }} className="bg-gray-50">
       {/* Header Row with Back Button & Title */}
       <View className="flex-row items-center gap-3 mb-5 mt-1">
         <TouchableOpacity
@@ -681,7 +681,7 @@ export const PlaceOrderScreen = () => {
         transparent={false}
         onRequestClose={() => setShowAddModal(false)}
       >
-        <View className="flex-1 bg-gray-50 relative">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-gray-50 relative">
           {/* Top Fixed Clean Header with Back Button */}
           <View className="bg-white px-4 pt-12 pb-3 border-b border-gray-200 flex-row items-center gap-3 shadow-xs">
             <TouchableOpacity
@@ -697,7 +697,7 @@ export const PlaceOrderScreen = () => {
           </View>
 
           {/* ScrollView with 160px Bottom Padding */}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 160 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 160 }}>
             {/* Address Tag Selector */}
             <View className="bg-white rounded-2xl border border-gray-200 p-4 mb-4 shadow-xs">
               <Text className="text-xs font-black text-slate-900 uppercase tracking-wider mb-2.5">
@@ -1024,7 +1024,7 @@ export const PlaceOrderScreen = () => {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );
