@@ -62,8 +62,8 @@ export default function BulkDraftManagerModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end">
+ <div className="bg-white rounded-none border-l border-pink-100 shadow-2xl w-full sm:max-w-lg h-full flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-pink-100 bg-[#FFF5F8] flex items-center justify-between">
           <div>
             <h3 className="text-base font-extrabold text-gray-900">Saved Bulk Product Drafts ({drafts.length})</h3>

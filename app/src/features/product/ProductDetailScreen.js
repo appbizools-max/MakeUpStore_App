@@ -1,4 +1,4 @@
-import { cleanProductDisplayName } from '../../utils/productDisplayNameUtils';
+import { cleanProductDisplayName, resolveShadeDisplayName } from '../../utils/productDisplayNameUtils';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
@@ -57,15 +57,18 @@ export const ProductDetailScreen = () => {
     setSelectedShade: setContextSelectedShade,
     openShadeSheet,
     rememberSelectedShade,
-    lastSelectedShades = {}
+    lastSelectedShades = {},
+    products = []
   } = useApp();
 
-  // Resolve true parent product and sibling variants (Nykaa 2-level hierarchy)
+  // Resolve true parent product from live catalog (single source of truth)
   const effectiveProduct = useMemo(() => {
-    return (selectedProduct?.isVariantChild && selectedProduct?.parentProduct)
+    const baseProd = (selectedProduct?.isVariantChild && selectedProduct?.parentProduct)
       ? selectedProduct.parentProduct
       : (selectedProduct || {});
-  }, [selectedProduct]);
+    if (!baseProd?.id || !Array.isArray(products) || products.length === 0) return baseProd;
+    return products.find(p => String(p.id) === String(baseProd.id)) || baseProd;
+  }, [selectedProduct, products]);
 
   // Extract all active, valid shades from parent
   const allSubProducts = useMemo(() => {
@@ -166,8 +169,20 @@ export const ProductDetailScreen = () => {
       const firstOpt = visiblePurchaseOptions[0] || null;
       setSelectedPurchaseOption(firstOpt);
       setSelectedQty(Math.max(1, firstOpt?.minPurchaseQty || 1));
+    } else if (selectedPurchaseOption && visiblePurchaseOptions.length > 0) {
+      // Keep selectedPurchaseOption synced with live catalog price/unit updates
+      const liveOpt = visiblePurchaseOptions.find(
+        o => o.id === selectedPurchaseOption.id ||
+          (o.optionType === selectedPurchaseOption.optionType && o.optionName === selectedPurchaseOption.optionName)
+      );
+      if (liveOpt && (
+        liveOpt.effectivePrice !== selectedPurchaseOption.effectivePrice ||
+        liveOpt.quantityIncluded !== selectedPurchaseOption.quantityIncluded
+      )) {
+        setSelectedPurchaseOption(liveOpt);
+      }
     }
-  }, [effectiveProduct?.id, resolveInitialShade, visiblePurchaseOptions]);
+  }, [effectiveProduct?.id, resolveInitialShade, visiblePurchaseOptions, selectedPurchaseOption]);
 
   // Toast auto-dismiss
   useEffect(() => {
@@ -240,14 +255,8 @@ export const ProductDetailScreen = () => {
     if (!selectedProduct) return '';
     const parentName = (selectedProduct.name || selectedProduct.title || '').trim();
     const variantName = (
-      selectedShade?.name ||
-      selectedShade?.color_name ||
-      selectedShade?.shadeName ||
-      selectedShade?.shade_name ||
-      selectedShade?.shade ||
-      selectedShade?.title ||
-      selectedProduct.variantName ||
-      selectedProduct.variant ||
+      resolveShadeDisplayName(selectedShade) ||
+      resolveShadeDisplayName(selectedProduct.variantName || selectedProduct.variant || '') ||
       selectedProduct.size ||
       ''
     ).trim();
@@ -285,9 +294,9 @@ export const ProductDetailScreen = () => {
       ? getRolePrice(selectedProduct, userRole, selectedShade, selectedQty)
       : (Number(selectedProduct?.generalPrice || selectedProduct?.mrp) || 0));
   const rawShadeMrp = selectedShade?.mrp ?? selectedShade?.priceOverride ?? selectedShade?.price_override ?? selectedShade?.price ?? selectedProduct?.mrp;
-  const displayMrp = (rawShadeMrp && Number(rawShadeMrp) > currentRolePrice)
-    ? Number(rawShadeMrp)
-    : (selectedProduct?.mrp && Number(selectedProduct.mrp) > currentRolePrice ? Number(selectedProduct.mrp) : currentRolePrice);
+  const packUnitsMultiplier = Math.max(1, Number(selectedPurchaseOption?.quantityIncluded || 1));
+  const scaledSingleMrp = Number(rawShadeMrp || selectedProduct?.mrp || 0) * packUnitsMultiplier;
+  const displayMrp = scaledSingleMrp > currentRolePrice ? scaledSingleMrp : currentRolePrice;
   const hasDiscount = displayMrp > currentRolePrice;
   const savings = hasDiscount ? displayMrp - currentRolePrice : 0;
   const discountPercent = (hasDiscount && displayMrp > 0) ? Math.round((savings / displayMrp) * 100) : 0;
@@ -467,7 +476,9 @@ export const ProductDetailScreen = () => {
               )}
             </View>
             <Text className="text-[11px] text-[#777777] mt-0.5">
-              Inclusive of all taxes
+              {selectedPurchaseOption && Number(selectedPurchaseOption.quantityIncluded || 1) > 1
+                ? `${selectedPurchaseOption.optionName} (${selectedPurchaseOption.quantityIncluded} ${selectedPurchaseOption.unit || 'units'} • ₹${Math.round(currentRolePrice / Number(selectedPurchaseOption.quantityIncluded || 1))}/unit) • Inclusive of all taxes`
+                : 'Inclusive of all taxes'}
             </Text>
           </View>
         </View>

@@ -1122,7 +1122,7 @@ export const OrderManagementTable = ({
                                         src={img}
                                         alt={pName}
                                         className="w-full h-full object-contain"
-                                        onError={(e) => { e.target.style.display = 'none'; }}
+                                        onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => { e.target.style.display = 'none'; }}
                                       />
                                     ) : (
                                       <ShoppingBag size={14} className="text-[#D81B60]" />
@@ -1514,8 +1514,8 @@ export const OrderManagementTable = ({
 
       {/* ── PAYMENT PROOF VIEWER MODAL ────────────────────────────────────── */}
       {viewingProof && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-gray-200 max-w-lg w-full overflow-hidden shadow-2xl relative flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex justify-end z-50 animate-fade-in">
+ <div className="bg-white rounded-none border-l border-gray-200 max-w-lg w-full overflow-hidden shadow-2xl relative flex flex-col h-full">
             {/* Header */}
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
               <div className="flex items-center gap-2">
@@ -1609,8 +1609,8 @@ export const OrderManagementTable = ({
 
       {/* ── CASH PAYMENT MODAL ────────────────────────────────────────────── */}
       {cashModalOrder && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 p-6 max-w-md w-full shadow-2xl relative text-center">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex justify-end z-50 animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 p-6 max-w-md w-full shadow-2xl relative text-center">
             {/* Close Button */}
             <button
               onClick={() => setCashModalOrder(null)}
@@ -1680,8 +1680,8 @@ export const OrderManagementTable = ({
 
       {/* ── ORDER DELETION CONFIRMATION MODAL (ADMIN ONLY) ─────────────── */}
       {deleteConfirmModal.isOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-rose-100 p-6 max-w-lg w-full shadow-2xl relative text-left">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex justify-end z-50 animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-rose-100 p-6 max-w-lg w-full shadow-2xl relative text-left">
             <button
               onClick={() => setDeleteConfirmModal({ isOpen: false, orderIds: [], orders: [], isTestClear: false })}
               className="absolute right-4 top-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 cursor-pointer"
@@ -1771,8 +1771,8 @@ export const OrderManagementTable = ({
 
       {/* ── LIVE RIDER STORE UPI CREDENTIALS MANAGEMENT MODAL ───────────── */}
       {isUpiQrModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-purple-200 max-w-xl w-full overflow-hidden shadow-2xl relative flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex justify-end z-50 animate-fade-in">
+ <div className="bg-white rounded-none border-l border-purple-200 sm:max-w-md w-full overflow-hidden shadow-2xl relative flex flex-col h-full">
             {/* Header */}
             <div className="px-6 py-4 border-b border-purple-100 flex items-center justify-between bg-gradient-to-r from-purple-50 via-pink-50/30 to-white">
               <div className="flex items-center gap-2.5">

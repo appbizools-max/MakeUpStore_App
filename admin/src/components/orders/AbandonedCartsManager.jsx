@@ -539,7 +539,7 @@ export const AbandonedCartsManager = ({
                               src={it.image}
                               alt={it.name}
                               className="w-14 h-14 rounded-lg object-cover border border-pink-100 shrink-0 bg-white"
-                              onError={(e) => {
+                              onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                                 e.currentTarget.style.display = 'none';
                               }}
                             />
@@ -663,8 +663,8 @@ export const AbandonedCartsManager = ({
 
       {/* ── ABANDONED CARTS CLEAR CONFIRMATION MODAL ────────────────────── */}
       {clearModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full border border-pink-100 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 max-w-lg w-full border-l border-pink-100 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 size={20} />

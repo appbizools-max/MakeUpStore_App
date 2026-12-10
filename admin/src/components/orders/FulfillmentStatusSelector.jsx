@@ -264,9 +264,9 @@ export default function FulfillmentStatusSelector({
 
       {/* 2. Advanced Fulfillment Status Selector Modal / Bottom Sheet */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs animate-fade-in">
           <div
-            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden animate-scale-up"
+ className="bg-white rounded-none border-l border-pink-100 shadow-2xl w-full sm:max-w-md h-full flex flex-col overflow-hidden "
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}

@@ -977,8 +977,8 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
         const bizCoords = isSame ? profCoords : (reviewApplication.business_location_coords || reviewApplication.businessLocationCoords || '');
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-            <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-pink-100 overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end overflow-y-auto">
+ <div className="bg-white rounded-none sm:max-w-lg w-full h-full flex flex-col shadow-2xl border-l border-pink-100 overflow-hidden animate-in fade-in zoom-in-95">
               {/* Modal Header */}
               <div className="p-6 bg-gradient-to-r from-[#3A2430] to-[#5a364b] text-white flex items-start justify-between shrink-0">
                 <div className="flex items-start gap-4">
@@ -1820,9 +1820,9 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
       {actionModal && createPortal(
         <div
           style={{ zIndex: 9990 }}
-          className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/70 backdrop-blur-xs flex justify-end"
         >
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+ <div className="bg-white rounded-none max-w-lg w-full p-6 shadow-2xl border-l border-gray-100 space-y-4 animate-in fade-in zoom-in-95 h-full overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div
@@ -2034,8 +2034,8 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
 
       {/* ── B2B SPECIALIZATIONS MASTER MANAGEMENT MODAL ── */}
       {manageSpecsModalOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex justify-end">
+ <div className="bg-white w-full sm:max-w-lg h-full rounded-none shadow-2xl border-l border-gray-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-gray-100 bg-gradient-to-r from-pink-50/50 via-white to-purple-50/30 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -2327,8 +2327,8 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
 
       {/* ── ADD / EDIT SPECIALIZATION SUB-MODAL ── */}
       {addSpecModalOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-100 p-6 space-y-4">
+        <div className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto w-full max-w-md rounded-none shadow-2xl border-l border-gray-100 p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h4 className="font-black text-gray-900 text-base">
                 {editingSpecItem ? 'Edit Specialization' : 'Add New Specialization'}
@@ -2439,10 +2439,10 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
           <div
             onClick={closePreview}
             style={{ zIndex: 9999 }}
-            className={`fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center ${isPreviewFullPage ? 'p-0' : 'p-4'} cursor-pointer`}
+            className={`fixed inset-0 bg-black/90 backdrop-blur-sm flex justify-end ${isPreviewFullPage ? 'p-0' : 'p-4'} cursor-pointer`}
           >
             <div
-              className={`relative bg-white overflow-hidden shadow-2xl flex flex-col ${
+ className={`relative bg-white h-full overflow-y-auto overflow-hidden shadow-2xl flex flex-col ${
                 isPreviewFullPage ? 'w-screen h-screen rounded-none' : 'w-full max-w-5xl max-h-[92vh] rounded-2xl'
               }`}
               onClick={(e) => e.stopPropagation()}

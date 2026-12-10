@@ -43,10 +43,9 @@ export default function ImageManagerModal({
   const spec = aspectRatioSpec || resolveImageSpec(folder);
   const [fitMode, setFitMode] = useState('contain'); // 'contain' | 'cover'
 
-  // Active Tab: 'upload' | 'paste' | 'google' | 'url'
+  // Active Tab: 'upload' | 'google'
   const [activeTab, setActiveTab] = useState('upload');
   const [searchQuery, setSearchQuery] = useState(defaultSearchQuery || entityName || '');
-  const [urlInput, setUrlInput] = useState('');
 
   // Drop / Upload / Processing state
   const [isDragging, setIsDragging] = useState(false);
@@ -69,7 +68,6 @@ export default function ImageManagerModal({
       setErrorMessage(null);
       setSuccessMessage(null);
       setStagedImage(null);
-      setUrlInput('');
       setActiveTab('upload');
     }
   }, [isOpen, defaultSearchQuery, entityName]);
@@ -183,79 +181,11 @@ export default function ImageManagerModal({
     setErrorMessage('Please drop an image file or direct image URL.');
   };
 
-  // Clipboard Paste handler (active globally when modal is open)
-  const handleClipboardPaste = useCallback(async (e) => {
-    if (!isOpen || stagedImage) return;
-
-    // Check clipboard for items (files / blobs)
-    const items = e.clipboardData?.items;
-    if (items) {
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.type.indexOf('image') !== -1) {
-          const blob = item.getAsFile();
-          if (blob) {
-            e.preventDefault();
-            await processRawSource(blob, `pasted_${Date.now()}`);
-            return;
-          }
-        }
-      }
-    }
-
-    // Check clipboard for text URL
-    const pastedText = e.clipboardData?.getData('text');
-    if (pastedText && isImageUrl(pastedText.trim())) {
-      e.preventDefault();
-      await handleUrlSubmit(pastedText.trim());
-    }
-  }, [isOpen, stagedImage, processRawSource]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    window.addEventListener('paste', handleClipboardPaste);
-    return () => {
-      window.removeEventListener('paste', handleClipboardPaste);
-    };
-  }, [isOpen, handleClipboardPaste]);
-
   // Browse Google search handler (reuses dedicated search tab/view without opening new tabs every time)
   const handleOpenGoogleSearch = () => {
     const q = searchQuery.trim() || entityName || 'cosmetics beauty product';
     const googleImagesUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
     window.open(googleImagesUrl, 'salbeau_google_images', 'noopener,noreferrer');
-  };
-
-  // URL submit handler
-  const handleUrlSubmit = async (urlToFetch) => {
-    const targetUrl = (urlToFetch || urlInput || '').trim();
-    if (!targetUrl) {
-      setErrorMessage('Please enter a valid image URL');
-      return;
-    }
-
-    if (!isImageUrl(targetUrl)) {
-      setErrorMessage('Please enter a valid image URL starting with http:// or https://');
-      return;
-    }
-
-    setErrorMessage(null);
-    setIsProcessing(true);
-
-    try {
-      const blob = await fetchImageUrlAsBlob(targetUrl);
-      if (blob) {
-        await processRawSource(blob, `url_${Date.now()}`);
-      } else {
-        // Fallback directly to image loader if fetch was CORS blocked
-        await processRawSource(targetUrl, `url_${Date.now()}`);
-      }
-    } catch (err) {
-      console.error('URL processing error:', err);
-      setErrorMessage('Could not load image from this URL. Please save the image and upload or paste directly.');
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   // Save / Upload to Supabase Storage and commit
@@ -302,7 +232,7 @@ export default function ImageManagerModal({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isUploading && !isProcessing) {
           onClose();
@@ -310,7 +240,7 @@ export default function ImageManagerModal({
       }}
     >
       <div
-        className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] animate-scale-up relative"
+        className="bg-white shadow-2xl border-l border-pink-100 w-full sm:max-w-xl h-full overflow-hidden flex flex-col relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header - Sticky with prominent Close (✕) button */}
@@ -538,75 +468,47 @@ export default function ImageManagerModal({
                 </div>
               )}
 
-              {/* Source Option Tabs - Hidden if localOnly */}
+              {/* Source Option Tabs - Only Google Images & Local Upload */}
               {!localOnly ? (
                 <div>
                   <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
                     Choose Image Source
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setActiveTab('upload')}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col items-start gap-1.5 ${
+                      className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                         activeTab === 'upload'
-                          ? 'border-pink-600 bg-white text-pink-900 shadow-sm'
+                          ? 'border-pink-600 bg-pink-50/40 text-pink-900 shadow-sm'
                           : 'border-gray-200 hover:border-gray-300 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
-                      <div className="w-7 h-7 rounded-lg bg-pink-100 text-pink-700 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center shrink-0">
                         <Upload className="w-4 h-4" />
                       </div>
-                      <span className="text-xs font-bold">Upload / Drop</span>
-                      <span className="text-[10px] text-gray-500">File picker & drop</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('paste')}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col items-start gap-1.5 ${
-                        activeTab === 'paste'
-                          ? 'border-pink-600 bg-white text-pink-900 shadow-sm'
-                          : 'border-gray-200 hover:border-gray-300 text-gray-700 hover:bg-gray-50'
-                      }`}
-                    >
-                      <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                        <Clipboard className="w-4 h-4" />
+                      <div>
+                        <span className="text-xs font-bold block">Local Upload</span>
+                        <span className="text-[10px] text-gray-500">Browse or drag &amp; drop file</span>
                       </div>
-                      <span className="text-xs font-bold">Paste (Ctrl+V)</span>
-                      <span className="text-[10px] text-gray-500">From clipboard</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveTab('google')}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col items-start gap-1.5 ${
+                      className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                         activeTab === 'google'
-                          ? 'border-pink-600 bg-white text-pink-900 shadow-sm'
+                          ? 'border-pink-600 bg-pink-50/40 text-pink-900 shadow-sm'
                           : 'border-gray-200 hover:border-gray-300 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
-                      <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                         <Search className="w-4 h-4" />
                       </div>
-                      <span className="text-xs font-bold">Browse Google</span>
-                      <span className="text-[10px] text-gray-500">Search images</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('url')}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col items-start gap-1.5 ${
-                        activeTab === 'url'
-                          ? 'border-pink-600 bg-white text-pink-900 shadow-sm'
-                          : 'border-gray-200 hover:border-gray-300 text-gray-700 hover:bg-gray-50'
-                      }`}
-                    >
-                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <LinkIcon className="w-4 h-4" />
+                      <div>
+                        <span className="text-xs font-bold block">Google Images</span>
+                        <span className="text-[10px] text-gray-500">Search product images</span>
                       </div>
-                      <span className="text-xs font-bold">Image URL</span>
-                      <span className="text-[10px] text-gray-500">Direct web link</span>
                     </button>
                   </div>
                 </div>
@@ -677,48 +579,17 @@ export default function ImageManagerModal({
                 </div>
               )}
 
-              {/* Tab 2: Paste (Ctrl+V) */}
-              {activeTab === 'paste' && (
-                <div
-                  onPaste={handleClipboardPaste}
-                  tabIndex={0}
-                  className="border-2 border-dashed border-indigo-200 bg-indigo-50/40 rounded-2xl p-8 text-center focus:outline-none focus:ring-2 focus:ring-indigo-400 min-h-[220px] flex flex-col items-center justify-center"
-                >
-                  {isProcessing ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-                      <span className="text-sm font-semibold text-gray-700">Reading and optimizing clipboard image...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="w-14 h-14 rounded-2xl bg-white border border-indigo-100 shadow-sm flex items-center justify-center text-indigo-600 mb-3">
-                        <Clipboard className="w-7 h-7" />
-                      </div>
-                      <div className="text-base font-bold text-gray-800 mb-1">
-                        Press Ctrl + V to Paste
-                      </div>
-                      <p className="text-xs text-gray-600 max-w-md mb-3 leading-relaxed">
-                        Copy an image from your browser, Google Images, or screenshot tool, then click anywhere in this box and press <kbd className="px-2 py-0.5 bg-white border border-gray-300 rounded font-mono font-bold text-gray-800">Ctrl + V</kbd>.
-                      </p>
-                      <div className="text-[11px] text-indigo-700 bg-indigo-100/60 px-3 py-1 rounded-full font-medium">
-                        ✓ Direct clipboard payload supported without saving to disk first
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Tab 3: Browse Google */}
+              {/* Tab 2: Google Images */}
               {activeTab === 'google' && (
                 <div className="space-y-4">
                   <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5">
                     <div className="flex items-center gap-2 text-sm font-bold text-amber-900 mb-2">
                       <Search className="w-4 h-4 text-amber-600" />
-                      <span>Search & Select from Google Images</span>
+                      <span>Search &amp; Select from Google Images</span>
                     </div>
 
                     <p className="text-xs text-amber-800 leading-relaxed mb-4">
-                      Click below to open Google Images in a new tab with your product keyword. Right-click the best product image and choose <strong>"Copy Image"</strong> (or Copy Image Address), then return here and press <strong>Ctrl + V</strong>.
+                      Click below to open Google Images in a new tab with your product keyword. Save or drag the product image into Local Upload.
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center gap-2 mb-3">
@@ -732,7 +603,7 @@ export default function ImageManagerModal({
                       <button
                         type="button"
                         onClick={handleOpenGoogleSearch}
-                        className="w-full sm:w-auto px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors whitespace-nowrap"
+                        className="w-full sm:w-auto px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <span>Search Google Images</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -742,76 +613,6 @@ export default function ImageManagerModal({
                     <div className="text-[11px] text-amber-700 flex items-center gap-1.5 italic">
                       <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                       <span>Notice: Make sure you have permission to use images you upload.</span>
-                    </div>
-                  </div>
-
-                  {/* Drop / Paste catcher box right under Google tab */}
-                  <div
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onDrop={handleDrop}
-                    onPaste={handleClipboardPaste}
-                    tabIndex={0}
-                    className="border-2 border-dashed border-gray-300 hover:border-amber-400 bg-gray-50 rounded-xl p-5 text-center cursor-pointer flex flex-col items-center justify-center focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  >
-                    {isProcessing ? (
-                      <div className="flex items-center gap-2 text-sm text-gray-700">
-                        <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
-                        <span>Optimizing image from Google...</span>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-gray-600">
-                        <strong>Ready:</strong> Click here and press <kbd className="px-1.5 py-0.5 bg-white border border-gray-300 rounded font-mono text-gray-800">Ctrl + V</kbd> to paste your copied Google image, or drag & drop it directly.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 4: Image URL */}
-              {activeTab === 'url' && (
-                <div className="space-y-4">
-                  <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5">
-                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-900 mb-2">
-                      <LinkIcon className="w-4 h-4 text-emerald-600" />
-                      <span>Import from Direct Image URL</span>
-                    </div>
-                    <p className="text-xs text-emerald-800 mb-3">
-                      Paste a direct image link. We will download it directly into your own Supabase Storage to ensure permanent reliability and fast loading in the User App.
-                    </p>
-
-                    <div className="flex flex-col sm:flex-row items-center gap-2">
-                      <input
-                        type="url"
-                        value={urlInput}
-                        onChange={(e) => setUrlInput(e.target.value)}
-                        placeholder="https://example.com/images/product.jpg"
-                        className="flex-1 w-full px-3.5 py-2.5 border border-emerald-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleUrlSubmit();
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleUrlSubmit()}
-                        disabled={isProcessing || !urlInput.trim()}
-                        className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors whitespace-nowrap"
-                      >
-                        {isProcessing ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Fetching...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Preview & Import</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </>
-                        )}
-                      </button>
                     </div>
                   </div>
                 </div>

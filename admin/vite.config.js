@@ -44,6 +44,12 @@ export default defineConfig({
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
             return 'vendor-react';
           }
+          if (id.includes('/src/context/AdminContext')) {
+            return 'admin-context';
+          }
+          if (id.includes('/src/services/') || id.includes('/src/utils/')) {
+            return 'admin-shared';
+          }
         }
       }
     }

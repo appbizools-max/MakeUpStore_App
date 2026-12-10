@@ -980,11 +980,11 @@ export default function InPanelImageBrowserDrawer({
          ========================================================================= */}
       {previewImage && (
         <div
-          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs pointer-events-auto animate-in fade-in"
+          className="fixed inset-0 z-[300] flex justify-end bg-black/80 backdrop-blur-xs pointer-events-auto animate-in fade-in"
           onClick={() => setPreviewImage(null)}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95"
+ className="bg-white h-full overflow-y-auto rounded-none max-w-lg w-full overflow-hidden shadow-2xl border-l border-slate-200 animate-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">

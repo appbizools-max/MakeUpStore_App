@@ -246,7 +246,9 @@ export default function SearchableSelect({
     }
   };
 
-  const selectedDisplayLabel = selectedOption ? getOptionLabel(selectedOption) : (value || '');
+  const selectedDisplayLabel = selectedOption
+    ? getOptionLabel(selectedOption)
+    : (typeof value === 'object' && value !== null ? getOptionLabel(value) : String(value ?? ''));
 
   return (
     <div

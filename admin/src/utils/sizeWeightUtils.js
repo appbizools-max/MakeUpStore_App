@@ -145,3 +145,146 @@ export function parseSizeWeight(rawSize, explicitValue = undefined, explicitUnit
     size: raw
   };
 }
+
+/**
+ * Structured Net Quantity Unit Master & Helpers
+ * Units: PCS, KG, G, L, ML, Box, Pack, Set, Pair, Dozen, Custom Unit
+ */
+export const NET_QUANTITY_UNIT_GROUPS = [
+  {
+    group: 'Count & Packaging',
+    units: [
+      { id: 'PCS', label: 'PCS' },
+      { id: 'Box', label: 'Box' },
+      { id: 'Pack', label: 'Pack' },
+      { id: 'Set', label: 'Set' },
+      { id: 'Pair', label: 'Pair' },
+      { id: 'Dozen', label: 'Dozen' }
+    ]
+  },
+  {
+    group: 'Weight & Volume',
+    units: [
+      { id: 'KG', label: 'KG' },
+      { id: 'G', label: 'G' },
+      { id: 'L', label: 'L' },
+      { id: 'ML', label: 'ML' }
+    ]
+  },
+  {
+    group: 'Custom',
+    units: [
+      { id: 'custom', label: 'Custom Unit' }
+    ]
+  }
+];
+
+const NET_QTY_STANDARD_UNITS = NET_QUANTITY_UNIT_GROUPS
+  .filter(g => g.group !== 'Custom')
+  .flatMap(g => g.units.map(u => u.id));
+
+const NET_QTY_UNIT_MAP = new Map([
+  ...NET_QTY_STANDARD_UNITS.map(u => [u.toLowerCase(), u]),
+  ['pc', 'PCS'],
+  ['piece', 'PCS'],
+  ['pieces', 'PCS'],
+  ['gms', 'G'],
+  ['gm', 'G'],
+  ['gram', 'G'],
+  ['grams', 'G'],
+  ['kgs', 'KG'],
+  ['ltr', 'L'],
+  ['litre', 'L'],
+  ['litres', 'L']
+]);
+
+export function normalizeNetQuantityUnit(rawUnit) {
+  if (!rawUnit) return '';
+  const clean = String(rawUnit).trim();
+  if (!clean) return '';
+  if (clean.toLowerCase() === 'custom') return 'custom';
+  return NET_QTY_UNIT_MAP.get(clean.toLowerCase()) || '';
+}
+
+export function formatNetQuantity({ net_qty_value, net_qty_unit, custom_net_qty_unit, netQty } = {}) {
+  const val = String(net_qty_value ?? '').trim();
+  const rawUnit = String(net_qty_unit ?? '').trim();
+  const custom = String(custom_net_qty_unit ?? '').trim();
+
+  if (val) {
+    if (rawUnit === 'custom') {
+      return custom ? `${val} ${custom}` : val;
+    }
+    const std = normalizeNetQuantityUnit(rawUnit);
+    if (std) return `${val} ${std}`;
+    if (rawUnit) return `${val} ${rawUnit}`;
+    return val;
+  }
+
+  if (rawUnit === 'custom' && custom) return custom;
+  if (rawUnit && rawUnit !== 'custom') return normalizeNetQuantityUnit(rawUnit) || rawUnit;
+  return String(netQty ?? '').trim();
+}
+
+export function parseNetQuantity(rawStr, explicitVal = '', explicitUnit = '', explicitCustom = '') {
+  const valStr = String(explicitVal ?? '').trim();
+  const unitStr = String(explicitUnit ?? '').trim();
+  const customStr = String(explicitCustom ?? '').trim();
+
+  if (valStr || unitStr || customStr) {
+    const std = normalizeNetQuantityUnit(unitStr);
+    const resolvedUnit = unitStr === 'custom' ? 'custom' : (std || (unitStr ? 'custom' : ''));
+    const resolvedCustom = resolvedUnit === 'custom' ? (customStr || (std ? '' : unitStr)) : '';
+    return {
+      net_qty_value: valStr,
+      net_qty_unit: resolvedUnit,
+      custom_net_qty_unit: resolvedCustom,
+      netQty: formatNetQuantity({
+        net_qty_value: valStr,
+        net_qty_unit: resolvedUnit,
+        custom_net_qty_unit: resolvedCustom
+      })
+    };
+  }
+
+  const raw = String(rawStr ?? '').trim();
+  if (!raw) {
+    return { net_qty_value: '', net_qty_unit: '', custom_net_qty_unit: '', netQty: '' };
+  }
+
+  const match = raw.match(/^(\d+(?:\.\d+)?)\s*([a-zA-Z%]+.*)?$/);
+  if (match) {
+    const val = match[1];
+    const unitPart = (match[2] || '').trim();
+    if (!unitPart) {
+      return { net_qty_value: val, net_qty_unit: '', custom_net_qty_unit: '', netQty: val };
+    }
+    const std = normalizeNetQuantityUnit(unitPart);
+    if (std && std !== 'custom') {
+      return {
+        net_qty_value: val,
+        net_qty_unit: std,
+        custom_net_qty_unit: '',
+        netQty: `${val} ${std}`
+      };
+    }
+    return {
+      net_qty_value: val,
+      net_qty_unit: 'custom',
+      custom_net_qty_unit: unitPart,
+      netQty: `${val} ${unitPart}`
+    };
+  }
+
+  const stdOnly = normalizeNetQuantityUnit(raw);
+  if (stdOnly && stdOnly !== 'custom') {
+    return { net_qty_value: '', net_qty_unit: stdOnly, custom_net_qty_unit: '', netQty: stdOnly };
+  }
+  return {
+    net_qty_value: '',
+    net_qty_unit: 'custom',
+    custom_net_qty_unit: raw,
+    netQty: raw
+  };
+}
+

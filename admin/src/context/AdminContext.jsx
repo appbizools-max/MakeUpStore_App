@@ -334,11 +334,23 @@ const mapProductFromDb = (p) => ({
   size_value: p.additional_info?.size_value || p.specifications?.size_value || p.size_value || '',
   size_unit: p.additional_info?.size_unit || p.specifications?.size_unit || p.size_unit || '',
   custom_size_unit: p.additional_info?.custom_size_unit || p.specifications?.custom_size_unit || p.custom_size_unit || '',
-  netQty: p.additional_info?.net_qty || p.specifications?.net_quantity || p.netQty || '',
+  netQty: p.additional_info?.net_qty || p.specifications?.net_quantity || p.specifications?.netQty || p.netQty || '',
+  net_qty_value: p.additional_info?.net_qty_value || p.specifications?.net_qty_value || p.net_qty_value || '',
+  net_qty_unit: p.additional_info?.net_qty_unit || p.specifications?.net_qty_unit || p.net_qty_unit || '',
+  custom_net_qty_unit: p.additional_info?.custom_net_qty_unit || p.specifications?.custom_net_qty_unit || p.custom_net_qty_unit || '',
   gstPercent: p.additional_info?.gst_percent ?? p.specifications?.gst_percent ?? p.specifications?.gst ?? p.gst ?? 18,
   gstAmount: p.additional_info?.gst_amount ?? p.specifications?.gst_amount ?? Number(((Number(p.mrp) || 0) - ((Number(p.mrp) || 0) / (1 + (Number(p.additional_info?.gst_percent ?? p.specifications?.gst_percent ?? p.specifications?.gst ?? p.gst ?? 18) / 100)))).toFixed(2)),
   finalMrp: p.additional_info?.final_mrp ?? p.specifications?.final_mrp ?? Number(p.mrp || 0),
   attributes: p.additional_info?.attributes || p.specifications || {},
+  sku: (() => {
+    try {
+      const rawAdd = p.additional_info || p.additionalInfo;
+      const add = typeof rawAdd === 'string' ? JSON.parse(rawAdd) : (rawAdd || {});
+      const rawShades = Array.isArray(p.shades) ? p.shades : (typeof p.shades === 'string' ? JSON.parse(p.shades) : []);
+      const firstShadeSku = Array.isArray(rawShades) ? (rawShades.find(s => s && (s.sku || s.sku_number || s.skuNumber)) || {}) : {};
+      return p.sku || p.sku_number || p.skuNumber || add.sku || add.sku_number || add.skuNumber || add.parentSku || add.parent_sku || firstShadeSku.sku || firstShadeSku.sku_number || firstShadeSku.skuNumber || '';
+    } catch { return p.sku || ''; }
+  })(),
   barcode: p.barcode || '',
   mrp: Number(p.mrp || 0),
   generalPrice: Number(p.general_price !== undefined && p.general_price !== null ? p.general_price : (p.additional_info?.general_price ?? p.generalPrice ?? p.mrp ?? 0)),
@@ -587,9 +599,27 @@ const mapProductFromDb = (p) => ({
   seoTitle: p.seo_title || p.seoTitle || '',
   metaDescription: p.meta_description || p.metaDescription || '',
   urlSlug: p.url_slug || p.urlSlug || '',
-  sort_order: Number(p.sort_order ?? p.sortOrder ?? p.display_order ?? p.additional_info?.sort_order ?? p.additional_info?.priority ?? 99999),
-  display_order: Number(p.sort_order ?? p.sortOrder ?? p.display_order ?? p.additional_info?.sort_order ?? p.additional_info?.priority ?? 99999),
-  priority: Number(p.sort_order ?? p.sortOrder ?? p.display_order ?? p.additional_info?.sort_order ?? p.additional_info?.priority ?? 99999),
+  sort_order: (() => {
+    try {
+      const raw = p.additional_info || p.additionalInfo;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+      return Number(p.sort_order ?? p.sortOrder ?? p.display_order ?? parsed.sort_order ?? parsed.display_order ?? parsed.priority ?? 0);
+    } catch { return 0; }
+  })(),
+  display_order: (() => {
+    try {
+      const raw = p.additional_info || p.additionalInfo;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+      return Number(p.display_order ?? p.sort_order ?? p.sortOrder ?? parsed.display_order ?? parsed.sort_order ?? parsed.priority ?? 0);
+    } catch { return 0; }
+  })(),
+  priority: (() => {
+    try {
+      const raw = p.additional_info || p.additionalInfo;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+      return Number(p.priority ?? p.sort_order ?? p.sortOrder ?? p.display_order ?? parsed.priority ?? parsed.sort_order ?? 0);
+    } catch { return 0; }
+  })(),
   quantityDiscountEnabled: (() => {
     try {
       const raw = p.additional_info || p.additionalInfo;
@@ -736,7 +766,7 @@ export const mapEmployeeFromDb = (emp) => {
     force_password_reset: emp.force_password_reset !== undefined ? emp.force_password_reset : (meta.force_password_reset || false),
     last_login: emp.last_login || meta.last_login || null,
     user_id: emp.user_id || meta.user_id || emp.id,
-    password: emp.password || meta.password || emp.password_hash || 'salbeau123',
+    password: emp.password_hash || emp.password || meta.password || 'salbeau123',
     permissions: cleanPermissions
   };
 };
@@ -1592,7 +1622,13 @@ export const AdminProvider = ({ children }) => {
             const index = prev.findIndex(p => p.id === updatedProduct.id);
             if (index >= 0) {
               const copy = [...prev];
-              copy[index] = updatedProduct;
+              const existing = copy[index];
+              copy[index] = {
+                ...updatedProduct,
+                display_order: updatedProduct.display_order ?? existing?.display_order,
+                sort_order: updatedProduct.sort_order ?? existing?.sort_order,
+                priority: updatedProduct.priority ?? existing?.priority,
+              };
               return copy;
             }
             return [updatedProduct, ...prev];
@@ -2506,17 +2542,27 @@ export const AdminProvider = ({ children }) => {
 
   const addProduct = async (newProduct, isDirectAdminWrite = false) => {
     // If current actor is an employee without direct publish permission, stage operation for Admin approval
-    if (currentAuthUser?.role === 'employee' && !isDirectAdminWrite) {
+    if (isEmployeeUser(currentAuthUser) && !isDirectAdminWrite) {
+      const draftPayload = {
+        ...newProduct,
+        status: 'draft',
+        isDraftSubmission: true
+      };
       const staged = await stageEmployeeOperation({
         operationType: 'CREATE_PRODUCT',
         module: 'products',
         entityType: 'product',
-        entityId: newProduct.id || `p_${Date.now()}`,
-        recordTitle: newProduct.name || 'New Product Submission',
+        entityId: draftPayload.id || `p_${Date.now()}`,
+        recordTitle: draftPayload.name || 'New Product Submission',
         oldData: null,
-        newData: newProduct
+        newData: draftPayload
       });
-      return { success: true, staged: true, message: 'Product submitted to Approval Center for Administrator review.', operation: staged.operation };
+      return {
+        success: true,
+        staged: true,
+        message: 'Product saved as Draft and submitted to Approval Center for Administrator verification.',
+        operation: staged.operation
+      };
     }
 
     const barcodeVal = (newProduct.barcode || '').trim();
@@ -2560,18 +2606,24 @@ export const AdminProvider = ({ children }) => {
       category: resolvedCategory
     };
 
+    const resolvedStatus = productObj.status || productObj.additionalInfo?.status || 'published';
+    const resolvedEnabled = productObj.enabled !== false && productObj.enabled !== 'false' && productObj.enabled !== 0;
+
+    const productObjWithStatus = {
+      ...productObj,
+      status: resolvedStatus,
+      enabled: resolvedEnabled
+    };
+
     setProducts(prev => {
       const filtered = prev.filter(p => p.id !== productId && (!barcodeVal || p.barcode !== barcodeVal));
-      const next = [productObj, ...filtered];
+      const next = [productObjWithStatus, ...filtered];
       setCachedData('salbeau_admin_cache_products', next);
       return next;
     });
 
     const mrpVal = Number(productObj.mrp || 0);
     const genPriceVal = Number(productObj.generalPrice !== undefined && productObj.generalPrice !== '' ? productObj.generalPrice : mrpVal);
-
-    const resolvedStatus = productObj.status || productObj.additionalInfo?.status || 'published';
-    const resolvedEnabled = productObj.enabled !== false && productObj.enabled !== 'false' && productObj.enabled !== 0;
 
     // Merge general_price, status, enabled, subcategory, variant_type, description, size, net_qty, gst, attributes, images into additional_info
     const mergedAdditionalInfo = {
@@ -2670,7 +2722,10 @@ export const AdminProvider = ({ children }) => {
         ...shadesPayload,
         ...tiersPayload,
         ...extraDiscoveryPayload,
-        barcode: barcodeVal
+        barcode: barcodeVal,
+        status: resolvedStatus,
+        enabled: resolvedEnabled,
+        published_at: productObj.publishedAt || productObj.published_at || new Date().toISOString()
       };
       const writeRes = await safeProductDbWrite('insert', fullInsertPayload);
       if (!writeRes.success && !writeRes.duplicate) {
@@ -3873,7 +3928,7 @@ export const AdminProvider = ({ children }) => {
 
   const updateProduct = async (productId, updatedFields, isDirectAdminWrite = false) => {
     const targetProduct = products.find(p => p.id === productId) || {};
-    if (currentAuthUser?.role === 'employee' && !isDirectAdminWrite) {
+    if (isEmployeeUser(currentAuthUser) && !isDirectAdminWrite) {
       const oldProd = targetProduct;
       const staged = await stageEmployeeOperation({
         operationType: 'UPDATE_PRODUCT',
@@ -3906,7 +3961,10 @@ export const AdminProvider = ({ children }) => {
         ...updatedFields,
         ...(normalizedTiers ? { quantityTiers: normalizedTiers } : {}),
         barcode: updatedFields.barcode !== undefined ? cleanBarcode : p.barcode,
-        category: updatedFields.category !== undefined ? updatedFields.category : p.category
+        category: updatedFields.category !== undefined ? updatedFields.category : p.category,
+        display_order: updatedFields.display_order ?? updatedFields.sort_order ?? p.display_order ?? 0,
+        sort_order: updatedFields.sort_order ?? updatedFields.display_order ?? p.sort_order ?? 0,
+        priority: updatedFields.priority ?? updatedFields.sort_order ?? p.priority ?? 0,
       };
     }));
 
@@ -3921,6 +3979,9 @@ export const AdminProvider = ({ children }) => {
       if (updatedFields.category !== undefined) payload.category = updatedFields.category;
       if (updatedFields.barcode !== undefined) {
         payload.barcode = cleanBarcode || null;
+      }
+      if (updatedFields.sku !== undefined) {
+        payload.sku = String(updatedFields.sku || '').trim() || null;
       }
       if (updatedFields.mrp !== undefined) payload.mrp = Number(updatedFields.mrp);
       if (updatedFields.generalPrice !== undefined) payload.general_price = Number(updatedFields.generalPrice);
@@ -4014,6 +4075,10 @@ export const AdminProvider = ({ children }) => {
         updatedFields.custom_size_unit !== undefined ||
         updatedFields.hexColor !== undefined ||
         updatedFields.net_qty !== undefined ||
+        updatedFields.netQty !== undefined ||
+        updatedFields.net_qty_value !== undefined ||
+        updatedFields.net_qty_unit !== undefined ||
+        updatedFields.custom_net_qty_unit !== undefined ||
         updatedFields.gst !== undefined ||
         updatedFields.gstPercent !== undefined ||
         updatedFields.gstAmount !== undefined ||
@@ -4054,9 +4119,23 @@ export const AdminProvider = ({ children }) => {
           mergedAdd.custom_size_unit = updatedFields.custom_size_unit || '';
           mergedSpec.custom_size_unit = updatedFields.custom_size_unit || '';
         }
-        if (updatedFields.net_qty !== undefined) {
-          mergedAdd.net_qty = updatedFields.net_qty || null;
-          mergedSpec.netQty = updatedFields.net_qty || null;
+        if (updatedFields.net_qty !== undefined || updatedFields.netQty !== undefined) {
+          const nq = updatedFields.netQty !== undefined ? updatedFields.netQty : updatedFields.net_qty;
+          mergedAdd.net_qty = nq || null;
+          mergedSpec.netQty = nq || null;
+          mergedSpec.net_quantity = nq || null;
+        }
+        if (updatedFields.net_qty_value !== undefined) {
+          mergedAdd.net_qty_value = updatedFields.net_qty_value || '';
+          mergedSpec.net_qty_value = updatedFields.net_qty_value || '';
+        }
+        if (updatedFields.net_qty_unit !== undefined) {
+          mergedAdd.net_qty_unit = updatedFields.net_qty_unit || '';
+          mergedSpec.net_qty_unit = updatedFields.net_qty_unit || '';
+        }
+        if (updatedFields.custom_net_qty_unit !== undefined) {
+          mergedAdd.custom_net_qty_unit = updatedFields.custom_net_qty_unit || '';
+          mergedSpec.custom_net_qty_unit = updatedFields.custom_net_qty_unit || '';
         }
         if (updatedFields.hexColor !== undefined) {
           mergedAdd.hex_color = updatedFields.hexColor || null;
@@ -5274,32 +5353,51 @@ export const AdminProvider = ({ children }) => {
 
   const fetchEmployeeOperations = async () => {
     try {
-      const { data, error } = await supabase
-        .from('employee_operations')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(300);
+      const db = supabaseAdmin || supabase;
+      const mergedMap = new Map();
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        setEmployeeOperations(data);
-        return data;
+      try {
+        const { data, error } = await db
+          .from('employee_operations')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300);
+
+        if (!error && Array.isArray(data)) {
+          data.forEach(op => {
+            if (op?.id) mergedMap.set(op.id, op);
+          });
+        }
+      } catch (opErr) {
+        console.warn('employee_operations table fetch note:', opErr);
       }
 
-      const { data: bData } = await supabase
-        .from('brands')
-        .select('logo')
-        .eq('id', 'salbeau_employee_operations')
-        .limit(1);
+      try {
+        const { data: bData } = await db
+          .from('brands')
+          .select('logo')
+          .eq('id', 'salbeau_employee_operations')
+          .limit(1);
 
-      if (bData?.[0]?.logo) {
-        try {
+        if (bData?.[0]?.logo) {
           const parsed = JSON.parse(bData[0].logo);
           if (Array.isArray(parsed)) {
-            setEmployeeOperations(parsed);
-            return parsed;
+            parsed.forEach(op => {
+              if (op?.id && !mergedMap.has(op.id)) {
+                mergedMap.set(op.id, op);
+              }
+            });
           }
-        } catch (e) { }
+        }
+      } catch (bErr) {
+        console.warn('salbeau_employee_operations fallback fetch note:', bErr);
       }
+
+      const mergedList = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
+      setEmployeeOperations(mergedList);
+      return mergedList;
     } catch (e) {
       console.warn('Failed fetching employee operations:', e);
     }
@@ -5316,6 +5414,7 @@ export const AdminProvider = ({ children }) => {
     newData = null
   }) => {
     try {
+      const db = supabaseAdmin || supabase;
       const actorId = currentAuthUser?.id || 'emp_current';
       const actorName = currentAuthUser?.fullName || currentAuthUser?.name || 'Staff Member';
       const opId = 'op_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
@@ -5336,26 +5435,56 @@ export const AdminProvider = ({ children }) => {
         updated_at: new Date().toISOString()
       };
 
+      let opTableOk = false;
       try {
-        await supabase.from('employee_operations').insert([newOp]);
+        const { error: opErr } = await db.from('employee_operations').insert([newOp]);
+        if (opErr) {
+          console.warn('Supabase employee_operations insert note:', opErr.message || opErr);
+        } else {
+          opTableOk = true;
+        }
       } catch (err) {
-        console.warn('Supabase employee_operations insert note:', err);
+        console.warn('Supabase employee_operations insert exception:', err);
       }
 
-      setEmployeeOperations(prev => {
-        const nextList = [newOp, ...prev.filter(o => o.id !== opId)];
-        try {
-          const syncRow = {
-            id: 'salbeau_employee_operations',
-            name: 'Employee Operations Sync',
-            category: 'SystemConfig',
-            enabled: true,
-            logo: JSON.stringify(nextList.slice(0, 300))
-          };
-          supabase.from('brands').upsert(syncRow).then(() => { });
-        } catch (e) { }
-        return nextList;
-      });
+      // Always sync into salbeau_employee_operations fallback as well, merging with existing DB list
+      let brandsSyncOk = false;
+      try {
+        let existingFromDb = [];
+        const { data: bData } = await db
+          .from('brands')
+          .select('logo')
+          .eq('id', 'salbeau_employee_operations')
+          .limit(1);
+        if (bData?.[0]?.logo) {
+          try {
+            const parsed = JSON.parse(bData[0].logo);
+            if (Array.isArray(parsed)) existingFromDb = parsed;
+          } catch (_) { }
+        }
+        const mergedForSync = [newOp, ...existingFromDb.filter(o => o?.id && o.id !== opId)].slice(0, 300);
+        const syncRow = {
+          id: 'salbeau_employee_operations',
+          name: 'Employee Operations Sync',
+          category: 'SystemConfig',
+          enabled: true,
+          logo: JSON.stringify(mergedForSync)
+        };
+        const { error: syncErr } = await db.from('brands').upsert(syncRow);
+        if (syncErr) {
+          console.warn('salbeau_employee_operations sync note:', syncErr.message || syncErr);
+        } else {
+          brandsSyncOk = true;
+        }
+      } catch (e) {
+        console.warn('salbeau_employee_operations fallback upsert exception:', e);
+      }
+
+      if (!opTableOk && !brandsSyncOk) {
+        throw new Error('Unable to save submission to Approval Center database. Please check connection and permissions.');
+      }
+
+      setEmployeeOperations(prev => [newOp, ...prev.filter(o => o.id !== opId)]);
 
       await logEmployeeActivity({
         action: `SUBMIT_${operationType}`,
@@ -5388,15 +5517,53 @@ export const AdminProvider = ({ children }) => {
             const { isDraftSubmission, ...rest } = p;
             return {
               ...rest,
-              status: (isDraftSubmission && rest.status === 'draft') ? 'published' : (rest.status || 'published'),
-              enabled: rest.enabled !== false
+              status: 'published',
+              enabled: true,
+              publishedAt: approvedAt,
+              published_at: approvedAt,
+              additionalInfo: {
+                ...(rest.additionalInfo || {}),
+                status: 'published',
+                enabled: true,
+                publishedAt: approvedAt
+              }
             };
           });
-          await saveBulkProducts(publishBatch, null, { isDirectAdminWrite: true });
+          const bulkRes = await saveBulkProducts(publishBatch, null, { isDirectAdminWrite: true });
+          if (bulkRes?.failed > 0 && (bulkRes.inserted || 0) === 0 && (bulkRes.updated || 0) === 0) {
+            const firstErr = bulkRes.errors?.[0]?.message || bulkRes.errors?.[0] || 'Bulk product publish failed';
+            throw new Error(typeof firstErr === 'string' ? firstErr : 'Bulk product publish failed');
+          }
         } else if ((op.operation_type === 'CREATE_PRODUCT' || op.operation_type === 'ADD_PRODUCT') && op.new_data) {
-          await addProduct(op.new_data, true);
+          const { isDraftSubmission, ...rest } = op.new_data;
+          const publishPayload = {
+            ...rest,
+            status: 'published',
+            enabled: true,
+            publishedAt: approvedAt,
+            published_at: approvedAt,
+            additionalInfo: {
+              ...(rest.additionalInfo || {}),
+              status: 'published',
+              enabled: true,
+              publishedAt: approvedAt
+            }
+          };
+          await addProduct(publishPayload, true);
         } else if ((op.operation_type === 'UPDATE_PRODUCT' || op.operation_type === 'EDIT_PRODUCT') && op.new_data) {
-          await updateProduct(op.entity_id, op.new_data, true);
+          const { isDraftSubmission, ...rest } = op.new_data;
+          const nextStatus = (!rest.status || rest.status === 'draft' || rest.status === 'pending') ? 'published' : rest.status;
+          const nextEnabled = rest.enabled !== false;
+          await updateProduct(op.entity_id, {
+            ...rest,
+            status: nextStatus,
+            enabled: nextEnabled,
+            additionalInfo: {
+              ...(rest.additionalInfo || {}),
+              status: nextStatus,
+              enabled: nextEnabled
+            }
+          }, true);
         } else if (op.operation_type === 'DELETE_PRODUCT') {
           await deleteProduct(op.entity_id, true);
         }
@@ -5424,8 +5591,9 @@ export const AdminProvider = ({ children }) => {
         updated_at: approvedAt
       };
 
+      const db = supabaseAdmin || supabase;
       try {
-        await supabase
+        await db
           .from('employee_operations')
           .update({
             status: 'approved',
@@ -5436,20 +5604,18 @@ export const AdminProvider = ({ children }) => {
           .eq('id', operationId);
       } catch (e) { }
 
-      setEmployeeOperations(prev => {
-        const nextList = prev.map(o => o.id === operationId ? updatedOp : o);
-        try {
-          const syncRow = {
-            id: 'salbeau_employee_operations',
-            name: 'Employee Operations Sync',
-            category: 'SystemConfig',
-            enabled: true,
-            logo: JSON.stringify(nextList.slice(0, 300))
-          };
-          supabase.from('brands').upsert(syncRow).then(() => { });
-        } catch (e) { }
-        return nextList;
-      });
+      const nextApprovedList = employeeOperations.map(o => o.id === operationId ? updatedOp : o);
+      setEmployeeOperations(nextApprovedList);
+      try {
+        const syncRow = {
+          id: 'salbeau_employee_operations',
+          name: 'Employee Operations Sync',
+          category: 'SystemConfig',
+          enabled: true,
+          logo: JSON.stringify(nextApprovedList.slice(0, 300))
+        };
+        await db.from('brands').upsert(syncRow);
+      } catch (e) { }
 
       await logEmployeeActivity({
         action: 'APPROVE_OPERATION',
@@ -5464,6 +5630,15 @@ export const AdminProvider = ({ children }) => {
           recordTitle: op.record_title
         }
       });
+
+      // Refresh catalog data so Admin Panel immediately reflects newly approved & active items
+      try {
+        if (typeof fetchData === 'function') {
+          await fetchData();
+        }
+      } catch (refreshErr) {
+        console.warn('Non-fatal refresh after approval:', refreshErr);
+      }
 
       return { success: true, operation: updatedOp };
     } catch (err) {
@@ -5489,8 +5664,9 @@ export const AdminProvider = ({ children }) => {
         updated_at: rejectedAt
       };
 
+      const db = supabaseAdmin || supabase;
       try {
-        await supabase
+        await db
           .from('employee_operations')
           .update({
             status: 'rejected',
@@ -5502,20 +5678,18 @@ export const AdminProvider = ({ children }) => {
           .eq('id', operationId);
       } catch (e) { }
 
-      setEmployeeOperations(prev => {
-        const nextList = prev.map(o => o.id === operationId ? updatedOp : o);
-        try {
-          const syncRow = {
-            id: 'salbeau_employee_operations',
-            name: 'Employee Operations Sync',
-            category: 'SystemConfig',
-            enabled: true,
-            logo: JSON.stringify(nextList.slice(0, 300))
-          };
-          supabase.from('brands').upsert(syncRow).then(() => { });
-        } catch (e) { }
-        return nextList;
-      });
+      const nextRejectedList = employeeOperations.map(o => o.id === operationId ? updatedOp : o);
+      setEmployeeOperations(nextRejectedList);
+      try {
+        const syncRow = {
+          id: 'salbeau_employee_operations',
+          name: 'Employee Operations Sync',
+          category: 'SystemConfig',
+          enabled: true,
+          logo: JSON.stringify(nextRejectedList.slice(0, 300))
+        };
+        await db.from('brands').upsert(syncRow);
+      } catch (e) { }
 
       await logEmployeeActivity({
         action: 'REJECT_OPERATION',
@@ -5530,6 +5704,15 @@ export const AdminProvider = ({ children }) => {
           reason: rejectionReason
         }
       });
+
+      // Refresh catalog data so Admin Panel immediately reflects newly approved & active items
+      try {
+        if (typeof fetchData === 'function') {
+          await fetchData();
+        }
+      } catch (refreshErr) {
+        console.warn('Non-fatal refresh after approval:', refreshErr);
+      }
 
       return { success: true, operation: updatedOp };
     } catch (err) {
@@ -5915,16 +6098,25 @@ export const AdminProvider = ({ children }) => {
         avatar: targetPhoto,
         updated_at: new Date().toISOString()
       };
+      const db = supabaseAdmin || supabase;
       if (updates.password) {
         dbEmpUpdates.password_hash = updates.password;
+        if (prevEmp.user_id && supabaseAdmin?.auth?.admin) {
+          try {
+            await supabaseAdmin.auth.admin.updateUserById(prevEmp.user_id, { password: updates.password });
+          } catch (authErr) {
+            console.warn('Supabase auth password update note:', authErr.message);
+          }
+        }
       }
-      const { error: empError } = await supabase.from('employees').update(dbEmpUpdates).eq('id', prevEmp.id);
+      const { error: empError } = await db.from('employees').update(dbEmpUpdates).eq('id', prevEmp.id);
       if (empError) console.warn('Supabase employees update note:', empError);
 
       // Update employee_permissions with updated metadata
       const existingMeta = prevEmp.permissions?._metadata || {};
       const updatedMeta = {
         ...existingMeta,
+        ...(updates.password ? { password: updates.password } : {}),
         full_name: targetName,
         employee_code: targetCode,
         phone: targetPhone,
@@ -5942,7 +6134,7 @@ export const AdminProvider = ({ children }) => {
       };
 
       try {
-        await supabase
+        await db
           .from('employee_permissions')
           .upsert([{
             id: 'perm_' + prevEmp.id,
@@ -5979,7 +6171,7 @@ export const AdminProvider = ({ children }) => {
         }
 
         try {
-          supabase.from('brands').upsert({
+          db.from('brands').upsert({
             id: 'salbeau_employees_backup',
             name: 'Employees System Backup',
             category: 'SystemConfig',
@@ -6140,11 +6332,46 @@ export const AdminProvider = ({ children }) => {
         }
       }
 
+      const db = supabaseAdmin || supabase;
+      try {
+        await db
+          .from('employees')
+          .update({
+            password_hash: newPassword,
+            force_password_reset: true,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', emp.id);
+      } catch (empPassErr) {
+        console.warn('Supabase employees password_hash reset note:', empPassErr);
+      }
+
+      try {
+        const existingMeta = emp.permissions?._metadata || {};
+        await db
+          .from('employee_permissions')
+          .upsert([{
+            id: 'perm_' + emp.id,
+            employee_id: emp.id,
+            permissions: {
+              ...(emp.permissions || {}),
+              _metadata: {
+                ...existingMeta,
+                password: newPassword,
+                force_password_reset: true
+              }
+            },
+            updated_at: new Date().toISOString()
+          }], { onConflict: 'id' });
+      } catch (permPassErr) {
+        console.warn('Supabase employee_permissions password reset note:', permPassErr);
+      }
+
       setEmployees(prev => {
-        const nextList = prev.map(e => e.id === emp.id ? { ...e, force_password_reset: true, password: newPassword } : e);
+        const nextList = prev.map(e => e.id === emp.id ? { ...e, force_password_reset: true, password: newPassword, password_hash: newPassword } : e);
         try { localStorage.setItem('salbeau_admin_cache_employees', JSON.stringify(nextList)); } catch (e) { }
         try {
-          supabase.from('brands').upsert({
+          db.from('brands').upsert({
             id: 'salbeau_employees_backup',
             name: 'Employees System Backup',
             category: 'SystemConfig',
@@ -6316,17 +6543,22 @@ export const AdminProvider = ({ children }) => {
       }
 
       // Check if employee account (by email, employee code e.g. EMP-0002 / EMP002, or phone)
+      const normCode = (val) => String(val || '').toLowerCase().replace(/[\s-]+/g, '').trim();
+      const targetNormCode = normCode(trimmedEmail);
+      const db = supabaseAdmin || supabase;
+
       let matchedEmployee = employees.find(e =>
         (e.email || '').toLowerCase() === trimmedEmail ||
         (e.employee_code || '').toLowerCase() === trimmedEmail ||
         (e.employeeCode || '').toLowerCase() === trimmedEmail ||
+        (targetNormCode && (normCode(e.employee_code) === targetNormCode || normCode(e.employeeCode) === targetNormCode)) ||
         (e.phone || '').trim() === trimmedEmail
       );
 
       // Direct Supabase Query Fallback if not found in memory (e.g. fresh browser session)
       if (!matchedEmployee) {
         try {
-          const { data: dbEmp } = await supabase
+          const { data: dbEmp } = await db
             .from('employees')
             .select('*, employee_permissions(*)')
             .or(`email.ilike.${trimmedEmail},employee_code.ilike.${trimmedEmail},phone.eq.${trimmedEmail}`)
@@ -6335,6 +6567,19 @@ export const AdminProvider = ({ children }) => {
 
           if (dbEmp) {
             matchedEmployee = mapEmployeeFromDb(dbEmp);
+          } else if (targetNormCode) {
+            const { data: allEmps } = await db
+              .from('employees')
+              .select('*, employee_permissions(*)')
+              .limit(500);
+            if (Array.isArray(allEmps)) {
+              const found = allEmps.find(e =>
+                (e.email || '').toLowerCase() === trimmedEmail ||
+                normCode(e.employee_code) === targetNormCode ||
+                (e.phone || '').trim() === trimmedEmail
+              );
+              if (found) matchedEmployee = mapEmployeeFromDb(found);
+            }
           }
         } catch (dbErr) {
           console.warn('DB employee lookup fallback note:', dbErr);
@@ -6344,7 +6589,7 @@ export const AdminProvider = ({ children }) => {
       // Fallback to Cloud Backup in brands table
       if (!matchedEmployee) {
         try {
-          const { data: backupRow } = await supabase
+          const { data: backupRow } = await db
             .from('brands')
             .select('logo')
             .eq('id', 'salbeau_employees_backup')
@@ -6356,6 +6601,7 @@ export const AdminProvider = ({ children }) => {
               const matched = parsed.find(e =>
                 (e.email || '').toLowerCase() === trimmedEmail ||
                 (e.employee_code || e.employeeCode || '').toLowerCase() === trimmedEmail ||
+                (targetNormCode && normCode(e.employee_code || e.employeeCode) === targetNormCode) ||
                 (e.phone || '').trim() === trimmedEmail
               );
               if (matched) {
@@ -6431,7 +6677,7 @@ export const AdminProvider = ({ children }) => {
         };
 
         // Update last_login
-        await supabase
+        await db
           .from('employees')
           .update({ last_login: new Date().toISOString() })
           .eq('id', matchedEmployee.id);
@@ -6455,11 +6701,14 @@ export const AdminProvider = ({ children }) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
       if (error) throw error;
 
+      const authEmailLower = String(data.user.email || '').toLowerCase().trim();
+      const isRootAdminEmail = authEmailLower === 'admin@salbeau.com' || authEmailLower === 'admin@clobeau.com';
+      const fallbackRole = data.user.user_metadata?.role || (portal === 'staff' && !isRootAdminEmail ? 'employee' : 'admin');
       const genericUser = {
         id: data.user.id,
         email: data.user.email,
-        role: data.user.user_metadata?.role || 'admin',
-        fullName: data.user.user_metadata?.full_name || 'Staff User',
+        role: fallbackRole,
+        fullName: data.user.user_metadata?.full_name || (fallbackRole === 'employee' ? 'Staff User' : 'Administrator'),
         permissions: null
       };
       const genericIsEmployee = isEmployeeUser(genericUser);

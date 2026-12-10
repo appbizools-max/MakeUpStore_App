@@ -457,8 +457,8 @@ export default function AllEmployeesPage({ onNavigate }) {
 
       {/* Reset Credentials Dialog */}
       {resetModalEmp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-pink-100">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 max-w-md w-full shadow-2xl border-l border-pink-100">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
                 <Key size={20} />

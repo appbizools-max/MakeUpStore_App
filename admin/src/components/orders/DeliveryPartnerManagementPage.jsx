@@ -912,8 +912,8 @@ export default function DeliveryPartnerManagementPage() {
 
       {/* ── MODAL: ADD DELIVERY PARTNER ── */}
       {showAddPartnerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-pink-100 text-[#D81B60] flex items-center justify-center">
@@ -1014,8 +1014,8 @@ export default function DeliveryPartnerManagementPage() {
 
       {/* ── LIVE RIDER STORE UPI CREDENTIALS MANAGEMENT MODAL ───────────── */}
       {isUpiQrModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-purple-200 max-w-xl w-full overflow-hidden shadow-2xl relative flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex justify-end z-50 animate-fade-in">
+ <div className="bg-white rounded-none border-l border-purple-200 sm:max-w-md w-full overflow-hidden shadow-2xl relative flex flex-col h-full">
             {/* Header */}
             <div className="px-6 py-4 border-b border-purple-100 flex items-center justify-between bg-gradient-to-r from-purple-50 via-pink-50/30 to-white">
               <div className="flex items-center gap-2.5">
@@ -1148,8 +1148,8 @@ export default function DeliveryPartnerManagementPage() {
       {/* MODAL 3: SET / EDIT PROCESSING, STARTED & DELIVERY TIMINGS             */}
       {/* ===================================================================== */}
       {timingModalOrder && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-pink-100 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto rounded-none max-w-md w-full shadow-2xl border-l border-pink-100 overflow-hidden">
             <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#D81B60]/10 text-[#D81B60] flex items-center justify-center">

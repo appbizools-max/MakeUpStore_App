@@ -267,8 +267,8 @@ export default function ExcelUploadHistoryPage({ onNavigateToProducts }) {
 
       {/* Modal 1: View Original Excel Workbook */}
       {excelPreviewModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-pink-100 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white w-full sm:max-w-md h-full flex flex-col shadow-2xl border-l border-pink-100 overflow-hidden">
             <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
               <div>
                 <h3 className="text-sm font-black text-gray-900">
@@ -350,8 +350,8 @@ export default function ExcelUploadHistoryPage({ onNavigateToProducts }) {
 
       {/* Modal 2: Import Details */}
       {detailsModalRecord && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-pink-100 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white w-full sm:max-w-lg h-full flex flex-col shadow-2xl border-l border-pink-100 overflow-hidden">
             <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
               <div>
                 <h3 className="text-sm font-black text-gray-900">Import Details — {detailsModalRecord.file_name}</h3>
@@ -410,8 +410,8 @@ export default function ExcelUploadHistoryPage({ onNavigateToProducts }) {
 
       {/* Modal 3: Row Errors */}
       {errorsModalRecord && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl border border-rose-100 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white w-full sm:max-w-lg h-full flex flex-col shadow-2xl border-l border-rose-100 overflow-hidden">
             <div className="p-5 border-b border-rose-100 flex items-center justify-between bg-rose-50/70">
               <div>
                 <h3 className="text-sm font-black text-rose-900">Import Errors — {errorsModalRecord.file_name}</h3>

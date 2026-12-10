@@ -5,7 +5,7 @@ import { captureAdminError } from '../../utils/errorReporter';
 export class AdminErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, componentStack: '' };
   }
 
   static getDerivedStateFromError(error) {
@@ -13,6 +13,10 @@ export class AdminErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    if (errorInfo?.componentStack) {
+      this.setState({ componentStack: errorInfo.componentStack });
+      console.error('[AdminErrorBoundary] Component stack:', errorInfo.componentStack);
+    }
     captureAdminError({
       module: this.props.moduleName || 'AdminErrorBoundary',
       screen: this.props.screenName || (typeof window !== 'undefined' ? window.location.hash || '/' : 'unknown'),
@@ -21,9 +25,6 @@ export class AdminErrorBoundary extends React.Component {
       message: error?.message || 'Component render failure',
       error
     });
-    if (errorInfo?.componentStack) {
-      console.error('[AdminErrorBoundary] Component stack:', errorInfo.componentStack);
-    }
   }
 
   handleReload = () => {
@@ -67,8 +68,13 @@ export class AdminErrorBoundary extends React.Component {
             </p>
 
             {this.state.error && (
-              <div className="text-left bg-slate-900 text-rose-300 p-3 rounded-lg text-xs font-mono mb-6 overflow-x-auto max-h-36">
-                {errorMsg}
+              <div className="text-left bg-slate-900 text-rose-300 p-3 rounded-lg text-xs font-mono mb-6 overflow-x-auto max-h-40 space-y-2">
+                <div>{errorMsg}</div>
+                {this.state.componentStack && (
+                  <div className="text-[10px] text-slate-400 whitespace-pre-wrap">
+                    {this.state.componentStack.split('\n').slice(0, 6).join('\n')}
+                  </div>
+                )}
               </div>
             )}
 

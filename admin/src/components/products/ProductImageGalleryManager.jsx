@@ -60,8 +60,6 @@ export default function ProductImageGalleryManager({
   const [uploadingGeneral, setUploadingGeneral] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [generalError, setGeneralError] = useState(null);
-  const [urlModalOpen, setUrlModalOpen] = useState(false);
-  const [pastedUrl, setPastedUrl] = useState('');
 
   // Variant section state
   const [uploadingVariantId, setUploadingVariantId] = useState(null);
@@ -238,17 +236,6 @@ export default function ProductImageGalleryManager({
     if (typeof onChangeImages === 'function') {
       onChangeImages(updated, newPrimary);
     }
-  };
-
-  const handleAddFromUrl = () => {
-    const trimmed = (pastedUrl || '').trim();
-    if (!trimmed || !trimmed.startsWith('http')) {
-      setGeneralError('Please enter a valid HTTP/HTTPS image URL.');
-      return;
-    }
-    handleApplyDirectUrl(trimmed);
-    setPastedUrl('');
-    setUrlModalOpen(false);
   };
 
   const handleApplyDirectUrl = (targetUrl) => {
@@ -570,15 +557,6 @@ export default function ProductImageGalleryManager({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setUrlModalOpen(true)}
-              className="px-2.5 py-1.5 rounded-xl border border-pink-200 text-[#D81B60] bg-white hover:bg-pink-50 text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-              title="Add image via direct URL"
-            >
-              <LinkIcon size={12} />
-              <span>Paste URL</span>
-            </button>
-            <button
-              type="button"
               onClick={handleGoogleImagesSearch}
               className="px-2.5 py-1.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
               title="Search packshots on Google Images in a new tab"
@@ -588,34 +566,6 @@ export default function ProductImageGalleryManager({
             </button>
           </div>
         </div>
-
-        {/* URL Paste Drawer / Modal */}
-        {urlModalOpen && (
-          <div className="p-3 bg-pink-50/60 rounded-xl border border-pink-200/80 flex items-center gap-2 animate-in fade-in duration-150">
-            <LinkIcon size={14} className="text-[#D81B60] shrink-0" />
-            <input
-              type="url"
-              placeholder="https://example.com/packshot-1200.webp"
-              value={pastedUrl}
-              onChange={(e) => setPastedUrl(e.target.value)}
-              className="flex-1 py-1.5 px-3 rounded-lg border border-pink-200 bg-white font-mono text-xs text-gray-900 outline-none focus:border-[#D81B60]"
-            />
-            <button
-              type="button"
-              onClick={handleAddFromUrl}
-              className="px-3 py-1.5 rounded-lg bg-[#D81B60] text-white text-xs font-bold shadow-2xs cursor-pointer hover:bg-[#a83664]"
-            >
-              Add
-            </button>
-            <button
-              type="button"
-              onClick={() => setUrlModalOpen(false)}
-              className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
 
         {/* Upload Error Banner */}
         {generalError && (
@@ -673,8 +623,11 @@ export default function ProductImageGalleryManager({
                   src={imgUrl}
                   alt={`Product Packshot ${index + 1}`}
                   className="w-full h-full object-contain p-1.5"
+                  onLoad={(e) => {
+                    e.currentTarget.style.display = '';
+                  }}
                   onError={(e) => {
-                    e.target.style.display = 'none';
+                    e.currentTarget.style.display = 'none';
                   }}
                 />
 
@@ -785,7 +738,7 @@ export default function ProductImageGalleryManager({
                 {uploadingGeneral ? 'Uploading...' : isDraggingGeneral ? 'Drop Image' : '+ Add Packshot'}
               </span>
               <span className="text-[9px] text-gray-400 font-medium block mt-0.5">
-                Drop, Paste (Ctrl+V)
+                Local Upload
               </span>
             </div>
           </div>
@@ -981,8 +934,11 @@ export default function ProductImageGalleryManager({
                                 src={vImg}
                                 alt={`${variantTitle} Packshot ${vImgIdx + 1}`}
                                 className="w-full h-full object-contain p-1"
+                                onLoad={(e) => {
+                                  e.currentTarget.style.display = '';
+                                }}
                                 onError={(e) => {
-                                  e.target.style.display = 'none';
+                                  e.currentTarget.style.display = 'none';
                                 }}
                               />
 

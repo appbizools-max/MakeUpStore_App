@@ -642,8 +642,8 @@ export default function CustomerSearchRequestsPage({ onNavigateToNewProduct }) {
 
       {/* Matched Products Inspection Modal */}
       {inspectMatchedReq && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full border border-pink-100 shadow-2xl animate-scale-up space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 max-w-lg w-full border-l border-pink-100 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -691,8 +691,8 @@ export default function CustomerSearchRequestsPage({ onNavigateToNewProduct }) {
 
       {/* ────────── Clear Search Activity Confirmation Modal ────────── */}
       {clearModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full border border-pink-100 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 max-w-md w-full border-l border-pink-100 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 size={20} />

@@ -120,6 +120,11 @@ const EditEmployeePage = lazyWithRetry(() => import('./components/governance/emp
 const EmployeePermissionsPage = lazyWithRetry(() => import('./components/governance/employees/EmployeePermissionsPage'));
 const ProductsCatalogMatrix = lazyWithRetry(() => import('./components/products/ProductsCatalogMatrix'));
 const AddNewProductPage = lazyWithRetry(() => import('./components/products/AddNewProductPage_Redesigned'));
+import SizeWeightInput from './components/products/SizeWeightInput';
+import NetQuantityInput from './components/products/NetQuantityInput';
+import AdminToastViewport from './components/common/AdminToastViewport';
+import PurchaseOptionsBuilder from './components/products/PurchaseOptionsBuilder';
+import { parseSizeWeight, parseNetQuantity } from './utils/sizeWeightUtils';
 const AttributesMasterPage = lazyWithRetry(() => import('./components/categories/AttributesMasterPage'));
 const MainCategoriesManager = lazyWithRetry(() => import('./components/categories/MainCategoriesManager'));
 const CustomerSearchRequestsPage = lazyWithRetry(() => import('./components/b2b/CustomerSearchRequestsPage'));
@@ -1724,6 +1729,7 @@ const AdminDashboard = () => {
   const [editingShadeProductId, setEditingShadeProductId] = useState(null); // product whose shades panel is open
   const [productShadesLocal, setProductShadesLocal] = useState([]); // working copy of shades for the open product
   const [isSavingShades, setIsSavingShades] = useState(false);
+  const [isSavingEditProduct, setIsSavingEditProduct] = useState(false);
   const [shadesSaveSuccess, setShadesSaveSuccess] = useState(false);
 
   // Shade Pricing & Quantity Tiers Modal State
@@ -1776,7 +1782,11 @@ const AdminDashboard = () => {
       return;
     }
     setEditingShadeProductId(product.id);
-    setProductShadesLocal(Array.isArray(product.shades) ? JSON.parse(JSON.stringify(product.shades)) : []);
+    try {
+      setProductShadesLocal(Array.isArray(product.shades) ? JSON.parse(JSON.stringify(product.shades)) : []);
+    } catch (_) {
+      setProductShadesLocal(Array.isArray(product.shades) ? [...product.shades] : []);
+    }
     setShadesSaveSuccess(false);
   };
 
@@ -2474,7 +2484,31 @@ const AdminDashboard = () => {
       gstPercent: String(initGstPct),
       gstAmount: initMrpNum > 0 ? String(initGstAmt) : '',
       finalMrp: initMrpNum > 0 ? String(initFinalMrp) : '',
-      size: targetProduct.size || '',
+      ...(() => {
+        const parsedSize = parseSizeWeight(
+          targetProduct.size || '',
+          targetProduct.size_value || targetProduct.additionalInfo?.size_value || targetProduct.specifications?.size_value || '',
+          targetProduct.size_unit || targetProduct.additionalInfo?.size_unit || targetProduct.specifications?.size_unit || '',
+          targetProduct.custom_size_unit || targetProduct.additionalInfo?.custom_size_unit || targetProduct.specifications?.custom_size_unit || ''
+        );
+        const rawNetQty = targetProduct.netQty || targetProduct.net_qty || targetProduct.additionalInfo?.net_qty || targetProduct.specifications?.net_quantity || '';
+        const parsedNet = parseNetQuantity(
+          rawNetQty,
+          targetProduct.net_qty_value || targetProduct.additionalInfo?.net_qty_value || targetProduct.specifications?.net_qty_value || '',
+          targetProduct.net_qty_unit || targetProduct.additionalInfo?.net_qty_unit || targetProduct.specifications?.net_qty_unit || '',
+          targetProduct.custom_net_qty_unit || targetProduct.additionalInfo?.custom_net_qty_unit || targetProduct.specifications?.custom_net_qty_unit || ''
+        );
+        return {
+          size: targetProduct.size || parsedSize.size || '',
+          size_value: parsedSize.size_value || '',
+          size_unit: parsedSize.size_unit || '',
+          custom_size_unit: parsedSize.custom_size_unit || '',
+          netQty: rawNetQty || parsedNet.netQty || '',
+          net_qty_value: parsedNet.net_qty_value || '',
+          net_qty_unit: parsedNet.net_qty_unit || '',
+          custom_net_qty_unit: parsedNet.custom_net_qty_unit || ''
+        };
+      })(),
       hexColor: targetProduct.hexColor || '',
       generalPrice: targetProduct.generalPrice || targetProduct.mrp || '',
       salonPrice: targetProduct.salonPrice || targetProduct.mrp || '',
@@ -2483,7 +2517,11 @@ const AdminDashboard = () => {
       image: targetProduct.image || '',
       images: targetProduct.images || (targetProduct.image ? [targetProduct.image] : []),
       shades: existingVariants,
-      quantityTiers: normalizeQuantityTiers(targetProduct.quantityTiers)
+      quantityTiers: normalizeQuantityTiers(targetProduct.quantityTiers),
+      channelVisibility: targetProduct.channelVisibility || targetProduct.channel_visibility || 'both',
+      purchaseOptions: Array.isArray(targetProduct.purchaseOptions)
+        ? targetProduct.purchaseOptions
+        : (Array.isArray(targetProduct.purchase_options) ? targetProduct.purchase_options : [])
     });
     setEditBarcodeStatus({
       isChecking: false,
@@ -2499,7 +2537,7 @@ const AdminDashboard = () => {
 
   const handleSaveEditProduct = async (e) => {
     e.preventDefault();
-    if (!editingProductData || !editingProductData.id) return;
+    if (!editingProductData || !editingProductData.id || isSavingEditProduct) return;
 
     const barcodeVal = (editingProductData.barcode || '').trim();
     if (barcodeVal) {
@@ -2543,6 +2581,7 @@ const AdminDashboard = () => {
     const beauticianPriceNum = editingProductData.beauticianPrice ? Number(editingProductData.beauticianPrice) : mrpNum;
 
     try {
+      setIsSavingEditProduct(true);
       await updateProduct(editingProductData.id, {
         name: editingProductData.name,
         category: editingProductData.category,
@@ -2556,6 +2595,14 @@ const AdminDashboard = () => {
         gstAmount: editingProductData.gstAmount !== '' ? Number(editingProductData.gstAmount) : Number((mrpNum - (mrpNum / (1 + Number(editingProductData.gstPercent || 18) / 100))).toFixed(2)),
         finalMrp: editingProductData.finalMrp !== '' ? Number(editingProductData.finalMrp) : mrpNum,
         size: editingProductData.size || '',
+        size_value: editingProductData.size_value || '',
+        size_unit: editingProductData.size_unit || '',
+        custom_size_unit: editingProductData.custom_size_unit || '',
+        netQty: editingProductData.netQty || '',
+        net_qty: editingProductData.netQty || '',
+        net_qty_value: editingProductData.net_qty_value || '',
+        net_qty_unit: editingProductData.net_qty_unit || '',
+        custom_net_qty_unit: editingProductData.custom_net_qty_unit || '',
         hexColor: editingProductData.hexColor || '',
         generalPrice: generalPriceNum,
         salonPrice: salonPriceNum,
@@ -2564,6 +2611,14 @@ const AdminDashboard = () => {
         image: editingProductData.image,
         images: editingProductData.images || (editingProductData.image ? [editingProductData.image] : []),
         shades: editingProductData.shades || [],
+        channelVisibility: editingProductData.channelVisibility || 'both',
+        channel_visibility: editingProductData.channelVisibility || 'both',
+        b2bEnabled: editingProductData.channelVisibility !== 'b2c',
+        b2b_enabled: editingProductData.channelVisibility !== 'b2c',
+        b2cEnabled: editingProductData.channelVisibility !== 'b2b',
+        b2c_enabled: editingProductData.channelVisibility !== 'b2b',
+        purchaseOptions: Array.isArray(editingProductData.purchaseOptions) ? editingProductData.purchaseOptions : [],
+        purchase_options: Array.isArray(editingProductData.purchaseOptions) ? editingProductData.purchaseOptions : [],
         discountPercentages: {
           general: Number(editProductDiscounts.general) || 0,
           salon: Number(editProductDiscounts.salon) || 0,
@@ -2588,6 +2643,8 @@ const AdminDashboard = () => {
     } catch (err) {
       console.error('Error saving edited product:', err);
       alert('Failed to update product: ' + (err.message || 'Unknown error'));
+    } finally {
+      setIsSavingEditProduct(false);
     }
   };
 
@@ -2895,6 +2952,9 @@ const AdminDashboard = () => {
     return clean.length >= 4 && !/\s/.test(clean) && (/^\d{4,48}$/.test(clean) || /^[A-Za-z0-9_-]{4,48}$/.test(clean));
   };
 
+  // Stable catalog position map: prevents edited products from jumping position on save
+  const stableCatalogOrderRef = useRef(new Map());
+
   const filteredProducts = useMemo(() => {
     const rawList = catalogViewMode === 'variants'
       ? flattenProductsToIndividualVariants(products)
@@ -2919,10 +2979,7 @@ const AdminDashboard = () => {
       return matchesSearch && matchesBrand && matchesCategory;
     });
 
-    // 2. Canonical Brand-Wise Alphabetical Sorting (Mandatory Requirement)
-    // Primary: Brand Name A–Z (Unbranded at the very end)
-    // Secondary: Product Name A–Z
-    // Tertiary: Stable product identifier (ID or SKU)
+    // 2. Canonical Brand-Wise Alphabetical Sorting with Stable Edit Placement
     const brandsMap = new Map();
     (brands || []).forEach(b => {
       if (b && b.id) brandsMap.set(b.id, (b.name || '').trim());
@@ -2942,15 +2999,26 @@ const AdminDashboard = () => {
       return '';
     };
 
-    return matched.sort((a, b) => {
-      // 0. Primary Sort: Display sequence / Priority order assigned by Admin (preserve 0 as valid order)
+    const getStableKey = (item) => String(item.parentProduct?.id || item.id || item._id || item.sku || '');
+
+    const sorted = matched.sort((a, b) => {
+      // 0. Primary Sort: Explicit Display sequence / Priority order assigned by Admin
       const getOrderVal = (item) => {
         const raw = item.display_order ?? item.sort_order ?? item.priority;
-        return raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : 99999;
+        return raw !== null && raw !== undefined && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : 0;
       };
       const orderA = getOrderVal(a);
       const orderB = getOrderVal(b);
       if (orderA !== orderB) return orderA - orderB;
+
+      // 1. Preserve existing row placement for already-loaded products when edited
+      const keyA = getStableKey(a);
+      const keyB = getStableKey(b);
+      const posMap = stableCatalogOrderRef.current;
+      if (posMap.has(keyA) && posMap.has(keyB)) {
+        const posDiff = posMap.get(keyA) - posMap.get(keyB);
+        if (posDiff !== 0) return posDiff;
+      }
 
       const brandA = getCanonicalBrand(a);
       const brandB = getCanonicalBrand(b);
@@ -2976,6 +3044,18 @@ const AdminDashboard = () => {
       const idB = String(b.id || b._id || b.sku || b.barcode || '');
       return idA.localeCompare(idB, undefined, { numeric: true });
     });
+
+    // Record positions for unfiltered catalog so subsequent edits stay in the exact same row
+    if (!term && productBrandFilter === 'all' && productCategoryFilter === 'all') {
+      const nextMap = new Map();
+      sorted.forEach((item, idx) => {
+        const k = getStableKey(item);
+        if (k && !nextMap.has(k)) nextMap.set(k, idx);
+      });
+      stableCatalogOrderRef.current = nextMap;
+    }
+
+    return sorted;
   }, [products, catalogViewMode, productSearch, productBrandFilter, productCategoryFilter, brands]);
 
   const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / productRecordsPerPage));
@@ -3097,7 +3177,7 @@ const AdminDashboard = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. EMP001, staff@clobeau.com, or mobile"
+                  placeholder="e.g. EMP001, staff@salbeau.com, or mobile"
                   value={staffLoginCredentials.identifier}
                   onChange={(e) => setStaffLoginCredentials({ ...staffLoginCredentials, identifier: e.target.value })}
                   className="w-full p-3 rounded-xl border border-purple-100 outline-none focus:border-purple-600 bg-white font-medium shadow-2xs text-gray-900 text-xs"
@@ -3210,7 +3290,7 @@ const AdminDashboard = () => {
               <input
                 type="email"
                 required
-                placeholder="admin@clobeau.com"
+                placeholder="admin@salbeau.com"
                 value={loginCredentials.email}
                 onChange={(e) => setLoginCredentials({ ...loginCredentials, email: e.target.value })}
                 className="w-full p-3 rounded-xl border border-pink-100/90 outline-none focus:border-[#D81B60] bg-white font-medium shadow-2xs text-gray-900 text-xs"
@@ -3785,7 +3865,7 @@ const AdminDashboard = () => {
                                   <img
                                     src={order.avatar}
                                     alt={order.userName}
-                                    onError={(e) => { e.target.style.display = 'none'; }}
+                                    onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => { e.target.style.display = 'none'; }}
                                     className="w-10 h-10 rounded-full object-cover border border-gray-100 shadow-2xs"
                                   />
                                 ) : (
@@ -4538,8 +4618,8 @@ const AdminDashboard = () => {
 
               {/* Product Not Found Modal (legacy fallback — superseded by BarcodeSearchResultModal) */}
               {productNotFoundModal.isOpen && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-                  <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-md p-6 space-y-4 animate-scale-in text-center">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl w-full max-w-md p-6 space-y-4 text-center">
                     <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center mx-auto shadow-2xs">
                       <ScanBarcode size={28} />
                     </div>
@@ -5279,8 +5359,8 @@ const AdminDashboard = () => {
                 const initial = (selectedUserDetails.name || 'U').trim().charAt(0).toUpperCase();
 
                 return (
-                  <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-                    <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-scale-up">
+                  <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white rounded-none border-l border-pink-100 shadow-2xl sm:max-w-lg w-full h-full overflow-y-auto ">
                       {/* Modal Header */}
                       <div className="p-6 bg-gradient-to-r from-white via-white to-white border-b border-pink-100 flex items-start justify-between">
                         <div className="flex items-center gap-4">
@@ -6651,8 +6731,8 @@ const AdminDashboard = () => {
 
           {/* Add Category Popup Modal */}
           {isAddCategoryModalOpen && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
                 {/* Modal Header */}
                 <div className="flex items-center justify-between pb-4 mb-5 border-b border-pink-100/70">
                   <div className="flex items-center gap-2.5">
@@ -6731,8 +6811,8 @@ const AdminDashboard = () => {
 
           {/* Edit Category Popup Modal */}
           {isEditCategoryModalOpen && editingCategory && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
                 {/* Modal Header */}
                 <div className="flex items-center justify-between pb-4 mb-5 border-b border-pink-100/70">
                   <div className="flex items-center gap-2.5">
@@ -6811,8 +6891,8 @@ const AdminDashboard = () => {
 
           {/* Complete Database Purge Confirmation Modal */}
           {showPurgeConfirmModal && (
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-rose-200 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in">
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-rose-200 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-rose-100">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold shrink-0">
@@ -6881,8 +6961,8 @@ const AdminDashboard = () => {
 
           {/* Delete Category Confirmation Modal */}
           {isDeleteCategoryModalOpen && categoryToDelete && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
                 {/* Modal Header */}
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100/70">
                   <div className="flex items-center gap-3">
@@ -6982,8 +7062,8 @@ const AdminDashboard = () => {
 
           {/* Add Home Banner Popup Modal */}
           {isAddBannerModalOpen && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in h-full overflow-y-auto">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100/70">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-white text-[#D81B60] flex items-center justify-center font-bold shadow-2xs">
@@ -7176,8 +7256,8 @@ const AdminDashboard = () => {
 
           {/* Edit Home Banner Popup Modal */}
           {isEditBannerModalOpen && editingBanner && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in h-full overflow-y-auto">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100/70">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-white text-[#D81B60] flex items-center justify-center font-bold shadow-2xs">
@@ -7369,8 +7449,8 @@ const AdminDashboard = () => {
 
           {/* Delete Home Banner Confirmation Modal */}
           {isDeleteBannerModalOpen && bannerToDelete && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in text-center">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in text-center">
                 <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold mx-auto mb-3 shadow-2xs border border-rose-100">
                   <Trash2 size={22} />
                 </div>
@@ -7422,8 +7502,8 @@ const AdminDashboard = () => {
             </div>
           )}
           {isLogoutModalOpen && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-sm p-6 relative overflow-hidden animate-fade-in text-center">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-sm p-6 relative overflow-hidden animate-fade-in text-center">
                 <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold mx-auto mb-3 shadow-2xs border border-rose-100">
                   <LogOut size={22} />
                 </div>
@@ -7467,8 +7547,8 @@ const AdminDashboard = () => {
 
           {/* Store Rejection Modal */}
           {isRejectionModalOpen && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100/70">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs border border-rose-100">
@@ -7544,8 +7624,8 @@ const AdminDashboard = () => {
 
           {/* Order Acceptance Confirmation Modal (Phase 7: Manual product availability check without inventory constraints) */}
           {isAcceptanceModalOpen && acceptanceTargetOrder && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white rounded-none border-l border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in h-full overflow-y-auto">
                 {/* Modal Header */}
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100">
                   <div className="flex items-center gap-3">
@@ -7683,8 +7763,8 @@ const AdminDashboard = () => {
 
           {/* View Invoice Modal */}
           {isInvoiceModalOpen && selectedInvoiceOrder && (
-            <div className="receipt-print-overlay fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-              <div className="receipt-print-overlay bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-2xl p-5 sm:p-6 relative overflow-hidden animate-fade-in max-h-[90vh] overflow-y-auto">
+            <div className="receipt-print-overlay fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="receipt-print-overlay bg-white rounded-none border-l border-pink-100/90 shadow-2xl w-full sm:max-w-lg p-5 sm:p-6 relative overflow-hidden animate-fade-in h-full overflow-y-auto">
                 <div className="print:hidden">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100">
                   <div className="flex items-center gap-2">
@@ -7693,7 +7773,7 @@ const AdminDashboard = () => {
                     </div>
                     <div>
                       <h2 style={{ fontFamily: "'Great Vibes', cursive" }} className="text-2xl text-[#D81B60] font-normal leading-none">
-                        Salbeau Executive Receipt
+                        Salbeau Receipt
                       </h2>
                       <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">
                         Official Tax Invoice • {selectedInvoiceOrder.id}
@@ -7711,7 +7791,12 @@ const AdminDashboard = () => {
                 <div className="bg-white p-4 rounded-2xl border border-pink-100/70 mb-4 text-xs space-y-2">
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Customer Name:</span>
-                    <span className="font-extrabold text-gray-900">{selectedInvoiceOrder.userName} ({selectedInvoiceOrder.userRole})</span>
+                    <span className="font-extrabold text-gray-900">
+                      {selectedInvoiceOrder.userName}
+                      {selectedInvoiceOrder.userRole && !String(selectedInvoiceOrder.userRole).toLowerCase().includes('general')
+                        ? ` (${selectedInvoiceOrder.userRole})`
+                        : ''}
+                    </span>
                   </div>
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-0.5 sm:gap-2">
                     <span className="text-gray-500 font-semibold">Contact Phone:</span>
@@ -7772,15 +7857,43 @@ const AdminDashboard = () => {
                           if (itemStatus === 'rejected') itemBadgeColor = 'bg-rose-50 text-rose-700 border-rose-200';
                           if (itemStatus === 'cancelled') itemBadgeColor = 'bg-gray-100 text-gray-500 border-gray-200';
 
+                          const catalogProd = (products || []).find(p =>
+                            (item.productId && p.id === item.productId) ||
+                            (item.product_id && p.id === item.product_id) ||
+                            (item.id && p.id === item.id) ||
+                            (item.sku && p.sku === item.sku)
+                          );
+                          const itemName = item.product?.name || item.productName || item.name || item.product_name || item.title || catalogProd?.name || 'Cosmetics Item';
+                          const rawShade = item.shadeName || item.shade_name || item.variantName || item.selectedShade || (typeof item.shade === 'string' ? item.shade : item.shade?.name) || '';
+                          const shadeLabel = rawShade && !['default', 'default shade', 'standard', 'n/a', 'non-shade'].includes(String(rawShade).trim().toLowerCase()) ? rawShade : '';
+                          const itemSku = item.sku || item.product?.sku || catalogProd?.sku || '';
+                          const itemDesc = item.description || item.product?.description || catalogProd?.description || '';
+                          const qty = Number(item.quantity ?? item.qty ?? 1) || 1;
+                          let unitPrice = Number(
+                            item.unitPrice ?? item.unit_price ?? item.price ?? item.rolePrice ?? item.salePrice ?? item.mrp ??
+                            item.product?.generalPrice ?? item.product?.mrp ?? catalogProd?.generalPrice ?? catalogProd?.mrp ?? 0
+                          );
+                          if (!Number.isFinite(unitPrice) || (unitPrice <= 0 && (selectedInvoiceOrder.items?.length === 1) && Number(selectedInvoiceOrder.totalAmount) > 0)) {
+                            unitPrice = (selectedInvoiceOrder.items?.length === 1 && Number(selectedInvoiceOrder.totalAmount) > 0)
+                              ? Math.round(Number(selectedInvoiceOrder.totalAmount) / qty)
+                              : 0;
+                          }
+                          const lineTotal = Number.isFinite(Number(item.lineTotal)) ? Number(item.lineTotal) : (qty * unitPrice);
+
                           return (
                             <tr key={idx} className="hover:bg-gray-50/50">
                               <td className="px-2.5 py-2.5 font-bold text-gray-900">
-                                {item.product?.name || 'Cosmetics Item'}
-                                {(item.shadeName || item.variantName || item.selectedShade || item.sku || item.product?.sku) && (
+                                {itemName}
+                                {(shadeLabel || itemSku) && (
                                   <div className="text-[10px] text-gray-500 font-medium mt-0.5">
-                                    {item.shadeName || item.variantName || item.selectedShade ? `Shade: ${item.shadeName || item.variantName || item.selectedShade}` : ''}
-                                    {(item.shadeName || item.variantName || item.selectedShade) && (item.sku || item.product?.sku) ? ' • ' : ''}
-                                    {(item.sku || item.product?.sku) ? `SKU: ${item.sku || item.product?.sku}` : ''}
+                                    {shadeLabel ? `Shade: ${shadeLabel}` : ''}
+                                    {shadeLabel && itemSku ? ' • ' : ''}
+                                    {itemSku ? `SKU: ${itemSku}` : ''}
+                                  </div>
+                                )}
+                                {itemDesc && (
+                                  <div className="text-[10px] text-gray-500 font-normal mt-0.5 line-clamp-2">
+                                    {itemDesc}
                                   </div>
                                 )}
                                 {item.rejectionReason && (
@@ -7813,9 +7926,9 @@ const AdminDashboard = () => {
                                   <option value="cancelled">Cancelled by Customer</option>
                                 </select>
                               </td>
-                              <td className="px-2 py-2.5 text-center font-bold text-gray-700 whitespace-nowrap">{item.quantity}</td>
-                              <td className="px-2 py-2.5 text-right font-medium text-gray-700 whitespace-nowrap">₹{item.unitPrice}</td>
-                              <td className="px-2.5 py-2.5 text-right font-extrabold text-[#D81B60] whitespace-nowrap">₹{item.quantity * item.unitPrice}</td>
+                              <td className="px-2 py-2.5 text-center font-bold text-gray-700 whitespace-nowrap">{qty}</td>
+                              <td className="px-2 py-2.5 text-right font-medium text-gray-700 whitespace-nowrap">₹{unitPrice}</td>
+                              <td className="px-2.5 py-2.5 text-right font-extrabold text-[#D81B60] whitespace-nowrap">₹{lineTotal}</td>
                             </tr>
                           );
                         })
@@ -8069,10 +8182,9 @@ const AdminDashboard = () => {
     <div class="receipt-section">
       <div class="meta-row"><span class="meta-label">Order ID</span><span class="meta-val">${selectedInvoiceOrder.id || 'N/A'}</span></div>
       <div class="meta-row"><span class="meta-label">Date</span><span class="meta-val">${selectedInvoiceOrder.placedAt || 'N/A'}</span></div>
-      <div class="meta-row"><span class="meta-label">Customer</span><span class="meta-val">${selectedInvoiceOrder.userName || ''} (${selectedInvoiceOrder.userRole || 'General'})</span></div>
+      <div class="meta-row"><span class="meta-label">Customer</span><span class="meta-val">${selectedInvoiceOrder.userName || 'Customer'}</span></div>
       <div class="meta-row"><span class="meta-label">Phone</span><span class="meta-val">${selectedInvoiceOrder.phone || 'N/A'}</span></div>
       <div class="meta-row"><span class="meta-label">Order Type</span><span class="meta-val">${selectedInvoiceOrder.deliveryType === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span></div>
-      <div class="meta-row"><span class="meta-label">Payment</span><span class="pay-badge">${selectedInvoiceOrder.paymentStatus || selectedInvoiceOrder.internalStatus || 'COD'}</span></div>
       ${selectedInvoiceOrder.deliveryType === 'delivery' && selectedInvoiceOrder.deliveryAddress
         ? `<div class="address-box"><strong>Delivery Address:</strong> ${selectedInvoiceOrder.deliveryAddress}</div>`
         : ''}
@@ -8080,23 +8192,42 @@ const AdminDashboard = () => {
 
     <div class="items-bar">
       <span>Item / Shade</span>
-      <span>Amount</span>
+      <span>Qty &amp; Cost</span>
     </div>
 
     <div>
       ${selectedInvoiceOrder.items && selectedInvoiceOrder.items.length > 0
         ? selectedInvoiceOrder.items.map((item, idx) => {
-            const shade = item.shadeName || item.variantName || item.selectedShade;
-            const sku = item.sku || item.product?.sku;
-            const qty = Number(item.quantity) || 1;
-            const price = Number(item.unitPrice) || 0;
+            const catalogProd = (products || []).find(p =>
+              (item.productId && p.id === item.productId) ||
+              (item.product_id && p.id === item.product_id) ||
+              (item.id && p.id === item.id) ||
+              (item.sku && p.sku === item.sku)
+            );
+            const itemName = item.product?.name || item.productName || item.name || item.product_name || item.title || catalogProd?.name || 'Cosmetics Item';
+            const rawShade = item.shadeName || item.shade_name || item.variantName || item.selectedShade || (typeof item.shade === 'string' ? item.shade : item.shade?.name) || '';
+            const shade = rawShade && !['default', 'default shade', 'standard', 'n/a', 'non-shade'].includes(String(rawShade).trim().toLowerCase()) ? rawShade : '';
+            const itemDesc = item.description || item.product?.description || catalogProd?.description || '';
+            const sku = item.sku || item.product?.sku || catalogProd?.sku || '';
+            const qty = Number(item.quantity ?? item.qty ?? 1) || 1;
+            let price = Number(
+              item.unitPrice ?? item.unit_price ?? item.price ?? item.rolePrice ?? item.salePrice ?? item.mrp ??
+              item.product?.generalPrice ?? item.product?.mrp ?? catalogProd?.generalPrice ?? catalogProd?.mrp ?? 0
+            );
+            if (!Number.isFinite(price) || (price <= 0 && selectedInvoiceOrder.items.length === 1 && Number(selectedInvoiceOrder.totalAmount) > 0)) {
+              price = (selectedInvoiceOrder.items.length === 1 && Number(selectedInvoiceOrder.totalAmount) > 0)
+                ? Math.round(Number(selectedInvoiceOrder.totalAmount) / qty)
+                : 0;
+            }
+            const total = Number.isFinite(Number(item.lineTotal)) ? Number(item.lineTotal) : (qty * price);
             return `
               <div class="item-row">
-                <div class="item-name">${idx + 1}. ${item.product?.name || 'Cosmetics Item'}</div>
+                <div class="item-name">${idx + 1}. ${itemName}</div>
                 ${(shade || sku) ? `<div class="item-sub">${shade ? `Shade: ${shade}` : ''}${shade && sku ? ' • ' : ''}${sku ? `SKU: ${sku}` : ''}</div>` : ''}
+                ${itemDesc ? `<div class="item-sub" style="color:#4B5563;">${itemDesc}</div>` : ''}
                 <div class="item-price-row">
-                  <span>${qty} × ₹${price}</span>
-                  <span class="item-total">₹${qty * price}</span>
+                  <span>Qty: ${qty} × ₹${price}</span>
+                  <span class="item-total">₹${total}</span>
                 </div>
               </div>
             `;
@@ -8105,7 +8236,7 @@ const AdminDashboard = () => {
           <div class="item-row">
             <div class="item-name">1. ${selectedInvoiceOrder.itemDescription || 'Cosmetics Package'}</div>
             <div class="item-price-row">
-              <span>1 × ₹${selectedInvoiceOrder.totalAmount}</span>
+              <span>Qty: 1 × ₹${selectedInvoiceOrder.totalAmount}</span>
               <span class="item-total">₹${selectedInvoiceOrder.totalAmount}</span>
             </div>
           </div>
@@ -8117,7 +8248,7 @@ const AdminDashboard = () => {
       <div class="meta-row"><span class="meta-label">GST / Tax (Included)</span><span class="meta-val">₹0.00</span></div>
       <div class="meta-row" style="margin-bottom:0;"><span class="meta-label">Delivery / Handling</span><span class="meta-val" style="color:#059669;">FREE</span></div>
       <div class="total-grand">
-        <span>TOTAL PAYABLE</span>
+        <span>ORDER TOTAL</span>
         <span>₹${selectedInvoiceOrder.totalAmount}</span>
       </div>
     </div>
@@ -8170,7 +8301,7 @@ const AdminDashboard = () => {
                     </div>
                     <div className="flex justify-between">
                       <span>Customer:</span>
-                      <span className="font-bold text-right">{selectedInvoiceOrder.userName} ({selectedInvoiceOrder.userRole})</span>
+                      <span className="font-bold text-right">{selectedInvoiceOrder.userName || 'Customer'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Phone:</span>
@@ -8179,10 +8310,6 @@ const AdminDashboard = () => {
                     <div className="flex justify-between">
                       <span>Type:</span>
                       <span>{selectedInvoiceOrder.deliveryType === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Payment:</span>
-                      <span className="uppercase">{selectedInvoiceOrder.paymentStatus || selectedInvoiceOrder.internalStatus || 'COD'}</span>
                     </div>
                     {selectedInvoiceOrder.deliveryType === 'delivery' && selectedInvoiceOrder.deliveryAddress && (
                       <div className="pt-1">
@@ -8194,27 +8321,48 @@ const AdminDashboard = () => {
 
                   <div className="text-[10px] font-bold flex justify-between pb-1 mb-1 border-b border-black">
                     <span>ITEM / SHADE</span>
-                    <span>AMOUNT</span>
+                    <span>QTY &amp; COST</span>
                   </div>
 
                   <div className="space-y-1.5 pb-2 mb-2 border-b border-dashed border-black text-[10px]">
                     {selectedInvoiceOrder.items && selectedInvoiceOrder.items.length > 0 ? (
                       selectedInvoiceOrder.items.map((item, idx) => {
-                        const shade = item.shadeName || item.variantName || item.selectedShade;
-                        const sku = item.sku || item.product?.sku;
-                        const qty = Number(item.quantity) || 1;
-                        const price = Number(item.unitPrice) || 0;
+                        const catalogProd = (products || []).find(p =>
+                          (item.productId && p.id === item.productId) ||
+                          (item.product_id && p.id === item.product_id) ||
+                          (item.id && p.id === item.id) ||
+                          (item.sku && p.sku === item.sku)
+                        );
+                        const itemName = item.product?.name || item.productName || item.name || item.product_name || item.title || catalogProd?.name || 'Cosmetics Item';
+                        const rawShade = item.shadeName || item.shade_name || item.variantName || item.selectedShade || (typeof item.shade === 'string' ? item.shade : item.shade?.name) || '';
+                        const shade = rawShade && !['default', 'default shade', 'standard', 'n/a', 'non-shade'].includes(String(rawShade).trim().toLowerCase()) ? rawShade : '';
+                        const itemDesc = item.description || item.product?.description || catalogProd?.description || '';
+                        const sku = item.sku || item.product?.sku || catalogProd?.sku || '';
+                        const qty = Number(item.quantity ?? item.qty ?? 1) || 1;
+                        let price = Number(
+                          item.unitPrice ?? item.unit_price ?? item.price ?? item.rolePrice ?? item.salePrice ?? item.mrp ??
+                          item.product?.generalPrice ?? item.product?.mrp ?? catalogProd?.generalPrice ?? catalogProd?.mrp ?? 0
+                        );
+                        if (!Number.isFinite(price) || (price <= 0 && selectedInvoiceOrder.items.length === 1 && Number(selectedInvoiceOrder.totalAmount) > 0)) {
+                          price = (selectedInvoiceOrder.items.length === 1 && Number(selectedInvoiceOrder.totalAmount) > 0)
+                            ? Math.round(Number(selectedInvoiceOrder.totalAmount) / qty)
+                            : 0;
+                        }
+                        const total = Number.isFinite(Number(item.lineTotal)) ? Number(item.lineTotal) : (qty * price);
                         return (
                           <div key={idx} className="leading-tight">
-                            <div className="font-bold">{idx + 1}. {item.product?.name || 'Cosmetics Item'}</div>
+                            <div className="font-bold">{idx + 1}. {itemName}</div>
                             {(shade || sku) && (
                               <div className="pl-2 text-[9px]">
                                 {shade ? `Shade: ${shade}` : ''}{shade && sku ? ' | ' : ''}{sku ? `SKU: ${sku}` : ''}
                               </div>
                             )}
+                            {itemDesc && (
+                              <div className="pl-2 text-[9px]">{itemDesc}</div>
+                            )}
                             <div className="flex justify-between pl-2">
-                              <span>{qty} x ₹{price}</span>
-                              <span className="font-bold">₹{qty * price}</span>
+                              <span>Qty: {qty} x ₹{price}</span>
+                              <span className="font-bold">₹{total}</span>
                             </div>
                           </div>
                         );
@@ -8267,9 +8415,9 @@ const AdminDashboard = () => {
                   setEditingProductData(null);
                 }
               }}
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden animate-fade-in"
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-stretch justify-stretch p-0 overflow-hidden animate-fade-in"
             >
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-2xl max-h-[94vh] sm:max-h-[90vh] flex flex-col relative overflow-hidden animate-fade-in">
+              <div className="bg-white rounded-none border-0 shadow-none w-screen h-screen max-w-none max-h-none flex flex-col relative overflow-hidden animate-fade-in">
                 <form onSubmit={handleSaveEditProduct} className="flex flex-col h-full min-h-0 overflow-hidden">
                   {/* Header */}
                   <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-pink-100/80 bg-white/95 backdrop-blur-xs shrink-0 z-10">
@@ -8300,7 +8448,8 @@ const AdminDashboard = () => {
                   </div>
 
                   {/* Body */}
-                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 sm:py-5 space-y-4 text-xs">
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-8 py-5 sm:py-6 text-xs">
+                    <div className="max-w-7xl mx-auto w-full space-y-5">
                                         {/* Dedicated Professional Product & Variant Image Management */}
                     <ProductImageGalleryManager
                       images={editingProductData.images || (editingProductData.image ? [editingProductData.image] : [])}
@@ -8620,16 +8769,44 @@ const AdminDashboard = () => {
                             </div>
                           </div>
 
-                          {/* Volume / Size & Hex Color Code */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-pink-100">
+                          {/* Volume / Size, Net Quantity & Hex Color Code */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-pink-100">
                             <div>
-                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Product Size / Volume</label>
-                              <input
-                                type="text"
-                                placeholder="e.g. 50 ml, 100 g"
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Product Size / Volume & Unit</label>
+                              <SizeWeightInput
+                                id="edit_product_size_weight"
                                 value={editingProductData.size || ''}
-                                onChange={(e) => setEditingProductData(prev => ({ ...prev, size: e.target.value }))}
-                                className="w-full px-2.5 py-2 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none"
+                                sizeValue={editingProductData.size_value || ''}
+                                sizeUnit={editingProductData.size_unit || ''}
+                                customSizeUnit={editingProductData.custom_size_unit || ''}
+                                onChangeStructured={(res) => {
+                                  setEditingProductData(prev => ({
+                                    ...prev,
+                                    size: res.size,
+                                    size_value: res.size_value,
+                                    size_unit: res.size_unit,
+                                    custom_size_unit: res.custom_size_unit
+                                  }));
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-bold text-gray-700 mb-1">Net Quantity</label>
+                              <NetQuantityInput
+                                id="edit_product_net_quantity"
+                                value={editingProductData.netQty || ''}
+                                netQtyValue={editingProductData.net_qty_value || ''}
+                                netQtyUnit={editingProductData.net_qty_unit || ''}
+                                customNetQtyUnit={editingProductData.custom_net_qty_unit || ''}
+                                onChangeStructured={(res) => {
+                                  setEditingProductData(prev => ({
+                                    ...prev,
+                                    netQty: res.netQty,
+                                    net_qty_value: res.net_qty_value,
+                                    net_qty_unit: res.net_qty_unit,
+                                    custom_net_qty_unit: res.custom_net_qty_unit
+                                  }));
+                                }}
                               />
                             </div>
                             <div>
@@ -8656,6 +8833,22 @@ const AdminDashboard = () => {
                             </div>
                           </div>
                         </div>
+                      </div>
+
+                      {/* Automatic Quantity-Based Pricing & Flexible Purchase Options */}
+                      <div className="sm:col-span-2">
+                        <PurchaseOptionsBuilder
+                          channelVisibility={editingProductData.channelVisibility || 'both'}
+                          onChangeChannelVisibility={(val) =>
+                            setEditingProductData(prev => ({ ...prev, channelVisibility: val }))
+                          }
+                          purchaseOptions={editingProductData.purchaseOptions || []}
+                          onChangePurchaseOptions={(opts) =>
+                            setEditingProductData(prev => ({ ...prev, purchaseOptions: opts }))
+                          }
+                          defaultB2cPrice={Number(editingProductData.generalPrice || editingProductData.mrp || 0)}
+                          defaultB2bPrice={Number(editingProductData.salonPrice || editingProductData.generalPrice || editingProductData.mrp || 0)}
+                        />
                       </div>
                     </div>
 
@@ -8719,9 +8912,16 @@ const AdminDashboard = () => {
                         const artistPrice = artistPct > 0 ? Math.max(0, Math.round(baseMrp * (1 - artistPct / 100))) : Number(editingProductData.artistPrice || baseMrp);
                         const beauticianPrice = beauticianPct > 0 ? Math.max(0, Math.round(baseMrp * (1 - beauticianPct / 100))) : Number(editingProductData.beauticianPrice || baseMrp);
 
+                        const resolvedVariantName =
+                          vName ||
+                          (editVariantDraft.hexColor ? getBeautyShadeName(editVariantDraft.hexColor) : '') ||
+                          `Shade ${productVariants.length + 1}`;
+
                         const newVariant = {
                           id: 'var_' + Date.now(),
-                          name: vName || `Variant ${productVariants.length + 1}`,
+                          name: resolvedVariantName,
+                          color_name: resolvedVariantName,
+                          shadeName: resolvedVariantName,
                           attributes: { ...editVariantDraft.attributes },
                           hexColor: editVariantDraft.hexColor || (isColorVariantActive ? '#D81B60' : undefined),
                           mrp: baseMrp,
@@ -9100,6 +9300,7 @@ const AdminDashboard = () => {
                         </div>
                       );
                     })()}
+                    </div>
                   </div>
 
                   {/* Footer */}
@@ -9116,14 +9317,14 @@ const AdminDashboard = () => {
                     </button>
                     <button
                       type="submit"
-                      disabled={editBarcodeStatus.exists || !!editBarcodeStatus.formatError || editBarcodeStatus.isChecking}
-                      className={`px-5 py-2.5 rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-xs transition-all ${editBarcodeStatus.exists || !!editBarcodeStatus.formatError || editBarcodeStatus.isChecking
+                      disabled={isSavingEditProduct || editBarcodeStatus.exists || !!editBarcodeStatus.formatError || editBarcodeStatus.isChecking}
+                      className={`px-5 py-2.5 rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-xs transition-all ${isSavingEditProduct || editBarcodeStatus.exists || !!editBarcodeStatus.formatError || editBarcodeStatus.isChecking
                           ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
                           : 'bg-[#D81B60] hover:bg-[#b83760] text-white cursor-pointer active:scale-[0.98]'
                         }`}
                     >
-                      <Save size={14} />
-                      <span>Save Changes</span>
+                      {isSavingEditProduct ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      <span>{isSavingEditProduct ? 'Saving...' : 'Save Changes'}</span>
                     </button>
                   </div>
                 </form>
@@ -9163,8 +9364,8 @@ const AdminDashboard = () => {
               : productToDelete.name;
 
             return (
-              <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-                <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-scale-up">
+              <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl w-full max-w-md p-6 relative overflow-hidden ">
                   {/* Modal Header */}
                   <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-pink-100/70">
                     <div className="flex items-center gap-2.5">
@@ -9200,7 +9401,7 @@ const AdminDashboard = () => {
                         src={targetImage}
                         alt={targetName}
                         className="w-full h-full object-cover"
-                        onError={(e) => {
+                        onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                           e.target.style.display = 'none';
                         }}
                       />
@@ -9339,6 +9540,7 @@ const AdminDashboard = () => {
         </React.Suspense>
 
         {/* Floating Success Toast for Status Updates */}
+        <AdminToastViewport />
         {dashboardToast && (
           <div className={`fixed bottom-6 right-6 z-50 animate-fade-in bg-gray-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-xl border ${
             typeof dashboardToast === 'object' && dashboardToast?.type === 'error'

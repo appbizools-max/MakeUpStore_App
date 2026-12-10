@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -46,6 +46,13 @@ export default function ApprovalCenterPage({ onNavigate }) {
   const [rejectionModalOp, setRejectionModalOp] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [previewImageModal, setPreviewImageModal] = useState(null);
+
+  useEffect(() => {
+    if (typeof refreshEmployeeOperations === 'function') {
+      refreshEmployeeOperations();
+    }
+  }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -63,34 +70,83 @@ export default function ApprovalCenterPage({ onNavigate }) {
     return Array.isArray(raw) ? raw : [raw];
   };
 
+  const resolveProductImage = (p, sh = null) => {
+    if (sh?.image) return sh.image;
+    if (Array.isArray(sh?.images) && sh.images[0]) return sh.images[0];
+    if (p?.imageUrl) return p.imageUrl;
+    if (p?.image) return p.image;
+    if (p?.productImageUrl) return p.productImageUrl;
+    if (Array.isArray(p?.images) && p.images[0]) return p.images[0];
+    if (Array.isArray(p?.shades)) {
+      const shadeWithImg = p.shades.find(s => s?.image || (Array.isArray(s?.images) && s.images[0]));
+      if (shadeWithImg) return shadeWithImg.image || shadeWithImg.images[0];
+    }
+    return '';
+  };
+
+  const collectProductImages = (p) => {
+    const urls = [];
+    const pushUrl = (u) => {
+      if (u && typeof u === 'string' && !urls.includes(u)) urls.push(u);
+    };
+    pushUrl(p?.imageUrl);
+    pushUrl(p?.image);
+    pushUrl(p?.productImageUrl);
+    if (Array.isArray(p?.images)) p.images.forEach(pushUrl);
+    if (Array.isArray(p?.shades)) {
+      p.shades.forEach(sh => {
+        pushUrl(sh?.image);
+        if (Array.isArray(sh?.images)) sh.images.forEach(pushUrl);
+      });
+    }
+    return urls;
+  };
+
+  const calcDiscPct = (mrpVal, priceVal) => {
+    const m = Number(mrpVal || 0);
+    const pr = Number(priceVal || 0);
+    if (m <= 0 || pr <= 0 || pr >= m) return 0;
+    return Math.round(((m - pr) / m) * 100);
+  };
+
   const buildExcelRowsForOperations = (opsList) => {
     const excelRows = [];
     opsList.forEach((op) => {
       const items = extractProductVerificationList(op);
       items.forEach((p) => {
         const shades = Array.isArray(p.shades) && p.shades.length > 0 ? p.shades : [null];
+        const discounts = p.discountPercentages || p.quantityTiers?.roleDiscounts || {};
         shades.forEach((sh) => {
+          const primaryImg = resolveProductImage(p, sh);
+          const mrpVal = Number(sh?.mrp ?? p.mrp ?? 0);
+          const genPrice = Number(sh?.generalPrice ?? p.generalPrice ?? p.general_price ?? mrpVal);
+          const salonPrice = Number(sh?.salonPrice ?? p.salonPrice ?? p.salon_price ?? mrpVal);
+          const artistPrice = Number(sh?.artistPrice ?? p.artistPrice ?? p.artist_price ?? mrpVal);
+          const beauticianPrice = Number(sh?.beauticianPrice ?? p.beauticianPrice ?? p.beautician_price ?? mrpVal);
+
           excelRows.push({
-            'Operation ID': op.id,
-            'Approval Status': (op.status || 'pending').toUpperCase(),
-            'Submitted By': op.employee_name || 'Staff Member',
-            'Submitted At': op.created_at ? new Date(op.created_at).toLocaleString('en-IN') : '',
-            'Product Name': p.name || op.record_title || '',
-            'Brand': p.brandName || p.brand_name || p.brand || '',
-            'Category': p.category || '',
-            'Subcategory': p.subcategory || '',
-            'Parent SKU': p.sku || p.parentSku || '',
-            'Variant / Shade': sh ? (sh.name || '') : 'Standard',
-            'Variant SKU': sh ? (sh.sku || '') : (p.sku || ''),
-            'Barcode': sh ? (sh.barcode || p.barcode || '') : (p.barcode || ''),
-            'MRP (₹)': Number(sh?.mrp ?? p.mrp ?? 0),
-            'General Price (₹)': Number(sh?.generalPrice ?? p.generalPrice ?? p.general_price ?? 0),
-            'Salon Price (₹)': Number(sh?.salonPrice ?? p.salonPrice ?? p.salon_price ?? 0),
-            'Artist Price (₹)': Number(sh?.artistPrice ?? p.artistPrice ?? p.artist_price ?? 0),
-            'Beautician Price (₹)': Number(sh?.beauticianPrice ?? p.beauticianPrice ?? p.beautician_price ?? 0),
-            'Size / Weight': p.size || p.netQty || '',
-            'Catalog Status': p.status || 'draft',
-            'Image URL': sh?.image || p.imageUrl || p.image || ''
+            'BARCODE': sh ? (sh.barcode || p.barcode || '') : (p.barcode || ''),
+            'BRAND': p.brandName || p.brand_name || p.brand || '',
+            'IMAGE': primaryImg,
+            'SKU_NUMBER': sh ? (sh.sku || p.sku || p.parentSku || '') : (p.sku || p.parentSku || ''),
+            'PRODUCT_NAME': p.name || op.record_title || '',
+            'CATEGORY': p.category || '',
+            'SUBCATEGORY': p.subcategory || '',
+            'SHADE_NAME': sh ? (sh.name || '') : (p.shadeName || ''),
+            'HEX & SWATCH': sh?.hexColor || sh?.hex || p.hexColor || '',
+            'SIZE_OR_WEIGHT': sh?.size || p.size || p.netQty || '',
+            'MRP': mrpVal,
+            'GENERAL_DISCOUNT_%': Number(discounts.general ?? p.generalDiscount ?? calcDiscPct(mrpVal, genPrice)),
+            'GENERAL_USER_PRICE': genPrice,
+            'SALON_DISCOUNT_%': Number(discounts.salon ?? p.salonDiscount ?? calcDiscPct(mrpVal, salonPrice)),
+            'SALON_PRICE': salonPrice,
+            'MAKEUP_ARTIST_DISCOUNT_%': Number(discounts.artist ?? p.artistDiscount ?? calcDiscPct(mrpVal, artistPrice)),
+            'MAKEUP_ARTIST_PRICE': artistPrice,
+            'BEAUTICIAN_DISCOUNT_%': Number(discounts.beautician ?? p.beauticianDiscount ?? calcDiscPct(mrpVal, beauticianPrice)),
+            'BEAUTICIAN_PRICE': beauticianPrice,
+            'GST_%': Number(p.gstPercent ?? p.gst ?? 18),
+            'PRODUCT_ACTIVE': p.enabled !== false ? 'TRUE' : 'FALSE',
+            'STATUS': p.status || 'draft'
           });
         });
       });
@@ -106,6 +162,10 @@ export default function ApprovalCenterPage({ onNavigate }) {
     }
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
+    const keys = Object.keys(rows[0] || {});
+    ws['!cols'] = keys.map(k => ({
+      wch: Math.min(48, Math.max(k.length + 3, ...rows.slice(0, 50).map(r => String(r[k] ?? '').length + 2)))
+    }));
     XLSX.utils.book_append_sheet(wb, ws, 'Physical Verification');
     const stamp = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `${filenamePrefix}_${stamp}.xlsx`);
@@ -590,58 +650,118 @@ export default function ApprovalCenterPage({ onNavigate }) {
                               <span>Download Excel for Physical Check</span>
                             </button>
                           </div>
-                          <div className="overflow-x-auto max-h-72">
+                          <div className="overflow-x-auto max-h-96">
                             <table className="w-full text-left text-[11px]">
-                              <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-100 sticky top-0">
+                              <thead className="bg-gray-50 text-gray-600 uppercase font-black text-[10px] border-b border-gray-100 sticky top-0">
                                 <tr>
-                                  <th className="px-3 py-2">Product</th>
-                                  <th className="px-3 py-2">Brand / Category</th>
-                                  <th className="px-3 py-2">SKU / Barcode</th>
-                                  <th className="px-3 py-2">Variants</th>
-                                  <th className="px-3 py-2">MRP</th>
-                                  <th className="px-3 py-2">General / Salon / Artist / Beautician</th>
+                                  <th className="px-2.5 py-2.5 text-center w-10">#</th>
+                                  <th className="px-2.5 py-2.5 text-center w-14">Image</th>
+                                  <th className="px-3 py-2.5 min-w-[230px]">Product &amp; Details</th>
+                                  <th className="px-2.5 py-2.5 text-center">Barcode</th>
+                                  <th className="px-2.5 py-2.5 text-center">Brand</th>
+                                  <th className="px-2.5 py-2.5 text-right">MRP (₹)</th>
+                                  <th className="px-2.5 py-2.5 text-right">General (₹)</th>
+                                  <th className="px-2.5 py-2.5 text-right text-[#D81B60]">Salon (₹)</th>
+                                  <th className="px-2.5 py-2.5 text-right text-purple-700">Artist (₹)</th>
+                                  <th className="px-2.5 py-2.5 text-right text-indigo-700">Beautician (₹)</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-100">
-                                {extractProductVerificationList(op).map((item, idx) => (
+                                {extractProductVerificationList(op).map((item, idx) => {
+                                  const thumbUrl = resolveProductImage(item);
+                                  const galleryUrls = collectProductImages(item);
+                                  const shadesCount = Array.isArray(item.shades) ? item.shades.length : 0;
+                                  return (
                                   <tr key={`${op.id}_item_${idx}`} className="hover:bg-[#FFF8FA]">
-                                    <td className="px-3 py-2 font-bold text-black">
-                                      <div className="flex items-center gap-2">
-                                        {(item.imageUrl || item.image) && (
-                                          <img src={item.imageUrl || item.image} alt="" className="w-7 h-7 rounded object-cover border border-pink-100 shrink-0" />
+                                    <td className="px-2.5 py-2.5 text-center font-mono text-gray-500 align-middle">{idx + 1}</td>
+                                    <td className="px-2.5 py-2.5 text-center align-middle">
+                                      {thumbUrl ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setPreviewImageModal({
+                                            url: thumbUrl,
+                                            title: item.name || op.record_title || 'Product Image',
+                                            gallery: galleryUrls
+                                          })}
+                                          className="relative group/thumb inline-flex cursor-pointer"
+                                          title="Click to view uploaded product images"
+                                        >
+                                          <img
+                                            src={thumbUrl}
+                                            alt={item.name || 'Product'}
+                                            className="w-10 h-10 rounded-lg object-cover border border-pink-200 shadow-2xs group-hover/thumb:ring-2 group-hover/thumb:ring-[#D81B60]"
+                                          />
+                                          {galleryUrls.length > 1 && (
+                                            <span className="absolute -bottom-1 -right-1 bg-[#D81B60] text-white text-[9px] font-black px-1 rounded-full">
+                                              +{galleryUrls.length - 1}
+                                            </span>
+                                          )}
+                                        </button>
+                                      ) : (
+                                        <div className="w-10 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[9px] text-gray-400 mx-auto">
+                                          No Img
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2.5 align-middle">
+                                      <div className="font-bold text-black leading-snug">{item.name || op.record_title || 'Unnamed'}</div>
+                                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                                        {item.category && (
+                                          <span className="px-1.5 py-0.5 rounded bg-pink-50 text-[#D81B60] border border-pink-100 text-[9px] font-bold">
+                                            {item.category}
+                                          </span>
                                         )}
-                                        <span>{item.name || op.record_title || 'Unnamed'}</span>
+                                        {item.subcategory && (
+                                          <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 text-[9px] font-semibold">
+                                            {item.subcategory}
+                                          </span>
+                                        )}
+                                        {(item.sku || item.parentSku) && (
+                                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[9px]">
+                                            {item.sku || item.parentSku}
+                                          </span>
+                                        )}
+                                        {item.size && (
+                                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[9px] font-bold">
+                                            {item.size}
+                                          </span>
+                                        )}
+                                        {shadesCount > 0 && (
+                                          <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-100 text-[9px] font-bold">
+                                            {shadesCount} {shadesCount === 1 ? 'Shade' : 'Shades'}
+                                          </span>
+                                        )}
                                       </div>
                                     </td>
-                                    <td className="px-3 py-2 text-gray-700">
-                                      <div>{item.brandName || item.brand_name || item.brand || '-'}</div>
-                                      <div className="text-[10px] text-gray-500">{item.category || '-'} {item.subcategory ? `› ${item.subcategory}` : ''}</div>
+                                    <td className="px-2.5 py-2.5 text-center font-mono text-[10px] text-gray-700 align-middle">
+                                      {item.barcode || '—'}
                                     </td>
-                                    <td className="px-3 py-2 font-mono text-[10px] text-gray-700">
-                                      <div>{item.sku || item.parentSku || '-'}</div>
-                                      <div className="text-gray-500">{item.barcode || '-'}</div>
+                                    <td className="px-2.5 py-2.5 text-center font-bold text-gray-800 align-middle">
+                                      {item.brandName || item.brand_name || item.brand || '—'}
                                     </td>
-                                    <td className="px-3 py-2 text-gray-700">
-                                      {Array.isArray(item.shades) && item.shades.length > 0 ? `${item.shades.length} shades` : 'Standard'}
+                                    <td className="px-2.5 py-2.5 text-right font-bold text-black tabular-nums align-middle">
+                                      ₹{Number(item.mrp || 0)}
                                     </td>
-                                    <td className="px-3 py-2 font-bold text-black">₹{Number(item.mrp || 0)}</td>
-                                    <td className="px-3 py-2 font-mono text-[10px] text-gray-700">
-                                      ₹{Number(item.generalPrice ?? item.general_price ?? 0)} / ₹{Number(item.salonPrice ?? item.salon_price ?? 0)} / ₹{Number(item.artistPrice ?? item.artist_price ?? 0)} / ₹{Number(item.beauticianPrice ?? item.beautician_price ?? 0)}
+                                    <td className="px-2.5 py-2.5 text-right font-bold text-emerald-700 tabular-nums align-middle">
+                                      ₹{Number(item.generalPrice ?? item.general_price ?? item.mrp ?? 0)}
+                                    </td>
+                                    <td className="px-2.5 py-2.5 text-right font-bold text-[#D81B60] tabular-nums align-middle">
+                                      ₹{Number(item.salonPrice ?? item.salon_price ?? item.mrp ?? 0)}
+                                    </td>
+                                    <td className="px-2.5 py-2.5 text-right font-bold text-purple-700 tabular-nums align-middle">
+                                      ₹{Number(item.artistPrice ?? item.artist_price ?? item.mrp ?? 0)}
+                                    </td>
+                                    <td className="px-2.5 py-2.5 text-right font-bold text-indigo-700 tabular-nums align-middle">
+                                      ₹{Number(item.beauticianPrice ?? item.beautician_price ?? item.mrp ?? 0)}
                                     </td>
                                   </tr>
-                                ))}
+                                  );
+                                })}
                               </tbody>
                             </table>
                           </div>
                         </div>
                       )}
-                      <div>
-                        <div className="text-xs font-bold text-black mb-1 flex items-center gap-1">
-                          <FileText size={13} className="text-[#D81B60]" />
-                          <span>Data Payload Diff Inspection:</span>
-                        </div>
-                        {renderDataDiff(op.old_data, op.new_data)}
-                      </div>
                     </div>
                   )}
                 </div>
@@ -653,8 +773,8 @@ export default function ApprovalCenterPage({ onNavigate }) {
 
       {/* Rejection Modal */}
       {rejectionModalOp && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full border border-pink-100 shadow-2xl animate-scale-up space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto rounded-none p-6 max-w-md w-full border-l border-pink-100 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -707,6 +827,52 @@ export default function ApprovalCenterPage({ onNavigate }) {
                 {isProcessingId === rejectionModalOp.id ? 'Rejecting...' : 'Confirm Rejection'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Image Lightbox Modal for Verifying Employee-Uploaded Images */}
+      {previewImageModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex justify-end"
+          onClick={() => setPreviewImageModal(null)}
+        >
+          <div
+ className="bg-white h-full overflow-y-auto rounded-none p-5 sm:max-w-lg w-full border-l border-pink-100 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="font-bold text-sm text-black truncate pr-4">{previewImageModal.title}</div>
+              <button
+                type="button"
+                onClick={() => setPreviewImageModal(null)}
+                className="px-3 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="w-full max-h-[60vh] bg-gray-50 rounded-2xl border border-gray-100 flex items-center justify-center overflow-hidden p-3">
+              <img
+                src={previewImageModal.url}
+                alt={previewImageModal.title}
+                className="max-h-[55vh] w-auto object-contain rounded-xl"
+              />
+            </div>
+            {Array.isArray(previewImageModal.gallery) && previewImageModal.gallery.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {previewImageModal.gallery.map((gUrl, gIdx) => (
+                  <button
+                    key={gIdx}
+                    type="button"
+                    onClick={() => setPreviewImageModal(prev => ({ ...prev, url: gUrl }))}
+                    className={`w-14 h-14 rounded-xl border-2 overflow-hidden shrink-0 cursor-pointer ${
+                      previewImageModal.url === gUrl ? 'border-[#D81B60] ring-2 ring-pink-200' : 'border-gray-200'
+                    }`}
+                  >
+                    <img src={gUrl} alt={`Preview ${gIdx + 1}`} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

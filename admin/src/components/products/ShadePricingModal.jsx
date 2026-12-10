@@ -192,9 +192,9 @@ export default function ShadePricingModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 bg-black/60 backdrop-blur-xs z-60 flex items-center justify-center p-2 sm:p-4 overflow-hidden animate-fade-in"
+      className="fixed inset-0 bg-black/50 backdrop-blur-xs z-60 flex justify-end overflow-hidden animate-fade-in"
     >
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-3xl max-h-[94vh] flex flex-col relative overflow-hidden animate-fade-in">
+ <div className="bg-white border-l border-pink-100/90 shadow-2xl w-full sm:max-w-lg h-full flex flex-col relative overflow-hidden animate-fade-in">
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-pink-100/80 bg-gradient-to-r from-violet-50/80 via-white to-white backdrop-blur-xs shrink-0">
           <div className="flex items-center gap-3">

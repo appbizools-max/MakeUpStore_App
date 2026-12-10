@@ -5,6 +5,8 @@
  * across parent products and child variants.
  */
 
+import { resolveShadeDisplayName } from './productDisplayNameUtils';
+
 // Common cosmetics customer language synonym map for typo & slang normalization
 export const SEARCH_ALIASES_MAP = {
   'lippie': ['lipstick', 'lip colour', 'lip color', 'lip crayon'],
@@ -367,9 +369,7 @@ export const flattenProductsToIndividualVariants = (products = []) => {
       // 2. Include each Child Variant as an individual sellable product item
       variants.forEach((v, vIdx) => {
         const variantId = v.id || v.sku || `${p.id}_var_${vIdx}`;
-        const rawVariantLabel = v.shadeName || v.shade_name || v.color_name || v.shade || v.name || v.title || (v.attributes && Object.keys(v.attributes).length > 0
-          ? Object.entries(v.attributes).map(([_, val]) => `${val}`).join(' / ')
-          : (v.code ? `Shade ${v.code}` : `Shade ${vIdx + 1}`));
+        const rawVariantLabel = resolveShadeDisplayName(v, vIdx + 1) || (v.code ? `Shade ${v.code}` : `Shade ${vIdx + 1}`);
 
         const variantNameClean = String(rawVariantLabel).trim();
         const fullVariantName = variantNameClean.toLowerCase().includes(String(p.name).toLowerCase())
@@ -490,9 +490,7 @@ export const flattenToSellableNykaaCatalog = (products = []) => {
       // Explode each variant as an individual sellable card
       variants.forEach((v, vIdx) => {
         const variantId = v.id || v.sku || `${p.id}_var_${vIdx}`;
-        const rawVariantLabel = v.shadeName || v.shade_name || v.color_name || v.shade || v.name || v.title || (v.attributes && Object.keys(v.attributes).length > 0
-          ? Object.entries(v.attributes).map(([_, val]) => `${val}`).join(' / ')
-          : (v.code ? `Shade ${v.code}` : `Shade ${vIdx + 1}`));
+        const rawVariantLabel = resolveShadeDisplayName(v, vIdx + 1) || (v.code ? `Shade ${v.code}` : `Shade ${vIdx + 1}`);
 
         const variantNameClean = String(rawVariantLabel).trim();
         const fullVariantName = variantNameClean.toLowerCase().includes(String(p.name).toLowerCase())

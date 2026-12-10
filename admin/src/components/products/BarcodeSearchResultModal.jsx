@@ -69,8 +69,8 @@ export default function BarcodeSearchResultModal({
   const beauticianPrice = product?.beauticianPrice ?? product?.beautician_price ?? mrp;
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fade-in">
-      <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col relative animate-fade-in my-auto">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex justify-end overflow-y-auto animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col relative animate-fade-in ">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-pink-100 bg-white">

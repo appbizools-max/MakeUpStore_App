@@ -61,6 +61,7 @@ import { APPROVED_BRAND_MASTER } from '../../utils/brandMasterApprovedData';
 import { lookupBarcodeData, detectBarcodeFormat } from '../../services/barcodeLookupService';
 import { extractColorsFromImage, matchBeautyShade, extractShadeFromProductName, BEAUTY_SHADE_DICTIONARY } from '../../services/aiColorService';
 import { uploadOptimizedImage } from '../../services/imageStorageService';
+import { isEmployeeUser } from '../../utils/permissionEngine';
 import {
   generateProductDescription,
   generateProductHighlights,
@@ -1313,7 +1314,7 @@ export const BulkProductEntryModal = ({
   const [selectCategoriesMap, setSelectCategoriesMap] = useState({});
   // Master Data Control: Only authorized administrators can add, edit, or delete master data.
   // Employees can view and select existing master data, but cannot create or mutate brands, categories, subcategories, or attributes.
-  const isEmployee = adminCtx?.currentAuthUser?.role === 'employee' || adminCtx?.currentAuthUser?.role === 'staff';
+  const isEmployee = isEmployeeUser(adminCtx?.currentAuthUser);
   const isAdmin = Boolean(
     !isEmployee && (
       !adminCtx?.currentAuthUser?.role ||
@@ -2946,13 +2947,21 @@ export const BulkProductEntryModal = ({
     setBulkNotice({ type: 'success', text: `Created new variant under "${parentRow.name || resolvedParentSku}"` });
   };
 
+  const safeCloneJson = (val, fallback = {}) => {
+    try {
+      return JSON.parse(JSON.stringify(val ?? fallback));
+    } catch (_) {
+      return Array.isArray(val) ? [...val] : (val && typeof val === 'object' ? { ...val } : fallback);
+    }
+  };
+
   // Duplicate Row
   const handleDuplicateRow = (rowId) => {
     const target = rows.find(r => r._id === rowId);
     if (!target) return;
     const idx = rows.findIndex(r => r._id === rowId);
     const cloned = {
-      ...JSON.parse(JSON.stringify(target)),
+      ...safeCloneJson(target, {}),
       _id: 'row_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       barcode: '',
       barcodeStatus: 'manual',
@@ -2977,7 +2986,7 @@ export const BulkProductEntryModal = ({
   const handleAddTierToRow = (rowId, roleKey) => {
     setRows(prev => prev.map(r => {
       if (r._id !== rowId) return r;
-      const currentTiers = JSON.parse(JSON.stringify(r.quantityTiers || {}));
+      const currentTiers = safeCloneJson(r.quantityTiers || {}, {});
       if (!currentTiers[roleKey]) currentTiers[roleKey] = [];
       const existing = currentTiers[roleKey];
       const lastMin = existing.length > 0 ? (Number(existing[existing.length - 1].minQty) || 1) : 1;
@@ -2996,7 +3005,7 @@ export const BulkProductEntryModal = ({
   const handleUpdateTierInRow = (rowId, roleKey, tierIdx, field, value) => {
     setRows(prev => prev.map(r => {
       if (r._id !== rowId) return r;
-      const currentTiers = JSON.parse(JSON.stringify(r.quantityTiers || {}));
+      const currentTiers = safeCloneJson(r.quantityTiers || {}, {});
       if (!currentTiers[roleKey] || !currentTiers[roleKey][tierIdx]) return r;
       currentTiers[roleKey][tierIdx][field] = value;
       return { ...r, quantityTiers: currentTiers, updatedAt: new Date().toISOString() };
@@ -3006,7 +3015,7 @@ export const BulkProductEntryModal = ({
   const handleRemoveTierFromRow = (rowId, roleKey, tierIdx) => {
     setRows(prev => prev.map(r => {
       if (r._id !== rowId) return r;
-      const currentTiers = JSON.parse(JSON.stringify(r.quantityTiers || {}));
+      const currentTiers = safeCloneJson(r.quantityTiers || {}, {});
       if (!currentTiers[roleKey]) return r;
       currentTiers[roleKey].splice(tierIdx, 1);
       return { ...r, quantityTiers: currentTiers, updatedAt: new Date().toISOString() };
@@ -3522,26 +3531,41 @@ export const BulkProductEntryModal = ({
     if (!files || files.length === 0) return;
     const fileList = Array.from(files);
 
+    const uploader = onUploadProductImage || adminCtx?.uploadProductImage;
     const uploadedUrls = [];
     for (const file of fileList) {
-      if (onUploadProductImage) {
+      let resolvedUrl = null;
+      if (uploader) {
         try {
-          const url = await onUploadProductImage(file);
-          if (url) uploadedUrls.push(url);
+          resolvedUrl = await uploader(file);
         } catch (err) {
-          console.warn('Image upload error:', err);
+          console.warn('Image upload error, falling back to optimized uploader:', err);
         }
-      } else {
-        uploadedUrls.push(URL.createObjectURL(file));
+      }
+      if (!resolvedUrl) {
+        try {
+          const optRes = await uploadOptimizedImage(file, 'PRODUCT', { folder: 'products', filenamePrefix: 'bulk' });
+          if (optRes?.url) resolvedUrl = optRes.url;
+        } catch (optErr) {
+          console.warn('Optimized image fallback error:', optErr);
+        }
+      }
+      if (resolvedUrl) {
+        uploadedUrls.push(resolvedUrl);
       }
     }
 
     if (uploadedUrls.length > 0) {
       setRows(prev => prev.map(r => {
         if (r._id !== rowId) return r;
+        const mergedImages = [...(r.images || []), ...uploadedUrls];
+        const primaryUrl = mergedImages[0] || r.image || r.productImageUrl || '';
         return {
           ...r,
-          images: [...(r.images || []), ...uploadedUrls]
+          images: mergedImages,
+          image: primaryUrl,
+          imageUrl: primaryUrl,
+          productImageUrl: r.productImageUrl || primaryUrl
         };
       }));
 
@@ -3717,8 +3741,17 @@ export const BulkProductEntryModal = ({
         const canonicalBrandName = (brandMatch.matched && brandMatch.brand) ? brandMatch.brand.name : primaryRow.brand;
         const canonicalBrandId = (brandMatch.matched && brandMatch.brand) ? brandMatch.brand.id : (primaryRow.brandId || null);
 
+        const resolvedImages = Array.isArray(primaryRow.images) && primaryRow.images.length > 0
+          ? primaryRow.images
+          : [primaryRow.image, primaryRow.imageUrl, primaryRow.productImageUrl].filter(Boolean);
+        const resolvedPrimaryImg = resolvedImages[0] || primaryRow.image || primaryRow.imageUrl || primaryRow.productImageUrl || '';
+
         consolidatedProducts.push({
           ...primaryRow,
+          image: resolvedPrimaryImg,
+          imageUrl: resolvedPrimaryImg,
+          images: resolvedImages,
+          productImageUrl: primaryRow.productImageUrl || resolvedPrimaryImg,
           brand: canonicalBrandName,
           brandName: canonicalBrandName,
           brand_name: canonicalBrandName,
@@ -3750,7 +3783,7 @@ export const BulkProductEntryModal = ({
 
       // 3. Save to database (or stage as Draft for Admin Approval if Employee)
       let saveRes = null;
-      const isEmp = adminCtx?.currentAuthUser?.role === 'employee';
+      const isEmp = isEmployeeUser(adminCtx?.currentAuthUser);
       if (onSubmitBulk) {
         saveRes = await onSubmitBulk(consolidatedProducts, (p) => setSubmissionProgress(p));
       } else if (ctxSaveBulk) {
@@ -3920,8 +3953,8 @@ export const BulkProductEntryModal = ({
   }, [activeExpandedRow, calculateSellingPrices]);
 
   return (
-    <div className={isPageMode ? "w-full h-full flex flex-col bg-[#F8FAFD] overflow-hidden min-h-0" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2.5 overflow-hidden"}>
-      <div className={isPageMode ? "w-full flex-1 flex flex-col bg-white overflow-hidden min-h-0" : "bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-[1600px] max-h-[85vh] h-[85vh] flex flex-col border border-slate-200 overflow-hidden min-h-0"}>
+    <div className={isPageMode ? "w-full h-full flex flex-col bg-[#F8FAFD] overflow-hidden min-h-0" : "fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs overflow-hidden"}>
+ <div className={isPageMode ? "w-full flex-1 flex flex-col bg-white overflow-hidden min-h-0" : "bg-white shadow-2xl w-full max-w-[95vw] sm:max-w-[92vw] h-full flex flex-col border-l border-slate-200 overflow-hidden min-h-0"}>
 
         {/* Hidden file input for Excel / CSV upload */}
         <input
@@ -3995,7 +4028,14 @@ export const BulkProductEntryModal = ({
                   setIsFetchingImages(true);
                   setBulkNotice({ type: 'info', text: 'Fetching missing product images in background...' });
                   const res = await fetchMissingImagesForRows(rows, (rowId, imgUrl, imgStatus) => {
-                    setRows(prev => prev.map(r => (r._id === rowId ? { ...r, image: imgUrl, imageUrl: imgUrl, imageStatus: imgStatus } : r)));
+                    setRows(prev => prev.map(r => (r._id === rowId ? {
+                      ...r,
+                      image: imgUrl,
+                      imageUrl: imgUrl,
+                      productImageUrl: r.productImageUrl || imgUrl,
+                      images: (r.images && r.images.length > 0) ? r.images : (imgUrl ? [imgUrl] : []),
+                      imageStatus: imgStatus
+                    } : r)));
                   });
                   setIsFetchingImages(false);
                   setBulkNotice({ type: 'success', text: `Auto-image fetch finished: ${res.fetched} fetched, ${res.pending} pending.` });
@@ -5241,11 +5281,20 @@ export const BulkProductEntryModal = ({
                                 title="Manage Product Images"
                               >
                                 <div className="w-10 h-10 rounded-xl border border-slate-200 bg-white overflow-hidden flex items-center justify-center shadow-2xs group-hover/img:border-[#D81B60] transition-colors">
-                                  {row.images && row.images[0] ? (
-                                    <img src={row.images[0]} alt="Product" className="w-full h-full object-cover" />
-                                  ) : (
-                                    <Plus className="w-4 h-4 text-slate-400 group-hover/img:text-[#D81B60]" />
-                                  )}
+                                  {(() => {
+                                    const thumbSrc = (row.images && row.images[0]) || row.image || row.imageUrl || row.productImageUrl || '';
+                                    return thumbSrc ? (
+                                      <img
+                                        src={thumbSrc}
+                                        alt={row.name || 'Product'}
+                                        className="w-full h-full object-cover"
+                                        onLoad={(e) => { e.currentTarget.style.display = ''; }}
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                      />
+                                    ) : (
+                                      <Plus className="w-4 h-4 text-slate-400 group-hover/img:text-[#D81B60]" />
+                                    );
+                                  })()}
                                 </div>
                                 {row.images && row.images.length > 1 && (
                                   <span className="text-[10px] font-black text-slate-600 font-mono">
@@ -6088,7 +6137,7 @@ export const BulkProductEntryModal = ({
                                         if (input) input.click();
                                       }}
                                     >
-                                      <p className="text-[11px] text-slate-500 font-medium">Drag, Paste (Ctrl+V) or</p>
+                                      <p className="text-[11px] text-slate-500 font-medium">Drag &amp; drop local image or</p>
                                       <span className="inline-block mt-1 px-2.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition-colors">
                                         Browse
                                       </span>
@@ -6498,7 +6547,7 @@ export const BulkProductEntryModal = ({
                                       if (input) input.click();
                                     }}
                                   >
-                                    <p className="text-xs text-slate-600 font-medium">Drag & drop or Paste (Ctrl+V) photos here, or click to browse</p>
+                                    <p className="text-xs text-slate-600 font-medium">Drag &amp; drop local photos here, or click to browse</p>
                                     <input
                                       id={`file_uploader_${row._id}`}
                                       type="file"
@@ -7148,8 +7197,8 @@ export const BulkProductEntryModal = ({
             6. STRICT EXCEL HEADER VALIDATION ERROR MODAL
             ===================================================================== */}
         {headerErrorModal.isOpen && (
-          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl shadow-2xl border border-rose-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95">
+          <div className="fixed inset-0 z-[80] flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in">
+ <div className="bg-white shadow-2xl border-l border-rose-200 w-full sm:max-w-md h-full flex flex-col overflow-hidden">
               {/* Header */}
               <div className="px-6 py-4.5 border-b border-rose-100 flex items-center justify-between bg-gradient-to-r from-rose-50 to-white">
                 <div className="flex items-center gap-3">
@@ -7350,11 +7399,11 @@ export const BulkProductEntryModal = ({
 
           return (
             <div
-              className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4 animate-in fade-in duration-200 select-none"
+              className="fixed inset-0 z-[70] flex justify-end bg-slate-950/45 backdrop-blur-md animate-in fade-in duration-200 select-none"
               onClick={(e) => e.stopPropagation()}
             >
               <div
-                className="bg-white rounded-3xl shadow-2xl border border-pink-100/90 p-8 sm:p-10 w-full max-w-md text-center space-y-6 animate-in zoom-in-95 duration-200 relative overflow-hidden"
+ className="bg-white h-full overflow-y-auto rounded-none shadow-2xl border-l border-pink-100/90 p-8 sm:p-10 w-full max-w-md text-center space-y-6 animate-in zoom-in-95 duration-200 relative overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Soft ambient background glow effects matching beauty theme */}
@@ -7518,8 +7567,8 @@ export const BulkProductEntryModal = ({
             8. IMPORT RESULT SUMMARY DIALOG (Prompt Section 17)
             ===================================================================== */}
         {importResultModal && (
-          <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg p-6 sm:p-7 space-y-5 animate-in zoom-in-95">
+          <div className="fixed inset-0 z-[75] flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in">
+ <div className="bg-white shadow-2xl border-l border-slate-200 w-full sm:max-w-lg h-full p-6 sm:p-7 space-y-5 overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
@@ -7611,8 +7660,8 @@ export const BulkProductEntryModal = ({
             8B. BATCH TAXONOMY APPLICATION MODAL ("SET ALL ROWS")
             ===================================================================== */}
         {isBatchTaxonomyOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95">
+          <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in">
+ <div className="bg-white shadow-2xl border-l border-purple-200 w-full sm:max-w-lg h-full flex flex-col overflow-hidden">
               {/* Header */}
               <div className="px-6 py-4.5 border-b border-purple-100 flex items-center justify-between bg-gradient-to-r from-purple-50 via-indigo-50/50 to-white">
                 <div className="flex items-center gap-2.5">
@@ -7778,11 +7827,11 @@ export const BulkProductEntryModal = ({
         {/* Full-Size Product Image Preview Modal */}
         {imagePreviewModal && (
           <div
-            className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex justify-end"
             onClick={() => setImagePreviewModal(null)}
           >
             <div
-              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden"
+ className="bg-white border-l border-slate-200 shadow-2xl w-full sm:max-w-md h-full overflow-y-auto flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
@@ -7836,8 +7885,8 @@ export const BulkProductEntryModal = ({
 
         {/* Bulk Attribute & GST Management Modal */}
         {isBulkAttrModalOpen && (
-          <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-pink-100 overflow-hidden">
+          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex justify-end">
+ <div className="bg-white w-full sm:max-w-lg h-full shadow-2xl border-l border-pink-100 overflow-y-auto flex flex-col">
               <div className="p-5 border-b border-pink-100 flex items-center justify-between bg-[#FFF5F8]">
                 <div className="flex items-center gap-2.5">
                   <Sparkles className="w-5 h-5 text-[#D81B60]" />
@@ -7893,7 +7942,11 @@ export const BulkProductEntryModal = ({
                       <option value="">Keep Existing</option>
                       {SIZE_UNIT_GROUPS.map(g => (
                         <optgroup key={g.label} label={g.label}>
-                          {g.units.map(u => <option key={u} value={u}>{u}</option>)}
+                          {(g.units || []).map(u => {
+                            const uVal = typeof u === 'object' && u !== null ? (u.id || u.label) : u;
+                            const uLabel = typeof u === 'object' && u !== null ? (u.label || u.id) : u;
+                            return <option key={uVal} value={uVal}>{uLabel}</option>;
+                          })}
                         </optgroup>
                       ))}
                       <option value="custom">Custom Unit</option>

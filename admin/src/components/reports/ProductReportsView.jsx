@@ -731,7 +731,7 @@ export default function ProductReportsView({
                         <img
                           src={row.productImage}
                           alt={row.productName}
-                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => { e.currentTarget.style.display = 'none'; }}
                           className="w-9 h-9 rounded-lg object-contain bg-white border border-pink-100 shrink-0 p-0.5"
                         />
                       ) : (

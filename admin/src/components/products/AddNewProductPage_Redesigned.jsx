@@ -81,6 +81,7 @@ import {
   getMasterAttributeByName
 } from '../../utils/attributeMasterData';
 import { generateProductDescription } from '../../utils/productDescriptionGenerator';
+import { isEmployeeUser } from '../../utils/permissionEngine';
 import SearchableSelect from '../common/SearchableSelect';
 import DynamicVariantBuilder from './DynamicVariantBuilder';
 import PurchaseOptionsBuilder from './PurchaseOptionsBuilder';
@@ -101,6 +102,7 @@ import {
   hexToRgbString,
   rgbToHex
 } from '../../services/productEngineService';
+import NetQuantityInput from './NetQuantityInput';
 import {
   SIZE_UNIT_GROUPS,
   parseSizeWeight,
@@ -134,7 +136,7 @@ export default function AddNewProductPage({
 
   // Master Data Control: Only administrators can create or mutate Master Data.
   // Employees can view and select existing brands, categories, subcategories, and attributes.
-  const isEmployee = currentAuthUser?.role === 'employee' || currentAuthUser?.role === 'staff';
+  const isEmployee = isEmployeeUser(currentAuthUser);
   const isAdmin = Boolean(
     !isEmployee && (
       !currentAuthUser?.role ||
@@ -651,7 +653,7 @@ export default function AddNewProductPage({
               setTimeout(() => setHardwareScanAlert(null), 5000);
             }
           } catch (lookupErr) {
-            console.log('Automatic barcode lookup info:', lookupErr);
+            console.warn('Automatic barcode lookup notice:', lookupErr);
           } finally {
             setIsSearchingBarcodeInfo(false);
           }
@@ -1431,7 +1433,7 @@ export default function AddNewProductPage({
           hexColor: cleanHex || undefined,
           rgb: cleanRgb || undefined,
           gst: Number(formData.gstPercent) || 18,
-          net_qty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+          net_qty: (formData.netQty && formData.netQty.trim()) ? formData.netQty.trim() : undefined,
           variantType: formData.variantType || 'Standard',
           searchKeywords: formData.searchKeywords || [],
           searchAliases: formData.searchAliases || [],
@@ -1445,7 +1447,7 @@ export default function AddNewProductPage({
             size_value: formData.sizeValue || undefined,
             size_unit: formData.sizeUnit || undefined,
             custom_size_unit: formData.customSizeUnit || undefined,
-            netQty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+            netQty: (formData.netQty && formData.netQty.trim()) ? formData.netQty.trim() : undefined,
             gst: formData.gstPercent || '18',
             variantType: formData.variantType || 'Standard',
             shadeName: formData.shadeName ? formData.shadeName : undefined,
@@ -1458,7 +1460,7 @@ export default function AddNewProductPage({
             size_value: formData.sizeValue || undefined,
             size_unit: formData.sizeUnit || undefined,
             custom_size_unit: formData.customSizeUnit || undefined,
-            netQty: (formData.netQty ? formData.netQty.trim() : resolvedSizeStr) || undefined,
+            netQty: (formData.netQty && formData.netQty.trim()) ? formData.netQty.trim() : undefined,
             gst: formData.gstPercent || '18',
             variantType: formData.variantType || 'Standard',
             categoryAttributes: formData.categoryAttributes || {},
@@ -1493,29 +1495,37 @@ export default function AddNewProductPage({
     };
 
     let savedRecord = null;
+    let wasStaged = false;
+    let stageMessage = '';
     if (editingProduct?.id || formData.id) {
       const targetId = editingProduct?.id || formData.id;
       if (updateProduct) {
-        await updateProduct(targetId, payload);
+        const res = await updateProduct(targetId, payload);
+        wasStaged = Boolean(res?.staged);
+        stageMessage = res?.message || '';
         savedRecord = { ...payload, id: targetId };
       } else {
         const res = await addProduct(payload);
+        wasStaged = Boolean(res?.staged);
+        stageMessage = res?.message || '';
         savedRecord = res?.product || payload;
       }
     } else {
       const res = await addProduct(payload);
+      wasStaged = Boolean(res?.staged);
+      stageMessage = res?.message || '';
       savedRecord = res?.product || payload;
-      if (typeof onProductCreated === 'function') {
+      if (!wasStaged && typeof onProductCreated === 'function') {
         try { await onProductCreated(savedRecord); } catch (_) { }
       }
     }
 
     if (savedRecord?.id) {
-      setFormData(prev => ({ ...prev, id: savedRecord.id, sku: autoSku, status: finalStatus }));
+      setFormData(prev => ({ ...prev, id: savedRecord.id, sku: autoSku, status: wasStaged ? 'draft' : finalStatus }));
     } else {
-      setFormData(prev => ({ ...prev, sku: autoSku, status: finalStatus }));
+      setFormData(prev => ({ ...prev, sku: autoSku, status: wasStaged ? 'draft' : finalStatus }));
     }
-    return savedRecord || payload;
+    return { record: savedRecord || payload, staged: wasStaged, message: stageMessage };
   };
 
   // 1. DRAFT Action Handler: saves as draft to DB & localStorage without requiring full form completion
@@ -1524,7 +1534,7 @@ export default function AddNewProductPage({
     setFormError(null);
     setIsSubmitting(true);
     try {
-      await executeSaveProduct({ asDraft: true });
+      const saveResult = await executeSaveProduct({ asDraft: true });
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
         formData: { ...formData, status: 'draft' },
         roleDiscounts,
@@ -1532,8 +1542,12 @@ export default function AddNewProductPage({
         savedAt: Date.now()
       }));
       setDraftLastSaved(new Date().toLocaleTimeString());
-      setFormSuccessMessage('Product draft saved successfully! You can resume editing anytime.');
-      setTimeout(() => setFormSuccessMessage(null), 4000);
+      setFormSuccessMessage(
+        saveResult?.staged
+          ? 'Product saved as Draft & sent to Admin Approval Center for verification. It will publish to catalog & User App after Admin approval.'
+          : 'Product draft saved successfully! You can resume editing anytime.'
+      );
+      setTimeout(() => setFormSuccessMessage(null), 5000);
     } catch (err) {
       console.error('Failed to save draft:', err);
       setFormError(err.message || 'Failed to save draft. Please try again.');
@@ -1549,10 +1563,14 @@ export default function AddNewProductPage({
     if (!validateForm()) return;
     setIsSubmitting(true);
     try {
-      await executeSaveProduct({ asDraft: false });
+      const saveResult = await executeSaveProduct({ asDraft: false });
       clearDraftStorage();
-      setFormSuccessMessage('Product successfully saved to catalog!');
-      setTimeout(() => setFormSuccessMessage(null), 4000);
+      setFormSuccessMessage(
+        saveResult?.staged
+          ? 'Product saved as Draft & sent to Admin Approval Center! It will appear in Admin Catalog & User App only after Admin verifies and approves it.'
+          : 'Product successfully saved to catalog!'
+      );
+      setTimeout(() => setFormSuccessMessage(null), 5000);
     } catch (err) {
       console.error('Failed to save product:', err);
       setFormError(err.message || 'Failed to save product. Please try again.');
@@ -1569,12 +1587,15 @@ export default function AddNewProductPage({
     if (!validateForm()) return;
     setIsSubmitting(true);
     try {
-      await executeSaveProduct({ asDraft: false, newStatus: 'published' });
+      const saveResult = await executeSaveProduct({ asDraft: false, newStatus: 'published' });
       clearDraftStorage();
+      if (saveResult?.staged) {
+        setFormSuccessMessage('Product saved as Draft & submitted to Admin Approval Center for verification.');
+      }
       setFormSuccess(true);
       setTimeout(() => {
         onNavigateBack();
-      }, 800);
+      }, 1100);
     } catch (err) {
       console.error('Failed to submit product:', err);
       setFormError(err.message || 'Failed to submit product. Please try again.');
@@ -2043,9 +2064,11 @@ export default function AddNewProductPage({
                       <option value="">Select Unit...</option>
                       {SIZE_UNIT_GROUPS.map(grp => (
                         <optgroup key={grp.label} label={grp.label}>
-                          {grp.units.map(u => (
-                            <option key={u} value={u}>{u}</option>
-                          ))}
+                          {(grp.units || []).map(u => {
+                            const uVal = typeof u === 'object' && u !== null ? (u.id || u.label) : u;
+                            const uLabel = typeof u === 'object' && u !== null ? (u.label || u.id) : u;
+                            return <option key={uVal} value={uVal}>{uLabel}</option>;
+                          })}
                         </optgroup>
                       ))}
                       <option value="custom">Custom Unit</option>
@@ -2790,14 +2813,23 @@ export default function AddNewProductPage({
                   <label className="block text-gray-800 font-bold mb-1.5 text-xs">
                     Net Quantity
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1 pc, 50 ml, 100 g, 1 unit"
+                  <NetQuantityInput
+                    id="add_product_net_quantity"
                     value={formData.netQty}
-                    onChange={(e) => setFormData(prev => ({ ...prev, netQty: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-xl border border-pink-100 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48] focus:ring-2 focus:ring-[#E11D48]/15"
+                    netQtyValue={formData.netQtyValue || ''}
+                    netQtyUnit={formData.netQtyUnit || ''}
+                    customNetQtyUnit={formData.customNetQtyUnit || ''}
+                    onChangeStructured={(res) => {
+                      setFormData(prev => ({
+                        ...prev,
+                        netQty: res.netQty,
+                        netQtyValue: res.net_qty_value,
+                        netQtyUnit: res.net_qty_unit,
+                        customNetQtyUnit: res.custom_net_qty_unit
+                      }));
+                    }}
                   />
-                  <span className="text-[10px] text-gray-400 mt-1 block">Units or volume per retail package</span>
+                  <span className="text-[10px] text-gray-400 mt-1 block">Select PCS, KG, G, L, ML, Box, Pack, Set, Pair, Dozen or Custom Unit</span>
                 </div>
               </div>
 
@@ -3435,14 +3467,25 @@ export default function AddNewProductPage({
                 {/* 1. PRODUCT IMAGES / GALLERY */}
                 <div className="space-y-2">
                   <div className="w-full h-64 rounded-2xl bg-white border border-pink-100 overflow-hidden flex items-center justify-center shadow-2xs relative group">
-                    <img
-                      src={currentPreviewVariant?.image || previewActiveImage}
-                      alt={formData.name || 'Product packshot'}
-                      className="w-full h-full object-contain p-3 transition-transform duration-300 group-hover:scale-105"
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                      }}
-                    />
+                    {(currentPreviewVariant?.image || previewActiveImage) ? (
+                      <img
+                        key={currentPreviewVariant?.image || previewActiveImage}
+                        src={currentPreviewVariant?.image || previewActiveImage}
+                        alt={formData.name || 'Product packshot'}
+                        className="w-full h-full object-contain p-3 transition-transform duration-300 group-hover:scale-105"
+                        onLoad={(e) => {
+                          e.currentTarget.style.display = '';
+                        }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-gray-300 gap-1.5">
+                        <ImageIcon size={28} />
+                        <span className="text-[11px] font-semibold">No image uploaded yet</span>
+                      </div>
+                    )}
 
                     {/* Selected Variant Chip Indicator */}
                     {currentPreviewVariant && (
@@ -3800,8 +3843,8 @@ export default function AddNewProductPage({
           UNSAVED CHANGES MODAL
           ===================================================================== */}
       {showUnsavedModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl max-w-sm w-full p-6 space-y-4 animate-scale-in">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl max-w-sm w-full p-6 space-y-4 ">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
               <AlertCircle size={24} />
             </div>

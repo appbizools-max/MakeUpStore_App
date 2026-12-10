@@ -598,11 +598,11 @@ export default function UpiPaymentVerificationPage() {
       {/* Proof Image Fullscreen Zoom Modal */}
       {zoomedProofUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
           onClick={() => setZoomedProofUrl(null)}
         >
           <div
-            className="relative max-w-3xl max-h-[90vh] bg-white rounded-3xl p-3 shadow-2xl overflow-hidden"
+ className="relative sm:max-w-lg h-full bg-white rounded-none p-3 shadow-2xl overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 px-3 pt-2 border-b border-gray-100">
@@ -632,8 +632,8 @@ export default function UpiPaymentVerificationPage() {
 
       {/* Approve Modal */}
       {actionRecord && actionType === 'approve' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+ <div className="bg-white h-full overflow-y-auto rounded-none max-w-md w-full p-6 shadow-2xl border-l border-gray-100 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
@@ -732,8 +732,8 @@ export default function UpiPaymentVerificationPage() {
 
       {/* Reject Modal */}
       {actionRecord && actionType === 'reject' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+ <div className="bg-white h-full overflow-y-auto rounded-none max-w-md w-full p-6 shadow-2xl border-l border-gray-100 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">

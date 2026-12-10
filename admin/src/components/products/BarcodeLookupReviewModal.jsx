@@ -39,8 +39,11 @@ export const BarcodeLookupReviewModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs overflow-hidden"
+    >
+ <div className="bg-white shadow-2xl w-full sm:max-w-lg h-full border-l border-slate-200 overflow-y-auto flex flex-col">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 px-6 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">

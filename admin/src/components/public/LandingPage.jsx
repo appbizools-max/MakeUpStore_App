@@ -984,7 +984,7 @@ export default function LandingPage() {
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(primaryDownloadUrl)}`}
                     loading="lazy"
                     decoding="async"
-                    onError={(e) => {
+                    onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
                     alt="QR code to download Salbeau mobile app"
@@ -1430,11 +1430,11 @@ export default function LandingPage() {
       {/* ── ABOUT US MODAL ──────────────────────────────────────────────────── */}
       {showAboutModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex justify-end"
           onClick={() => setShowAboutModal(false)}
         >
           <div
-            className="w-full max-w-lg rounded-3xl bg-white border border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
+ className="w-full max-w-lg rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#F5DCE6] pb-3">
@@ -1482,11 +1482,11 @@ export default function LandingPage() {
       {/* ── SERVICE DETAIL MODAL ────────────────────────────────────────────── */}
       {selectedService && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex justify-end"
           onClick={() => setSelectedService(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-white border border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+ className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1536,11 +1536,11 @@ export default function LandingPage() {
       {/* ── BRAND DETAIL MODAL ──────────────────────────────────────────────── */}
       {selectedBrand && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex justify-end"
           onClick={() => setSelectedBrand(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-white border border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+ className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1604,11 +1604,11 @@ export default function LandingPage() {
       {/* ── POLICY / FAQ MODAL ──────────────────────────────────────────────── */}
       {activePolicyModal && policyContent[activePolicyModal] && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex justify-end"
           onClick={() => setActivePolicyModal(null)}
         >
           <div
-            className="w-full max-w-lg rounded-3xl bg-white border border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto"
+ className="w-full max-w-lg rounded-none bg-white border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl h-full overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-[#F5DCE6] pb-3">

@@ -80,7 +80,9 @@ export const CartScreen = () => {
       const rolePrice = typeof getCartItemUnitPrice === 'function'
         ? getCartItemUnitPrice(item)
         : getRolePrice(item.product, userRole, item.shade, item.quantity);
-      const originalMrp = item.product.mrp > rolePrice ? item.product.mrp : Math.round(item.product.mrp * 1.25);
+      const packMultiplier = Math.max(1, Number(item.purchaseOption?.quantityIncluded || 1));
+      const baseMrp = Number(item.shade?.mrp || item.shade?.priceOverride || item.product.mrp || 0) * packMultiplier;
+      const originalMrp = baseMrp > rolePrice ? baseMrp : rolePrice;
       mrp += (originalMrp * item.quantity);
       bag += (rolePrice * item.quantity);
     }
@@ -183,8 +185,9 @@ export const CartScreen = () => {
           const rolePrice = typeof getCartItemUnitPrice === 'function'
             ? getCartItemUnitPrice(item)
             : getRolePrice(product, userRole, shade, quantity);
-          const shadeMrp = shade?.mrp || shade?.priceOverride || product.mrp;
-          const originalMrp = shadeMrp > rolePrice ? shadeMrp : Math.round(shadeMrp * 1.25);
+          const packMultiplier = Math.max(1, Number(item.purchaseOption?.quantityIncluded || 1));
+          const shadeMrp = Number(shade?.mrp || shade?.priceOverride || product.mrp || 0) * packMultiplier;
+          const originalMrp = shadeMrp > rolePrice ? shadeMrp : rolePrice;
           const isRealShade = shade && shade.name && !['default', 'default shade', 'standard', 'standard formulation', 'n/a', 'non-shade', 'n/a (non-shade)', 'default variant'].includes(String(shade.name).trim().toLowerCase());
           const shadeText = isRealShade ? `Shade: ${shade.name}` : (product.category ? `Category: ${product.category}` : '');
 
@@ -226,9 +229,20 @@ export const CartScreen = () => {
                     </Text>
                   </View>
                 ) : (
-                  <Text className="text-[10px] font-medium text-[#8C7078] mb-2">
+                  <Text className="text-[10px] font-medium text-[#8C7078] mb-1.5">
                     {shadeText}
                   </Text>
+                )}
+
+                {item.purchaseOption?.optionName && (
+                  <View className="self-start px-2 py-0.5 rounded-md bg-pink-50 border border-pink-200 mb-1.5">
+                    <Text className="text-[9.5px] font-bold text-[#D81B60]">
+                      {item.purchaseOption.optionName}
+                      {Number(item.purchaseOption.quantityIncluded || 1) > 1
+                        ? ` (${item.purchaseOption.quantityIncluded} ${item.purchaseOption.unit || 'units'})`
+                        : ''}
+                    </Text>
+                  </View>
                 )}
 
                 {/* Scratched MRP, Discounted Price & Stepper Row */}

@@ -19,6 +19,7 @@ import {
   calculateBogoCartSavings
 } from '../utils/bannerFilterUtils';
 import { getCartKey } from '../utils/cartKeyUtils';
+import { resolveShadeDisplayName } from '../utils/productDisplayNameUtils';
 import { isProductVisibleInChannel, getVisiblePurchaseOptionsForUser } from '../utils/purchaseOptionsUtils';
 import { flattenToSellableNykaaCatalog } from '../utils/productSearchEngine';
 import {
@@ -89,8 +90,12 @@ export const mapProductFromDb = (p) => {
     if (!s) return s;
     const sImg = s.image || (Array.isArray(s.images) && s.images[0] ? s.images[0] : null);
     const finalImg = sImg || parentImg || '';
+    const resolvedShadeName = resolveShadeDisplayName(s, sIdx + 1) || s.name || s.color_name || `Shade ${sIdx + 1}`;
     return {
       ...s,
+      name: resolvedShadeName,
+      color_name: resolvedShadeName,
+      shadeName: resolvedShadeName,
       sku: s.sku || (p.sku ? `${p.sku}-V${String(sIdx + 1).padStart(2, '0')}` : s.sku),
       image: finalImg,
       images: Array.isArray(s.images) && s.images.length > 0 ? s.images : (finalImg ? [finalImg] : [])
@@ -1019,9 +1024,7 @@ export const AppProvider = ({ children }) => {
         const hasPhone = Boolean(userProfile?.phone);
         if (hasPhone) {
           setCurrentScreen(prev => (prev === 'onboarding' || prev === 'login' || prev === 'otp' || prev === 'splash') ? 'home' : prev);
-          if (products.length === 0) {
-            fetchCatalog();
-          }
+          fetchCatalog();
           if (userProfile?.id && isB2BRole(userRole || userProfile?.role)) {
             loadUserB2BVerification(userProfile.id);
           }
@@ -1183,6 +1186,63 @@ export const AppProvider = ({ children }) => {
     } catch (_) { }
     return [];
   });
+
+  // Reconcile cached cart items with live catalog whenever products finish loading/updating
+  useEffect(() => {
+    if (!Array.isArray(products) || products.length === 0) return;
+    setCart(prev => {
+      if (!Array.isArray(prev) || prev.length === 0) return prev;
+      let changed = false;
+      const next = prev
+        .map(item => {
+          const prodId = item.product?.id;
+          if (!prodId) return item;
+          const liveProduct = products.find(p => String(p.id) === String(prodId));
+          if (!liveProduct) return item;
+          if (!liveProduct.enabled || liveProduct.status === 'inactive' || liveProduct.status === 'draft') {
+            changed = true;
+            return null;
+          }
+          let nextShade = item.shade;
+          if (item.shade && Array.isArray(liveProduct.shades) && liveProduct.shades.length > 0) {
+            const matchedShade = liveProduct.shades.find(
+              s => (s.id && item.shade.id && String(s.id) === String(item.shade.id)) ||
+                (s.name && item.shade.name && s.name === item.shade.name)
+            );
+            if (matchedShade) {
+              nextShade = matchedShade;
+            }
+          }
+          let nextOption = item.purchaseOption;
+          if (item.purchaseOption && Array.isArray(liveProduct.purchaseOptions)) {
+            const matchedOpt = getVisiblePurchaseOptionsForUser(liveProduct, effectivePricingRole).find(
+              o => o.id === item.purchaseOption.id ||
+                (o.optionType === item.purchaseOption.optionType && o.optionName === item.purchaseOption.optionName)
+            );
+            if (matchedOpt) {
+              nextOption = matchedOpt;
+            }
+          }
+          if (
+            item.product !== liveProduct ||
+            nextShade !== item.shade ||
+            nextOption !== item.purchaseOption
+          ) {
+            changed = true;
+            return {
+              ...item,
+              product: liveProduct,
+              shade: nextShade,
+              purchaseOption: nextOption,
+              optionPrice: nextOption?.effectivePrice ?? item.optionPrice ?? null
+            };
+          }
+          return item;
+        })
+        .filter(Boolean);
+      return changed ? next : prev;
+    });
+  }, [products, effectivePricingRole]);
   const [favorites, setFavorites] = useState([]);
   const [orders, setOrders] = useState(() => getCachedData('salbeau_cache_orders', []));
   const [consecutiveCancels, setConsecutiveCancels] = useState(0);
@@ -2013,12 +2073,15 @@ export const AppProvider = ({ children }) => {
 
           setProducts(prev => {
             const idx = prev.findIndex(item => item.id === updatedProduct.id);
+            let next;
             if (idx >= 0) {
-              const copy = [...prev];
-              copy[idx] = updatedProduct;
-              return copy;
+              next = [...prev];
+              next[idx] = updatedProduct;
+            } else {
+              next = [updatedProduct, ...prev];
             }
-            return [updatedProduct, ...prev];
+            try { setCachedData('salbeau_cache_products', next); } catch (_) { }
+            return next;
           });
 
           // Reconcile selectedProduct: update if still active, or clear if product was disabled
@@ -2052,10 +2115,22 @@ export const AppProvider = ({ children }) => {
                     return null;
                   }
                 }
+                let updatedPurchaseOption = item.purchaseOption;
+                if (item.purchaseOption && Array.isArray(updatedProduct.purchaseOptions)) {
+                  const liveOpt = getVisiblePurchaseOptionsForUser(updatedProduct, effectivePricingRole).find(
+                    o => o.id === item.purchaseOption.id ||
+                      (o.optionType === item.purchaseOption.optionType && o.optionName === item.purchaseOption.optionName)
+                  );
+                  if (liveOpt) {
+                    updatedPurchaseOption = liveOpt;
+                  }
+                }
                 return {
                   ...item,
                   product: updatedProduct,
-                  shade: updatedShade
+                  shade: updatedShade,
+                  purchaseOption: updatedPurchaseOption,
+                  optionPrice: updatedPurchaseOption?.effectivePrice ?? item.optionPrice ?? null
                 };
               }
               return item;
@@ -3595,21 +3670,27 @@ export const AppProvider = ({ children }) => {
       creationDate: now
     });
 
-    const orderItems = cart.map(item => ({
-      product: item.product,
-      quantity: item.quantity,
-      shade: item.shade || null,
-      purchaseOption: item.purchaseOption || null,
-      unitPrice: getCartItemUnitPrice(item),
-      status: 'placed'
-    }));
+    const orderItems = cart.map(item => {
+      const unitsPerPack = Math.max(1, Number(item.purchaseOption?.quantityIncluded || 1));
+      const qty = Math.max(1, Number(item.quantity || 1));
+      return {
+        product: item.product,
+        quantity: qty,
+        quantityIncluded: unitsPerPack,
+        totalUnits: qty * unitsPerPack,
+        shade: item.shade || null,
+        purchaseOption: item.purchaseOption || null,
+        unitPrice: getCartItemUnitPrice(item),
+        status: 'placed'
+      };
+    });
 
     const formattedOrder = {
       id: newOrderId,
       userName: userProfile.name || 'Customer',
       phone: userProfile.phone || '',
       avatar: '',
-      itemDescription: orderItems.map(i => `${i.product?.name || 'Item'}${i.shade ? ` - ${i.shade.name}` : ''} (x${i.quantity})`).join(', ') || 'Cosmetics Package',
+      itemDescription: orderItems.map(i => `${i.product?.name || 'Item'}${i.shade ? ` - ${i.shade.name}` : ''}${i.purchaseOption?.optionName ? ` [${i.purchaseOption.optionName}]` : ''} (x${i.quantity})`).join(', ') || 'Cosmetics Package',
       userRole: userRole === 'salon' ? 'Salon Owner' : userRole === 'artist' ? 'Makeup Artist' : userRole === 'beautician' ? 'Beautician' : 'General Retail',
       branch: branch || selectedBranch || '',
       deliveryType: deliveryType || 'delivery',

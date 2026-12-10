@@ -945,7 +945,7 @@ export default function DynamicVariantBuilder({
                                       src={displayImage}
                                       alt={v.name}
                                       className="w-full h-full object-cover"
-                                      onError={(e) => {
+                                      onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                                         e.target.style.display = 'none';
                                       }}
                                     />
@@ -1193,8 +1193,11 @@ export default function DynamicVariantBuilder({
           MODAL: ADD CUSTOM ATTRIBUTE
           ===================================================================== */}
       {showAddCustomModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl max-w-sm w-full p-5 space-y-4 animate-scale-in">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowAddCustomModal(false); }}
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in"
+        >
+ <div className="bg-white border-l border-pink-100 shadow-2xl w-full sm:max-w-sm h-full p-5 space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-pink-100">
               <h3 className="font-black text-sm text-gray-900">+ Add Custom Attribute</h3>
               <button
@@ -1287,8 +1290,11 @@ export default function DynamicVariantBuilder({
           MODAL: BROWSE ALL MASTER ATTRIBUTES
           ===================================================================== */}
       {showBrowseAllModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl max-w-lg w-full p-5 space-y-3 animate-scale-in">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowBrowseAllModal(false); }}
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in"
+        >
+ <div className="bg-white border-l border-pink-100 shadow-2xl w-full sm:max-w-lg h-full p-5 space-y-3 overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-pink-100">
               <div>
                 <h3 className="font-black text-sm text-gray-900">Browse Attributes Master</h3>

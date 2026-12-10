@@ -130,6 +130,29 @@ export function buildWhatsAppHref(phone, message = '') {
  * Normalizes historical order items from orders[] or order_items_history[]
  * Preserves exact price, name, SKU, and barcode at time of purchase.
  */
+function resolveProductSku(p) {
+  if (!p || typeof p !== 'object') return '';
+  const add = (p.additionalInfo && typeof p.additionalInfo === 'object')
+    ? p.additionalInfo
+    : ((p.additional_info && typeof p.additional_info === 'object') ? p.additional_info : {});
+  const shades = Array.isArray(p.shades) ? p.shades : [];
+  const firstShadeWithSku = shades.find(s => s && (s.sku || s.sku_number || s.skuNumber));
+  return String(
+    p.sku ||
+    p.sku_number ||
+    p.skuNumber ||
+    add.sku ||
+    add.sku_number ||
+    add.skuNumber ||
+    add.parentSku ||
+    add.parent_sku ||
+    firstShadeWithSku?.sku ||
+    firstShadeWithSku?.sku_number ||
+    firstShadeWithSku?.skuNumber ||
+    ''
+  ).trim();
+}
+
 export function extractHistoricalTransactions(orders = [], products = []) {
   const productMap = new Map();
   const productByName = new Map();
@@ -139,7 +162,8 @@ export function extractHistoricalTransactions(orders = [], products = []) {
     if (!p) return;
     if (p.id) productMap.set(String(p.id), p);
     if (p.name) productByName.set(String(p.name).trim().toLowerCase(), p);
-    if (p.sku) productBySku.set(String(p.sku).trim().toLowerCase(), p);
+    const resolvedSku = resolveProductSku(p);
+    if (resolvedSku) productBySku.set(resolvedSku.toLowerCase(), p);
     if (p.barcode) productByBarcode.set(String(p.barcode).trim().toLowerCase(), p);
   });
 
@@ -183,7 +207,7 @@ export function extractHistoricalTransactions(orders = [], products = []) {
         customerPhone,
         productId: matched?.id ? String(matched.id) : 'general_item',
         productName: matched?.name || descName,
-        sku: matched?.sku || '',
+        sku: resolveProductSku(matched),
         barcode: matched?.barcode || '',
         category: matched?.category || 'General',
         brand: matched?.brandName || matched?.brand || '',
@@ -248,7 +272,7 @@ export function extractHistoricalTransactions(orders = [], products = []) {
         customerPhone,
         productId,
         productName: prodObj.name || item.productName || item.name || item.product_name || catalogProd?.name || 'Cosmetics Item',
-        sku: item.sku || prodObj.sku || catalogProd?.sku || '',
+        sku: item.sku || item.sku_number || item.skuNumber || prodObj.sku || prodObj.sku_number || resolveProductSku(catalogProd),
         barcode: item.barcode || prodObj.barcode || catalogProd?.barcode || '',
         category: prodObj.category || item.category || catalogProd?.category || 'Uncategorized',
         brand: prodObj.brandName || prodObj.brand || item.brandName || item.brand_name || item.brand || catalogProd?.brandName || catalogProd?.brand || 'Unbranded',
@@ -353,7 +377,7 @@ export function buildProductReportRows(products = [], transactions = [], dateRan
       productId: pid,
       productImage: resolvedImage,
       productName: p.name || 'Unnamed Product',
-      sku: p.sku || p.additionalInfo?.sku || p.additional_info?.sku || (Array.isArray(p.shades) && p.shades[0]?.sku) || 'N/A',
+      sku: resolveProductSku(p) || 'N/A',
       barcode: p.barcode || (Array.isArray(p.shades) && p.shades[0]?.barcode) || 'N/A',
       category: p.category || 'Uncategorized',
       brand: p.brandName || p.brand || 'Unbranded',

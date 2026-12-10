@@ -1058,7 +1058,7 @@ export default function BrandManagementPage({
                               src={brand.logo}
                               alt=""
                               className="w-7 h-7 rounded-lg object-contain bg-white border border-pink-100 p-0.5 shrink-0 shadow-2xs"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => { e.currentTarget.style.display = 'none'; }}
                             />
                           ) : (
                             <div className="w-7 h-7 rounded-lg bg-white border border-pink-100 flex items-center justify-center shrink-0 text-[#D81B60]">
@@ -1294,7 +1294,7 @@ export default function BrandManagementPage({
           onClick={(e) => { if (e.target === e.currentTarget) setDeleteWarning(null); }}
         >
           <div
-            className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-amber-100 animate-slide-left relative overflow-hidden"
+ className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-amber-100 animate-slide-left relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-amber-100 flex items-center justify-between bg-amber-50/50 shrink-0">
@@ -1354,7 +1354,7 @@ export default function BrandManagementPage({
           onClick={(e) => { if (e.target === e.currentTarget && !isBulkDeleting) setBulkDeleteModalData(null); }}
         >
           <div
-            className="bg-white w-full max-w-lg h-full shadow-2xl flex flex-col border-l border-pink-100 animate-slide-left relative overflow-hidden"
+ className="bg-white w-full max-w-lg h-full shadow-2xl flex flex-col border-l border-pink-100 animate-slide-left relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100 flex items-center justify-between shrink-0">
@@ -1473,7 +1473,7 @@ export default function BrandManagementPage({
           onClick={(e) => { if (e.target === e.currentTarget) setDeleteTargetBrand(null); }}
         >
           <div
-            className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-pink-100 animate-slide-left relative overflow-hidden"
+ className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col border-l border-pink-100 animate-slide-left relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-gray-100 flex items-center justify-between shrink-0">

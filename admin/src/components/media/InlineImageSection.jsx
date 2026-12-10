@@ -319,7 +319,7 @@ export default function InlineImageSection({
                 type="text"
                 value={urlInput}
                 onChange={(e) => handleApplyUrl(e.target.value)}
-                placeholder="Drag & drop image, paste (Ctrl+V), or enter link..."
+                placeholder="Drag & drop or upload local image..."
                 className="w-full px-3 py-2 rounded-xl border border-pink-100 focus:border-[#D81B60] text-xs font-medium outline-none bg-white text-gray-800 transition-colors"
               />
             </div>

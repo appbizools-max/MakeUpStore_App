@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getSafeImageSource } from '../utils/imageUtils';
 import { getCartKey, getSafeProductShadesList } from '../utils/cartKeyUtils';
-import { cleanProductDisplayName } from '../utils/productDisplayNameUtils';
+import { cleanProductDisplayName, resolveShadeDisplayName } from '../utils/productDisplayNameUtils';
 
 export const PurplleProductCard = React.memo(({
   product,
@@ -259,7 +259,7 @@ export const PurplleProductCard = React.memo(({
                 <Ionicons name="chevron-down" size={9} color="#D81B60" />
               </View>
               <Text style={{ fontSize: 8.5, fontWeight: '700', color: '#8C7078', maxWidth: 85 }} numberOfLines={1}>
-                {selectedShade?.name || selectedShade?.color_name || selectedShade?.shadeName || selectedShade?.shade_name || selectedShade?.shade || selectedShade?.title || ''}
+                {resolveShadeDisplayName(selectedShade)}
               </Text>
             </TouchableOpacity>
 

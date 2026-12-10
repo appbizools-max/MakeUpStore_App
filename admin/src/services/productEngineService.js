@@ -18,6 +18,7 @@ import { resolveCategoryAttributes } from '../utils/attributeMasterData.js';
 import { generateProductSku, generateVariantInternalSku } from './skuService.js';
 import { findOrCreateBrand, buildBrandLookupMap, matchBrandMaster, normalizeBrandKey } from '../utils/brandUtils.js';
 import { APPROVED_BRAND_MASTER } from '../utils/brandMasterApprovedData.js';
+import { getBeautyShadeName } from '../utils/colorPresets.js';
 
 // ==============================================================================
 // 1. CANONICAL PRODUCT SCHEMA DEFINITION
@@ -860,13 +861,45 @@ export const toSupabaseProductPayload = (p) => {
     return n && !PLACEHOLDER_NAMES_SET.has(n);
   });
 
+  const GENERIC_SHADE_RE = /^(?:variant|shade|option|item)\s*\d*$/i;
+  const resolveShadeLabel = (s, idx) => {
+    const candidates = [
+      s.color_name,
+      s.shadeName,
+      s.shade_name,
+      s.shade,
+      s.variantName,
+      s.title,
+      s.name
+    ];
+    for (const raw of candidates) {
+      const val = String(raw || '').trim();
+      if (val && !PLACEHOLDER_NAMES_SET.has(val.toLowerCase()) && !GENERIC_SHADE_RE.test(val)) {
+        return val;
+      }
+    }
+    const hexVal = s.hexColor || s.hex || s.hex_color || '';
+    if (hexVal) {
+      const fromHex = getBeautyShadeName(hexVal);
+      if (fromHex && fromHex !== 'Custom Shade') return fromHex;
+    }
+    if (s.attributes && typeof s.attributes === 'object') {
+      const attrVals = Object.values(s.attributes).map(v => String(v || '').trim()).filter(Boolean);
+      if (attrVals.length > 0) return attrVals.join(' / ');
+    }
+    return s.code ? `Shade ${s.code}` : `Shade ${idx + 1}`;
+  };
+
   const shadesJson = validExplicitShades.length > 0
-    ? validExplicitShades.map((s, idx) => ({
+    ? validExplicitShades.map((s, idx) => {
+        const resolvedLabel = resolveShadeLabel(s, idx);
+        return {
         id: s.id || `var_${Date.now()}_${idx + 1}`,
-        name: s.color_name || s.name || s.shadeName || `Variant ${idx + 1}`,
-        color_name: s.color_name || s.name || s.shadeName || '',
+        name: resolvedLabel,
+        color_name: resolvedLabel,
+        shadeName: resolvedLabel,
         code: s.code || s.shadeCode || String(idx + 1).padStart(2, '0'),
-        sku: s.sku || s.variantSku || generateVariantInternalSku(mainSku, idx + 1, s.color_name || s.name),
+        sku: s.sku || s.variantSku || generateVariantInternalSku(mainSku, idx + 1, resolvedLabel),
         barcode: s.barcode || s.variantBarcode || null,
         hexColor: s.hexColor || s.hex || '',
         hex: s.hex || s.hexColor || '',
@@ -884,7 +917,8 @@ export const toSupabaseProductPayload = (p) => {
         beautician_price: Number(s.beautician_price !== undefined ? s.beautician_price : (s.beauticianPrice !== undefined ? s.beauticianPrice : (p.beauticianPrice || p.mrp || 0))),
         active: s.active !== false,
         attributes: s.attributes || {}
-      }))
+      };
+      })
     : (shadeApplies && p.shade && String(p.shade).trim() && !PLACEHOLDER_NAMES_SET.has(String(p.shade).trim().toLowerCase()) ? [{
         id: p.id + '_shade_1',
         name: String(p.shade).trim(),

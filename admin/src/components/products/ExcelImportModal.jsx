@@ -221,8 +221,11 @@ export const ExcelImportModal = ({
   const metrics = processedDataset?.metrics || {};
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs overflow-hidden"
+    >
+ <div className="bg-white shadow-2xl w-full sm:max-w-md border-l border-slate-200 overflow-hidden flex flex-col h-full">
         
         {/* Modal Header */}
         <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between flex-shrink-0">
@@ -960,9 +963,13 @@ export const ExcelImportModal = ({
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900">Import & Sync Complete!</h3>
+                    <h3 className="text-lg font-bold text-slate-900">
+                      {importResult.staged ? 'Submitted to Admin Approval Center!' : 'Import & Sync Complete!'}
+                    </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                      Catalog changes successfully persisted to Supabase database.
+                      {importResult.staged
+                        ? 'Products saved as Draft and sent to Admin Approval Center for verification. They will publish to catalog & User App after Admin approval.'
+                        : 'Catalog changes successfully persisted to Supabase database.'}
                     </p>
                   </div>
 
@@ -973,8 +980,14 @@ export const ExcelImportModal = ({
                       <div className="text-lg font-bold text-slate-800">{importResult.total || 0}</div>
                     </div>
                     <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                      <div className="text-[11px] text-emerald-700 font-semibold">Created New</div>
-                      <div className="text-lg font-bold text-emerald-900">{importResult.productsCreated || importResult.inserted || 0}</div>
+                      <div className="text-[11px] text-emerald-700 font-semibold">
+                        {importResult.staged ? 'Staged (Draft)' : 'Created New'}
+                      </div>
+                      <div className="text-lg font-bold text-emerald-900">
+                        {importResult.staged
+                          ? (importResult.count || importResult.productsTotal || 0)
+                          : (importResult.productsCreated || importResult.inserted || 0)}
+                      </div>
                     </div>
                     <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
                       <div className="text-[11px] text-purple-700 font-semibold">Updated Existing</div>

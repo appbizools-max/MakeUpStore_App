@@ -2663,7 +2663,7 @@ export default function MainCategoriesManager({
                                     src={cat.image}
                                     alt={cat.name}
                                     className="w-full h-full object-cover rounded-lg"
-                                    onError={(e) => {
+                                    onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                                       e.target.onerror = null;
                                       e.target.style.display = 'none';
                                     }}
@@ -3737,8 +3737,8 @@ export default function MainCategoriesManager({
 
       {/* BULK DELETE CATEGORIES CONFIRMATION MODAL */}
       {bulkDeleteCategoriesModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-scale-up">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden ">
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-pink-100/70">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs border border-rose-100">
@@ -3839,8 +3839,8 @@ export default function MainCategoriesManager({
 
       {/* BULK DELETE SUBCATEGORIES CONFIRMATION MODAL */}
       {bulkDeleteSubcategoriesModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-scale-up">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
+ <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden ">
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-pink-100/70">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs border border-rose-100">

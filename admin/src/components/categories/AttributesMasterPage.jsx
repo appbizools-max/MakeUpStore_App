@@ -517,8 +517,8 @@ export default function AttributesMasterPage({ categories = [] }) {
           MODAL: ADD / EDIT ATTRIBUTE
           ===================================================================== */}
       {isAttributeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-pink-100 space-y-4 animate-scale-up">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto rounded-none max-w-md w-full p-5 sm:p-6 shadow-2xl border-l border-pink-100 space-y-4 ">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
               <h3 className="font-extrabold text-sm text-gray-900 uppercase">
                 {editingAttribute ? 'Edit Attribute' : 'Add New Attribute'}
@@ -618,8 +618,8 @@ export default function AttributesMasterPage({ categories = [] }) {
           MODAL: MANAGE VALUES
           ===================================================================== */}
       {managingValuesAttr && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-pink-100 space-y-4 animate-scale-up">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end">
+ <div className="bg-white h-full overflow-y-auto rounded-none max-w-lg w-full p-5 sm:p-6 shadow-2xl border-l border-pink-100 space-y-4 ">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
               <div>
                 <h3 className="font-extrabold text-sm text-gray-900 uppercase">

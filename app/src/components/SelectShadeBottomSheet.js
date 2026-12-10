@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { getSafeImageSource } from '../utils/imageUtils';
 import { getCartKey, getSafeProductShadesList } from '../utils/cartKeyUtils';
+import { resolveShadeDisplayName } from '../utils/productDisplayNameUtils';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -73,7 +74,7 @@ export const SelectShadeBottomSheet = ({
       return list.map((s, idx) => ({
         ...s,
         id: s.id || `var_${idx}`,
-        name: s.name || s.color_name || s.shadeName || s.shade_name || s.shade || s.title || (s.code ? `Shade ${s.code}` : `Shade ${idx + 1}`),
+        name: resolveShadeDisplayName(s, idx + 1) || (s.code ? `Shade ${s.code}` : `Shade ${idx + 1}`),
         undertone: s.undertone || '',
         isBestseller: Boolean(s.isBestseller || s.bestseller),
         hexColor: s.hexColor || s.hex_color || '#D81B60'

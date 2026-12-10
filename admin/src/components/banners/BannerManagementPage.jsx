@@ -1115,7 +1115,7 @@ export default function BannerManagementPage({
       {/* CREATE / EDIT BANNER DRAWER (Simplified: No Basic Info or Layer Form Sections) */}
       {isDrawerOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end">
-          <div className="bg-white w-full max-w-2xl h-full flex flex-col shadow-2xl border-l border-pink-100">
+ <div className="bg-white w-full sm:max-w-lg h-full flex flex-col shadow-2xl border-l border-pink-100">
             <div className="px-6 py-4 border-b border-pink-100 bg-[#FFF5F8]/70 flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -1581,8 +1581,8 @@ export default function BannerManagementPage({
 
       {/* B2B / B2C MULTI-DEVICE HOMEPAGE PREVIEW MODAL (Mobile, Tablet, Desktop) */}
       {previewAudience && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className={`bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-h-[92vh] flex flex-col overflow-hidden transition-all ${
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end">
+ <div className={`bg-white rounded-none border-l border-pink-100 shadow-2xl w-full h-full flex flex-col overflow-hidden transition-all ${
             previewDevice === 'desktop' ? 'max-w-5xl' : previewDevice === 'tablet' ? 'max-w-2xl' : 'max-w-md'
           }`}>
             <div className="px-4 sm:px-5 py-3.5 border-b border-pink-100 bg-[#FFF5F8] flex flex-wrap items-center justify-between gap-2">

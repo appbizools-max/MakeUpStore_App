@@ -339,7 +339,7 @@ export default function BarcodeScannerModal({
             return;
           }
         } catch (nativeErr) {
-          console.log('Native BarcodeDetector file scan pass failed, trying Html5Qrcode...', nativeErr);
+          console.warn('Native BarcodeDetector file scan pass failed, trying Html5Qrcode...', nativeErr);
         }
       }
 
@@ -397,8 +397,11 @@ export default function BarcodeScannerModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fade-in">
-      <div className="bg-white rounded-3xl border border-pink-100/90 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col relative animate-fade-in my-auto">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
+      className="fixed inset-0 bg-black/55 backdrop-blur-xs z-50 flex justify-end overflow-hidden animate-fade-in"
+    >
+ <div className="bg-white border-l border-pink-100/90 shadow-2xl w-full sm:max-w-lg h-full overflow-y-auto flex flex-col relative animate-fade-in">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-pink-100 bg-white">
           <div className="flex items-center gap-2.5">

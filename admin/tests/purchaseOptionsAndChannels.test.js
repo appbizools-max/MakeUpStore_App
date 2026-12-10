@@ -7,7 +7,8 @@ import {
   normalizePurchaseOption,
   isProductVisibleInChannel,
   getVisiblePurchaseOptionsForUser,
-  validatePurchaseQuantity
+  validatePurchaseQuantity,
+  calculateOptionTotalPrice
 } from '../src/utils/purchaseOptionsEngine.js';
 import {
   isProductVisibleInChannel as mobileIsVisible,
@@ -15,16 +16,22 @@ import {
 } from '../../app/src/utils/purchaseOptionsUtils.js';
 import { getCartKey } from '../../app/src/utils/cartKeyUtils.js';
 
-test('PURCHASE_OPTION_PRESETS includes all 16 flexible purchase formats', () => {
-  assert.equal(PURCHASE_OPTION_PRESETS.length, 16);
+test('PURCHASE_OPTION_PRESETS includes all 17 flexible purchase formats including Pack of 4', () => {
+  assert.equal(PURCHASE_OPTION_PRESETS.length, 17);
   const ids = new Set(PURCHASE_OPTION_PRESETS.map(p => p.id));
   for (const expected of [
-    'single_piece', 'single_unit', 'single_pack', 'pack_2', 'pack_3',
+    'single_piece', 'single_unit', 'single_pack', 'pack_2', 'pack_3', 'pack_4',
     'pack_5', 'pack_10', 'multipack', 'box', 'carton', 'case',
     'bundle', 'combo', 'set', 'kit', 'custom'
   ]) {
     assert.ok(ids.has(expected), `Missing preset: ${expected}`);
   }
+});
+
+test('calculateOptionTotalPrice computes unit price * units per pack/box accurately', () => {
+  assert.equal(calculateOptionTotalPrice(250, 1), 250);
+  assert.equal(calculateOptionTotalPrice(250, 4), 1000);
+  assert.equal(calculateOptionTotalPrice(199.5, 12), 2394);
 });
 
 test('CHANNEL_OPTIONS supports both, b2b, and b2c', () => {

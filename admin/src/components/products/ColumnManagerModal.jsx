@@ -71,8 +71,11 @@ export const ColumnManagerModal = ({
   const canonicalVisible = columns.filter(c => c.canonicalCol !== null && c.visible).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+ <div className="bg-white shadow-2xl w-full sm:max-w-md border-l border-slate-200 overflow-hidden flex flex-col h-full">
         {/* Header */}
         <div className="bg-slate-900 px-5 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">

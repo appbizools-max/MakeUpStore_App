@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Package,
   PlusCircle,
@@ -150,6 +150,17 @@ export default function ProductsCatalogMatrix({
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState(null);
   const [bulkToastMessage, setBulkToastMessage] = useState(null);
+
+  // Horizontal table scroll ref & controls
+  const tableScrollRef = useRef(null);
+  const scrollTable = (direction) => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollBy({
+        left: direction === 'left' ? -380 : 380,
+        behavior: 'smooth'
+      });
+    }
+  };
 
   // ── Dynamic Promotional Sections & Priority Ordering ──────────────────────
   const [activeSectionFilter, setActiveSectionFilter] = useState('all'); // 'all' | 'bestsellers' | 'recent' | 'recommendations'
@@ -1285,11 +1296,36 @@ export default function ProductsCatalogMatrix({
       </div>
 
       {/* 3. Catalog Matrix Table (Desktop & Tablet >= 768px) */}
-      <div className="hidden md:block overflow-x-auto rounded-2xl border border-pink-100 shadow-2xs custom-scrollbar bg-white">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="hidden md:flex items-center justify-end gap-1.5 px-1">
+        <span className="text-[11px] text-gray-400 font-bold mr-1">Scroll Table:</span>
+        <button
+          type="button"
+          onClick={() => scrollTable('left')}
+          className="w-7 h-7 rounded-lg bg-white border border-pink-200 text-gray-600 hover:text-[#D81B60] hover:bg-pink-50 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+          title="Scroll table left"
+          aria-label="Scroll table left"
+        >
+          <ChevronLeft size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollTable('right')}
+          className="w-7 h-7 rounded-lg bg-white border border-pink-200 text-gray-600 hover:text-[#D81B60] hover:bg-pink-50 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+          title="Scroll table right"
+          aria-label="Scroll table right"
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+
+      <div
+        ref={tableScrollRef}
+        className="hidden md:block overflow-x-auto rounded-2xl border border-pink-100 shadow-2xs spreadsheet-scrollbar bg-white"
+      >
+        <table className="w-full min-w-[1220px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-white backdrop-blur-md text-gray-700 uppercase font-black text-[10px] tracking-wide border-b border-pink-200/80 sticky top-0 z-10 shadow-2xs">
-              <th className="py-3 px-3 text-center w-10 shrink-0">
+              <th className="py-3 px-3 text-center w-11 shrink-0">
                 <input
                   type="checkbox"
                   checked={isAllPageSelected}
@@ -1302,18 +1338,18 @@ export default function ProductsCatalogMatrix({
                   aria-label="Select all visible products"
                 />
               </th>
-              <th className="py-3 px-1.5 text-center w-14 shrink-0 whitespace-nowrap">ORDER</th>
-              <th className="py-3 px-2 text-center w-12 shrink-0">IMAGE</th>
-              <th className="py-3 px-3 text-left min-w-[200px]">PRODUCT & DETAILS</th>
-              <th className="py-3 px-2 text-center whitespace-nowrap min-w-[150px]">FEATURED SECTIONS</th>
-              <th className="py-3 px-2 text-left whitespace-nowrap">BARCODE</th>
-              <th className="py-3 px-2 text-left whitespace-nowrap">BRAND</th>
-              <th className="py-3 px-1.5 text-right whitespace-nowrap">ORIGINAL MRP (₹)</th>
-              <th className="py-3 px-1.5 text-right whitespace-nowrap">GENERAL USER (₹)</th>
-              <th className="py-3 px-1.5 text-right whitespace-nowrap text-[#D81B60]">SALON OWNER (₹)</th>
-              <th className="py-3 px-1.5 text-right whitespace-nowrap text-purple-700">ARTIST PRICE (₹)</th>
-              <th className="py-3 px-1.5 text-right whitespace-nowrap text-indigo-700">BEAUTICIAN (₹)</th>
-              <th className="py-3 px-3 text-right whitespace-nowrap">ACTIONS</th>
+              <th className="py-3 px-2 text-center w-16 shrink-0 whitespace-nowrap">ORDER</th>
+              <th className="py-3 px-2 text-center w-16 shrink-0 whitespace-nowrap">IMAGE</th>
+              <th className="py-3 px-3 text-left min-w-[270px] w-[300px]">PRODUCT &amp; DETAILS</th>
+              <th className="py-3 px-2.5 text-center whitespace-nowrap w-[170px] min-w-[170px]">FEATURED SECTIONS</th>
+              <th className="py-3 px-2.5 text-center whitespace-nowrap w-[145px] min-w-[145px]">BARCODE</th>
+              <th className="py-3 px-2.5 text-center whitespace-nowrap w-[130px] min-w-[130px]">BRAND</th>
+              <th className="py-3 px-2.5 text-right whitespace-nowrap w-[110px] min-w-[110px]">ORIGINAL MRP (₹)</th>
+              <th className="py-3 px-2.5 text-right whitespace-nowrap w-[115px] min-w-[115px]">GENERAL USER (₹)</th>
+              <th className="py-3 px-2.5 text-right whitespace-nowrap text-[#D81B60] w-[115px] min-w-[115px]">SALON OWNER (₹)</th>
+              <th className="py-3 px-2.5 text-right whitespace-nowrap text-purple-700 w-[110px] min-w-[110px]">ARTIST PRICE (₹)</th>
+              <th className="py-3 px-2.5 text-right whitespace-nowrap text-indigo-700 w-[110px] min-w-[110px]">BEAUTICIAN (₹)</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap w-[210px] min-w-[210px]">ACTIONS</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -1442,7 +1478,7 @@ export default function ProductsCatalogMatrix({
                         }`}
                     >
                       {/* Checkbox Column */}
-                      <td className="py-2.5 px-3 text-center shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3 px-3 text-center shrink-0 align-middle" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selectedProductIds.has(p.id)}
@@ -1454,7 +1490,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* ORDER: Drag Grip & Swap Buttons */}
-                      <td className="py-2.5 px-1.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3 px-2 text-center whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-center gap-1">
                           <span className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-[#D81B60] p-0.5" title="Drag to reorder priority">
                             <GripVertical size={13} />
@@ -1486,7 +1522,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 1. Thumbnail Image & Gallery Indicator with Drag & Drop */}
-                      <td className="py-2.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3 px-2 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                         <div
                           onClick={() => {
                             if (pImage) setActiveImagePreview(pImage);
@@ -1533,7 +1569,7 @@ export default function ProductsCatalogMatrix({
                               src={pImage}
                               alt={p.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                              onError={(e) => {
+                              onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
                                 e.target.style.display = 'none';
                               }}
                             />
@@ -1552,7 +1588,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 2. Product Title & All Metadata Badges */}
-                      <td className="py-2.5 px-3">
+                      <td className="py-3 px-3 align-middle">
                         <div className="space-y-1">
                           {/* Title & Detail Toggle */}
                           <div className="flex items-start justify-between gap-1.5">
@@ -1596,8 +1632,25 @@ export default function ProductsCatalogMatrix({
                                   </span>
                                 </button>
                               ) : (
-                                <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-medium text-gray-500 bg-gray-100">
-                                  Standalone
+                                <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold text-gray-600 bg-gray-100 border border-gray-200">
+                                  {(() => {
+                                    const standaloneHex = p.hexColor || p.hex_color || p.additionalInfo?.hexColor || '';
+                                    if (!standaloneHex) return null;
+                                    const shadeLabel = p.shadeName || p.shade || p.additionalInfo?.shadeName || getBeautyShadeName(standaloneHex) || standaloneHex;
+                                    return (
+                                      <span
+                                        className="inline-flex items-center gap-1 pr-1 border-r border-gray-300 text-gray-800 font-bold"
+                                        title={`Color: ${shadeLabel} (${standaloneHex})`}
+                                      >
+                                        <span
+                                          className="w-2.5 h-2.5 rounded-full border border-gray-300 shrink-0 shadow-2xs"
+                                          style={{ backgroundColor: standaloneHex }}
+                                        />
+                                        <span className="truncate max-w-[90px]">{shadeLabel}</span>
+                                      </span>
+                                    );
+                                  })()}
+                                  <span>Standalone</span>
                                 </span>
                               )}
                             </div>
@@ -1676,10 +1729,15 @@ export default function ProductsCatalogMatrix({
                               </span>
                             )}
 
-                            {/* Size / Net Qty */}
-                            {(p.size || p.netQty) && (
+                            {/* Size & Net Qty */}
+                            {p.size && (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[9px] border border-blue-200">
-                                {p.size || p.netQty}
+                                {p.size}
+                              </span>
+                            )}
+                            {p.netQty && p.netQty !== p.size && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[9px] border border-indigo-200">
+                                Net Qty: {p.netQty}
                               </span>
                             )}
 
@@ -1709,6 +1767,21 @@ export default function ProductsCatalogMatrix({
                                     size={9}
                                     className={editingShadeProductId === p.id ? 'text-white' : 'text-[#D81B60]'}
                                   />
+                                  {Array.isArray(p.shades) && p.shades.some(s => s?.hexColor || s?.hex) && (
+                                    <span className="inline-flex items-center -space-x-1 mr-0.5">
+                                      {p.shades
+                                        .filter(s => s?.hexColor || s?.hex)
+                                        .slice(0, 4)
+                                        .map((s, sIdx) => (
+                                          <span
+                                            key={s.id || sIdx}
+                                            className="w-2.5 h-2.5 rounded-full border border-white shadow-2xs shrink-0"
+                                            style={{ backgroundColor: s.hexColor || s.hex }}
+                                            title={s.name || s.hexColor || s.hex}
+                                          />
+                                        ))}
+                                    </span>
+                                  )}
                                   <span>
                                     {shadesCount} {shadesCount === 1 ? 'Shade' : 'Shades'}
                                   </span>
@@ -1781,8 +1854,8 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* FEATURED SECTIONS: Best Seller, Recent, Top Recommendations */}
-                      <td className="py-2.5 px-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center gap-1 flex-wrap justify-center">
+                      <td className="py-3 px-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-1 flex-wrap justify-center max-w-[165px]">
                           <button
                             type="button"
                             disabled={!canEditProduct}
@@ -1831,7 +1904,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 3. Barcode */}
-                      <td className="py-2.5 px-2 whitespace-nowrap">
+                      <td className="py-3 px-2.5 text-center whitespace-nowrap align-middle">
                         {isEditing ? (
                           <input
                             type="text"
@@ -1859,14 +1932,14 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 4. Brand */}
-                      <td className="py-2.5 px-2 whitespace-nowrap">
+                      <td className="py-3 px-2.5 text-center whitespace-nowrap align-middle">
                         <span className="font-bold text-[10.5px] text-gray-800 bg-gray-50 px-2 py-0.5 rounded-lg border border-gray-200">
                           {p.brandName || brands?.find(b => b.id === p.brandId)?.name || '—'}
                         </span>
                       </td>
 
                       {/* 6. Original MRP */}
-                      <td className="py-2.5 px-1.5 whitespace-nowrap text-right">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right align-middle tabular-nums">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1885,7 +1958,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 7. General User MRP */}
-                      <td className="py-2.5 px-1.5 whitespace-nowrap text-right">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right align-middle tabular-nums">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1917,7 +1990,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 8. Salon Owner Price */}
-                      <td className="py-2.5 px-1.5 whitespace-nowrap text-right">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right align-middle tabular-nums">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1949,7 +2022,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 9. Makeup Artist Price */}
-                      <td className="py-2.5 px-1.5 whitespace-nowrap text-right">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right align-middle tabular-nums">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1981,7 +2054,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 10. Beautician Price */}
-                      <td className="py-2.5 px-1.5 whitespace-nowrap text-right">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right align-middle tabular-nums">
                         {isEditing ? (
                           <input
                             type="number"
@@ -2015,7 +2088,7 @@ export default function ProductsCatalogMatrix({
                       </td>
 
                       {/* 11. Actions */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      <td className="py-3 px-3 text-right whitespace-nowrap align-middle">
                         {isEditing ? (
                           <button
                             onClick={() => handleSavePrices(p.id)}
@@ -2210,8 +2283,12 @@ export default function ProductsCatalogMatrix({
                                       </span>
                                     </div>
                                     <div className="flex justify-between items-center py-1 border-b border-pink-50">
-                                      <span className="text-gray-500 font-medium">Size / Net Qty:</span>
-                                      <span className="font-bold text-blue-700">{p.size || p.netQty || '—'}</span>
+                                      <span className="text-gray-500 font-medium">Size / Volume:</span>
+                                      <span className="font-bold text-blue-700">{p.size || '—'}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-1 border-b border-pink-50">
+                                      <span className="text-gray-500 font-medium">Net Quantity:</span>
+                                      <span className="font-bold text-indigo-700">{p.netQty || '—'}</span>
                                     </div>
                                     <div className="flex justify-between items-center py-1 border-b border-pink-50">
                                       <span className="text-gray-500 font-medium">GST Applicable:</span>
@@ -3131,8 +3208,11 @@ export default function ProductsCatalogMatrix({
 
       {/* 5. COMPREHENSIVE PRODUCT DETAILS MODAL (FULL INSPECTOR) */}
       {selectedDetailModalProduct && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-pink-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setSelectedDetailModalProduct(null); }}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end overflow-hidden animate-in fade-in"
+        >
+ <div className="bg-white border-l border-pink-200 shadow-2xl w-full sm:max-w-lg h-full flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="p-5 sm:p-6 bg-gradient-to-r from-white via-white to-white border-b border-pink-100 flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3">
@@ -3208,22 +3288,22 @@ export default function ProductsCatalogMatrix({
               {activeDetailTab === 'overview' && (
                 <div className="space-y-6">
                   {/* Quick Highlight Cards */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100 min-w-0">
                       <span className="text-[10.5px] font-bold text-gray-500 block">Category</span>
-                      <span className="font-extrabold text-sm text-[#D81B60]">{selectedDetailModalProduct.category || '—'}</span>
+                      <span className="font-extrabold text-sm text-[#D81B60] block break-words">{selectedDetailModalProduct.category || '—'}</span>
                     </div>
-                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100">
+                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100 min-w-0">
                       <span className="text-[10.5px] font-bold text-gray-500 block">Subcategory</span>
-                      <span className="font-extrabold text-sm text-gray-900">{selectedDetailModalProduct.subcategory || '—'}</span>
+                      <span className="font-extrabold text-sm text-gray-900 block break-words">{selectedDetailModalProduct.subcategory || '—'}</span>
                     </div>
-                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100">
+                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100 min-w-0">
                       <span className="text-[10.5px] font-bold text-gray-500 block">Brand</span>
-                      <span className="font-extrabold text-sm text-gray-900">{selectedDetailModalProduct.brandName || brands?.find(b => b.id === selectedDetailModalProduct.brandId)?.name || '—'}</span>
+                      <span className="font-extrabold text-sm text-gray-900 block break-words">{selectedDetailModalProduct.brandName || brands?.find(b => b.id === selectedDetailModalProduct.brandId)?.name || '—'}</span>
                     </div>
-                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100">
+                    <div className="bg-white p-3.5 rounded-2xl border border-pink-100 min-w-0">
                       <span className="text-[10.5px] font-bold text-gray-500 block">Catalog Status</span>
-                      <span className={`font-extrabold text-sm ${selectedDetailModalProduct.enabled !== false ? 'text-emerald-700' : 'text-gray-500'}`}>
+                      <span className={`font-extrabold text-sm block break-words ${selectedDetailModalProduct.enabled !== false ? 'text-emerald-700' : 'text-gray-500'}`}>
                         {selectedDetailModalProduct.enabled !== false ? 'Active' : 'Inactive'}
                       </span>
                     </div>
@@ -3287,8 +3367,12 @@ export default function ProductsCatalogMatrix({
                       <span className="font-bold text-gray-900 text-sm">{selectedDetailModalProduct.variantType || 'Standard'}</span>
                     </div>
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
-                      <span className="text-gray-500 font-medium block">Size / Net Weight:</span>
-                      <span className="font-bold text-blue-700 text-sm">{selectedDetailModalProduct.size || selectedDetailModalProduct.netQty || '—'}</span>
+                      <span className="text-gray-500 font-medium block">Size / Volume:</span>
+                      <span className="font-bold text-blue-700 text-sm">{selectedDetailModalProduct.size || '—'}</span>
+                    </div>
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                      <span className="text-gray-500 font-medium block">Net Quantity:</span>
+                      <span className="font-bold text-indigo-700 text-sm">{selectedDetailModalProduct.netQty || '—'}</span>
                     </div>
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
                       <span className="text-gray-500 font-medium block">GST Rate:</span>
@@ -3414,10 +3498,10 @@ export default function ProductsCatalogMatrix({
       {activeImagePreview && (
         <div
           onClick={() => setActiveImagePreview(null)}
-          className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer animate-in fade-in"
+          className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex justify-end cursor-pointer animate-in fade-in"
         >
-          <div className="relative max-w-2xl max-h-[85vh] bg-white rounded-3xl overflow-hidden shadow-2xl p-2" onClick={(e) => e.stopPropagation()}>
-            <img src={activeImagePreview} alt="Full Preview" className="w-full h-auto max-h-[75vh] object-contain rounded-2xl" />
+ <div className="relative w-full sm:max-w-md h-full bg-white border-l border-pink-100 shadow-2xl p-5 flex flex-col justify-center cursor-default" onClick={(e) => e.stopPropagation()}>
+            <img src={activeImagePreview} alt="Full Preview" className="w-full h-auto max-h-[82vh] object-contain rounded-2xl" />
             <button
               type="button"
               onClick={() => setActiveImagePreview(null)}
@@ -3433,8 +3517,11 @@ export default function ProductsCatalogMatrix({
 
       {/* 7. BULK DELETE CONFIRMATION MODAL */}
       {canDeleteProduct && isBulkDeleteModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-scale-up">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setIsBulkDeleteModalOpen(false); }}
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in"
+        >
+ <div className="bg-white border-l border-pink-100 shadow-2xl w-full sm:max-w-md h-full p-6 relative overflow-y-auto flex flex-col justify-between">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-pink-100/70">
               <div className="flex items-center gap-2.5">
