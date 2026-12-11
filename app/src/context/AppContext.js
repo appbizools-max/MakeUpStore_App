@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useRef, useMemo,
 import { AppState } from 'react-native';
 import { supabase } from '../config/supabase';
 import { storage } from '../utils/storage';
-import { getSafeImageUri, DEFAULT_CATEGORY_FALLBACKS } from '../utils/imageUtils';
+import { getSafeImageUri, prefetchImageUrls, DEFAULT_CATEGORY_FALLBACKS } from '../utils/imageUtils';
+import { triggerLightHaptic } from '../utils/haptics';
 import { setLiveCategoryHierarchy, MAIN_CATEGORIES } from '../config/categoriesHierarchy';
 import {
   normalizeQuantityTiers,
@@ -498,6 +499,7 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const goBack = useCallback(() => {
+    triggerLightHaptic();
     setNavigationHistory(prev => {
       if (prev.length <= 1) {
         const current = currentScreenRef.current;
@@ -523,6 +525,7 @@ export const AppProvider = ({ children }) => {
 
   const setCurrentScreen = useCallback((newScrOrUpdater) => {
     if (!newScrOrUpdater) return;
+    triggerLightHaptic();
     const prevScreen = currentScreenRef.current;
     const newScr = typeof newScrOrUpdater === 'function'
       ? newScrOrUpdater(prevScreen)
@@ -1143,6 +1146,47 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     productsRef.current = products;
   }, [products]);
+
+  // Eagerly prefetch all banner, category, brand, and product images so UI renders instantaneously
+  useEffect(() => {
+    const urls = [];
+    if (Array.isArray(allBanners)) {
+      for (const b of allBanners) {
+        if (b?.imageUrl) urls.push(b.imageUrl);
+        if (b?.image) urls.push(b.image);
+      }
+    }
+    if (Array.isArray(homeBanners)) {
+      for (const b of homeBanners) {
+        if (b?.imageUrl) urls.push(b.imageUrl);
+        if (b?.image) urls.push(b.image);
+      }
+    }
+    if (Array.isArray(categories)) {
+      for (const c of categories) {
+        if (c?.image) urls.push(c.image);
+        if (c?.iconUrl) urls.push(c.iconUrl);
+      }
+    }
+    if (Array.isArray(brands)) {
+      for (const br of brands) {
+        if (br?.logo) urls.push(br.logo);
+      }
+    }
+    if (Array.isArray(products)) {
+      for (const p of products.slice(0, 120)) {
+        if (p?.image) urls.push(p.image);
+        if (Array.isArray(p?.shades)) {
+          for (const s of p.shades.slice(0, 4)) {
+            if (s?.image) urls.push(s.image);
+          }
+        }
+      }
+    }
+    if (urls.length > 0) {
+      prefetchImageUrls(urls, 300);
+    }
+  }, [allBanners, homeBanners, categories, brands, products]);
 
   // Persist cart to storage - survives app restarts and background kills
   useEffect(() => {
@@ -3414,6 +3458,7 @@ export const AppProvider = ({ children }) => {
   }, [activeProductFamilies]);
 
   const addToCart = useCallback((product, quantity = 1, shade = null, purchaseOption = null) => {
+    triggerLightHaptic();
     const isVarChild = Boolean(product?.isVariantChild);
     const parentProduct = (isVarChild && product.parentProduct) ? product.parentProduct : product;
     const effectiveShade = shade || (isVarChild ? (product.variantData || {
@@ -3556,6 +3601,7 @@ export const AppProvider = ({ children }) => {
 
   const toggleFavorite = async (product) => {
     if (!product || !product.id) return false;
+    triggerLightHaptic();
     const exists = favorites.some(item => item.id === product.id);
     const userId = userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '')) || 'guest_user';
     const favId = `fav_${userId}_${product.id}`;

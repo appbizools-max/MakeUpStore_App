@@ -2324,53 +2324,6 @@ export const HomeScreen = () => {
           </View>
         )}
       </ScrollView>
-
-      {/* ========================================================================= */}
-      {/* 9. STICKY CART SUMMARY BAR (FLOATING ABOVE BOTTOM NAVIGATION)             */}
-      {/* ========================================================================= */}
-      {totalCartQuantity > 0 && (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 8,
-            left: 14,
-            right: 14,
-            zIndex: 50,
-            backgroundColor: '#D81B60',
-            shadowColor: '#D81B60',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.35,
-            shadowRadius: 10,
-            elevation: 8,
-          }}
-          className="rounded-2xl px-4 py-2.5 flex-row items-center justify-between"
-        >
-          <View className="flex-row items-center gap-3">
-            <View className="w-8 h-8 rounded-full bg-white/20 items-center justify-center">
-              <Ionicons name="bag-handle" size={17} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text className="text-xs font-black text-white tracking-wide">
-                {totalCartQuantity} {totalCartQuantity === 1 ? 'Item' : 'Items'} • ₹{totalCartPrice.toFixed(2).replace(/\.00$/, '')}
-              </Text>
-              <Text className="text-[10px] font-medium text-pink-100">
-                Free delivery on orders above ₹{storeSettings?.delivery?.freeDeliveryThreshold ?? 499}
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => setCurrentScreen('cart')}
-            className="bg-white px-3.5 py-1.5 rounded-full flex-row items-center gap-1 shadow-xs"
-          >
-            <Text className="text-[11px] font-black text-[#D81B60] uppercase tracking-wider">
-              View Cart
-            </Text>
-            <Ionicons name="arrow-forward" size={12} color="#D81B60" />
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };

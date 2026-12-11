@@ -1,4 +1,31 @@
+import { Image } from 'react-native';
 import { supabase } from '../config/supabase.js';
+
+const prefetchedImageUrls = new Set();
+
+/**
+ * Preloads HTTP/HTTPS image URLs into React Native's native image cache
+ * immediately on app startup / catalog load so images render instantaneously.
+ */
+export const prefetchImageUrls = (urls = [], limit = 250) => {
+  if (!Array.isArray(urls) || typeof Image?.prefetch !== 'function') return;
+  let queued = 0;
+  for (const raw of urls) {
+    if (queued >= limit) break;
+    const uri = getSafeImageUri(raw, '');
+    if (
+      uri &&
+      (uri.startsWith('http://') || uri.startsWith('https://')) &&
+      !prefetchedImageUrls.has(uri)
+    ) {
+      prefetchedImageUrls.add(uri);
+      queued++;
+      try {
+        Image.prefetch(uri).catch(() => {});
+      } catch (_) {}
+    }
+  }
+};
 
 // 1x1 transparent PNG data URI - completely valid for React Native Image and Web img, never triggers empty URI warning
 export const TRANSPARENT_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';

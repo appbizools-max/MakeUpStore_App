@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, StatusBar, BackHandler, ToastAndroid, Platform, InteractionManager, Keyboard, KeyboardAvoidingView } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, Image, TouchableOpacity, StatusBar, BackHandler, ToastAndroid, Platform, InteractionManager, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFonts,
@@ -35,12 +35,14 @@ import { DeliveryPartnerDashboard } from './src/features/staff/DeliveryPartnerDa
 import { CustomerUpiPaymentStatusScreen } from './src/features/cart/CustomerUpiPaymentStatusScreen';
 import { BogoOffersScreen } from './src/features/offers/BogoOffersScreen';
 import { FloatingCenterTabBar } from './src/components/navigation/FloatingCenterTabBar';
+import { FloatingViewCartBar } from './src/components/navigation/FloatingViewCartBar';
 import { NetworkStatusBanner } from './src/components/common/NetworkStatusBanner';
 import { StartupDiagnosticScreen } from './src/components/common/StartupDiagnosticScreen';
 import { runStartupHealthCheck } from './src/utils/startupHealthCheck';
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './src/config/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestFCMToken } from './src/utils/fcmService';
+import { triggerLightHaptic } from './src/utils/haptics';
 
 
 // Apply Manrope font globally � must be after imports, before component definitions
@@ -55,6 +57,16 @@ try {
   if (TextInput.defaultProps == null) TextInput.defaultProps = {};
   TextInput.defaultProps.style = [{ fontFamily: defaultFont }, TextInput.defaultProps.style];
   TextInput.defaultProps.autoCapitalize = 'characters';
+  if (Image.defaultProps == null) Image.defaultProps = {};
+  Image.defaultProps.fadeDuration = 0;
+  if (typeof TouchableOpacity?.prototype?.touchableHandlePress === 'function' && !TouchableOpacity.prototype.__salbeauHapticPatched) {
+    const origHandlePress = TouchableOpacity.prototype.touchableHandlePress;
+    TouchableOpacity.prototype.touchableHandlePress = function (...args) {
+      triggerLightHaptic();
+      return origHandlePress.apply(this, args);
+    };
+    TouchableOpacity.prototype.__salbeauHapticPatched = true;
+  }
 } catch (_) { }
 
 const MainShell = () => {
@@ -206,17 +218,26 @@ const MainShell = () => {
     }
   }, [currentScreen]);
 
-  // Pre-warm CategoryScreen in the background once Home is idle so "Shop by Categories" opens instantaneously
+  // Pre-warm all primary tab screens in the background once Home is idle so switching tabs is 0ms instant
   useEffect(() => {
-    if (isRestoringSession || visitedTabs.has('category')) return;
+    if (isRestoringSession) return;
+    const allTabs = ['category', 'search', 'wishlist', 'orders', 'profile'];
+    const missing = allTabs.filter(t => !visitedTabs.has(t));
+    if (missing.length === 0) return;
+
     let cancelled = false;
     const handle = InteractionManager.runAfterInteractions(() => {
       if (cancelled) return;
       setVisitedTabs(prev => {
-        if (prev.has('category')) return prev;
         const next = new Set(prev);
-        next.add('category');
-        return next;
+        let changed = false;
+        for (const t of allTabs) {
+          if (!next.has(t)) {
+            next.add(t);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
       });
     });
     return () => {
@@ -345,6 +366,7 @@ const MainShell = () => {
         pointerEvents="box-none"
       >
         <View style={{ flex: 1 }} pointerEvents="box-none">{renderScreen()}</View>
+        <FloatingViewCartBar isKeyboardVisible={isKeyboardVisible} />
       </KeyboardAvoidingView>
 
       {!hideBottomNav && !isKeyboardVisible && <FloatingCenterTabBar fourthTabMode="orders" />}

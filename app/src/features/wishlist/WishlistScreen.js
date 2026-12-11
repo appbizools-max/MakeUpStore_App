@@ -342,48 +342,6 @@ export const WishlistScreen = () => {
           </View>
         </ScrollView>
       )}
-
-      {/* ---------------- STICKY VIEW CART BOTTOM BAR ---------------- */}
-      {totalCartQuantity > 0 && (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 58,
-            left: 12,
-            right: 12,
-            zIndex: 50,
-            backgroundColor: '#D81B60',
-            shadowColor: '#D81B60',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.35,
-            shadowRadius: 10,
-            elevation: 8,
-          }}
-          className="rounded-2xl px-4 py-3 flex-row items-center justify-between"
-        >
-          <View className="flex-row items-center gap-3">
-            <View className="w-10 h-10 rounded-full bg-white/20 items-center justify-center">
-              <Ionicons name="bag-handle" size={20} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text className="text-sm font-black text-white tracking-wide">
-                {totalCartQuantity} {totalCartQuantity === 1 ? 'Item' : 'Items'} • ₹{totalCartPrice}
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => setCurrentScreen('cart')}
-            className="bg-white px-4 py-2.5 rounded-xl flex-row items-center gap-1.5 shadow-xs"
-          >
-            <Text className="text-xs font-black text-[#D81B60] uppercase tracking-wider">
-              View Cart
-            </Text>
-            <Ionicons name="arrow-forward" size={14} color="#D81B60" />
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };
