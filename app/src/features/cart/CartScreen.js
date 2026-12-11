@@ -260,6 +260,8 @@ export const CartScreen = () => {
                   <View className="flex-row items-center border border-[#F5A8C0] rounded-full px-2 py-1 bg-white gap-1 shadow-2xs">
                     <TouchableOpacity
                       onPress={() => updateCartQuantity(cartItemId, quantity - 1)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.65}
                       className="w-6 h-6 rounded-full bg-white items-center justify-center border border-[#FCE4EC]"
                     >
                       <Ionicons name="remove" size={12} color="#D81B60" />
@@ -271,6 +273,8 @@ export const CartScreen = () => {
 
                     <TouchableOpacity
                       onPress={() => updateCartQuantity(cartItemId, quantity + 1)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.65}
                       className="w-6 h-6 rounded-full bg-white items-center justify-center border border-[#FCE4EC]"
                     >
                       <Ionicons name="add" size={12} color="#D81B60" />

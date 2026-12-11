@@ -211,7 +211,7 @@ export const BrandCard = BrandWordmark;
  * - Pauses on hover (web) / touch (mobile).
  * - Battery & CPU friendly: pauses animation when app is backgrounded.
  */
-export const ContinuousBrandScroller = ({
+export const ContinuousBrandScroller = React.memo(({
   brands = [],
   onSelectBrand,
   onViewAll
@@ -225,6 +225,7 @@ export const ContinuousBrandScroller = ({
   const currentOffsetRef = useRef(0);
   const dragStartOffsetRef = useRef(0);
   const resumeTimeoutRef = useRef(null);
+  const [measuredSetWidth, setMeasuredSetWidth] = useState(0);
 
   // Keep track of current animated value
   useEffect(() => {
@@ -254,15 +255,11 @@ export const ContinuousBrandScroller = ({
       result.push(bObj);
     });
 
-    // Cap marquee base items to 30 brands (90 total nodes vs 1,000+) for fast startup & 60fps scrolling
-    let baseList = result.slice(0, 30);
-    if (baseList.length > 0 && baseList.length < 6) {
-      while (baseList.length < 8) {
-        baseList = [...baseList, ...result.slice(0, 30)];
-      }
-    }
-    return baseList;
+    // Cap marquee base items to 30 brands (never duplicate small lists into fake repeats)
+    return result.slice(0, 30);
   }, [brands]);
+
+  const shouldMarquee = normalizedBrands.length >= 4;
 
   // Approximate item width per wordmark for smooth linear looping
   const estimatedItemWidth = useMemo(() => {
@@ -270,16 +267,18 @@ export const ContinuousBrandScroller = ({
     return isTablet ? 165 : 150;
   }, [isTablet]);
 
-  // Exact pixel width of one full base set
+  // Exact pixel width of one full base set (uses measured totalWidth / 3 when available for zero-jump looping)
   const singleSetWidth = useMemo(() => {
+    if (measuredSetWidth > 20) return measuredSetWidth;
     return Math.max(SCREEN_WIDTH, normalizedBrands.length * estimatedItemWidth);
-  }, [normalizedBrands.length, estimatedItemWidth]);
+  }, [measuredSetWidth, normalizedBrands.length, estimatedItemWidth]);
 
-  // Triple repeat for seamless looping without visual jumps (Set A, Set B, Set C)
+  // Triple repeat only when enough unique brands exist for marquee; otherwise render once cleanly
   const loopItems = useMemo(() => {
     if (normalizedBrands.length === 0) return [];
+    if (!shouldMarquee) return normalizedBrands;
     return [...normalizedBrands, ...normalizedBrands, ...normalizedBrands];
-  }, [normalizedBrands]);
+  }, [normalizedBrands, shouldMarquee]);
 
   // Normalizes an offset into the valid range [-singleSetWidth, 0]
   const wrapOffset = useCallback((offset, width) => {
@@ -332,16 +331,19 @@ export const ContinuousBrandScroller = ({
     }, delayMs);
   }, [startAnimation]);
 
-  // Start scrolling once base items are loaded
+  // Start scrolling once base items are loaded (only when marquee is active)
   useEffect(() => {
-    if (singleSetWidth > 0 && !isInteractingRef.current && isAppActiveRef.current) {
+    if (shouldMarquee && singleSetWidth > 0 && !isInteractingRef.current && isAppActiveRef.current) {
       startAnimation(currentOffsetRef.current);
+    } else if (!shouldMarquee && loopAnimRef.current) {
+      loopAnimRef.current.stop();
+      animX.setValue(0);
     }
     return () => {
       if (loopAnimRef.current) loopAnimRef.current.stop();
       if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
     };
-  }, [singleSetWidth, startAnimation]);
+  }, [shouldMarquee, singleSetWidth, startAnimation, animX]);
 
   // Battery & CPU optimization: pause when backgrounded, resume when active
   useEffect(() => {
@@ -441,41 +443,75 @@ export const ContinuousBrandScroller = ({
         </TouchableOpacity>
       </View>
 
-      {/* GPU-Accelerated Infinite Horizontal Brand Wordmark Strip */}
-      <View
-        style={{
-          overflow: 'hidden',
-          width: '100%',
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 1,
-          borderBottomWidth: 1,
-          borderColor: '#F3F4F6',
-          paddingVertical: 4,
-        }}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        {...panResponder.panHandlers}
-      >
-        <Animated.View
+      {/* GPU-Accelerated Infinite Horizontal Brand Wordmark Strip (or static row when <4 brands) */}
+      {shouldMarquee ? (
+        <View
+          style={{
+            overflow: 'hidden',
+            width: '100%',
+            backgroundColor: '#FFFFFF',
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: '#F3F4F6',
+            paddingVertical: 4,
+          }}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          {...panResponder.panHandlers}
+        >
+          <Animated.View
+            onLayout={(e) => {
+              const totalW = e.nativeEvent.layout.width;
+              if (totalW > 60 && normalizedBrands.length > 0) {
+                const exactSetW = totalW / 3;
+                if (Math.abs(exactSetW - measuredSetWidth) > 2) {
+                  setMeasuredSetWidth(exactSetW);
+                }
+              }
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              transform: [{ translateX: animX }],
+            }}
+          >
+            {loopItems.map((brandItem, idx) => (
+              <BrandWordmark
+                key={`brand_wordmark_${brandItem.id || brandItem.name}_${idx}`}
+                brand={brandItem}
+                onSelectBrand={onSelectBrand}
+                isTablet={isTablet}
+                showDivider={idx < loopItems.length - 1}
+              />
+            ))}
+          </Animated.View>
+        </View>
+      ) : (
+        <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            transform: [{ translateX: animX }],
+            flexWrap: 'wrap',
+            backgroundColor: '#FFFFFF',
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: '#F3F4F6',
+            paddingVertical: 4,
           }}
         >
           {loopItems.map((brandItem, idx) => (
             <BrandWordmark
-              key={`brand_wordmark_${brandItem.id || brandItem.name}_${idx}`}
+              key={`brand_wordmark_static_${brandItem.id || brandItem.name}_${idx}`}
               brand={brandItem}
               onSelectBrand={onSelectBrand}
               isTablet={isTablet}
               showDivider={idx < loopItems.length - 1}
             />
           ))}
-        </Animated.View>
-      </View>
+        </View>
+      )}
     </View>
   );
-};
+});
 
 export default ContinuousBrandScroller;

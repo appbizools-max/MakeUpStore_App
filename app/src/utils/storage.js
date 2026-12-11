@@ -148,6 +148,46 @@ export const storage = {
     return memoryCache.get(key) || null;
   },
 
+  async multiGet(keys = []) {
+    if (!Array.isArray(keys) || keys.length === 0) return {};
+    const out = {};
+    const missing = [];
+    for (const k of keys) {
+      if (memoryCache.has(k)) {
+        out[k] = memoryCache.get(k);
+      } else {
+        missing.push(k);
+      }
+    }
+    if (missing.length === 0) return out;
+
+    if (asyncStorageInstance && typeof asyncStorageInstance.multiGet === 'function') {
+      try {
+        const pairs = await Promise.race([
+          asyncStorageInstance.multiGet(missing),
+          new Promise(resolve => setTimeout(() => resolve([]), 300))
+        ]);
+        if (Array.isArray(pairs)) {
+          for (const [k, v] of pairs) {
+            if (v !== null && v !== undefined) {
+              memoryCache.set(k, v);
+              out[k] = v;
+            }
+          }
+          return out;
+        }
+      } catch (_) {}
+    }
+
+    const fallbackResults = await Promise.all(missing.map(k => storage.getItem(k)));
+    missing.forEach((k, idx) => {
+      if (fallbackResults[idx] !== null && fallbackResults[idx] !== undefined) {
+        out[k] = fallbackResults[idx];
+      }
+    });
+    return out;
+  },
+
   async setItem(key, value) {
     const strVal = String(value);
     memoryCache.set(key, strVal);
@@ -156,6 +196,7 @@ export const storage = {
     if (asyncStorageInstance && typeof asyncStorageInstance.setItem === 'function') {
       try {
         await asyncStorageInstance.setItem(key, strVal);
+        return;
       } catch (_) {}
     }
 
@@ -192,6 +233,7 @@ export const storage = {
     if (asyncStorageInstance && typeof asyncStorageInstance.removeItem === 'function') {
       try {
         await asyncStorageInstance.removeItem(key);
+        return;
       } catch (_) {}
     }
 

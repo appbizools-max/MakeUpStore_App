@@ -15,11 +15,15 @@ export const CHECK_TIER = Object.freeze({
 
 const withTimeout = async (promiseFactory, timeoutMs = 6000) => {
   let timer = null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
   try {
     return await Promise.race([
-      promiseFactory(),
+      promiseFactory(controller?.signal),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Request timed out after ${timeoutMs}ms`)), timeoutMs);
+        timer = setTimeout(() => {
+          try { controller?.abort(); } catch (_) {}
+          reject(new Error(`Request timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
       })
     ]);
   } finally {

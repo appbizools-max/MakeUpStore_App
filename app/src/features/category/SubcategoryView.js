@@ -88,9 +88,9 @@ export const SubcategoryView = ({
       >
         <View
           style={{
-            backgroundColor: '#FFF0F5',
-            borderColor: '#F6DCE6',
-            borderWidth: 1.2,
+            backgroundColor: '#FFFFFF',
+            borderColor: '#F3F4F6',
+            borderWidth: 1,
             borderRadius: 18,
             paddingVertical: 14,
             paddingHorizontal: 16,
@@ -98,10 +98,10 @@ export const SubcategoryView = ({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            shadowColor: '#C2477A',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.05,
-            shadowRadius: 6,
+            shadowColor: '#000000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.04,
+            shadowRadius: 4,
             elevation: 1
           }}
         >
@@ -109,10 +109,7 @@ export const SubcategoryView = ({
             style={{
               width: 44,
               height: 44,
-              borderRadius: 22,
-              backgroundColor: '#FFF0F5',
-              borderColor: '#F8B4D9',
-              borderWidth: 1,
+              backgroundColor: 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 12,
@@ -213,7 +210,7 @@ export const SubcategoryView = ({
                   width: 32,
                   height: 32,
                   borderRadius: 16,
-                  backgroundColor: '#FFF0F5',
+                  backgroundColor: '#FFFFFF',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0

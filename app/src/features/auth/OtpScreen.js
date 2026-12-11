@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, ScrollView, StatusBar, ActivityIndicator, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { ROLE_LABELS, ROLE_SHORT_TITLES } from '../../utils/b2bVerificationService';
@@ -26,6 +26,12 @@ export const OtpScreen = () => {
 
   const inFlightRef = useRef(false);
   const inputRefs = useRef([]);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
 
   const isOtpComplete = otp.every(d => d.trim().length === 1);
 
@@ -36,20 +42,16 @@ export const OtpScreen = () => {
     }
   }, [userProfile?.phone, prefetchUserProfile]);
 
-  // Smooth countdown timer
+  // Smooth countdown timer (restarts cleanly whenever Resend OTP resets timerSeconds)
+  const isTimerRunning = timerSeconds > 0;
   useEffect(() => {
+    if (!isTimerRunning) return;
     const interval = setInterval(() => {
-      setTimerSeconds(prev => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimerSeconds(prev => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [isTimerRunning]);
 
   const formatTimer = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -62,13 +64,31 @@ export const OtpScreen = () => {
   const handleDigitChange = (index, val) => {
     setOtpError('');
     setIsUnregistered(false);
-    const cleanVal = val.replace(/\D/g, '');
+    const cleanVal = String(val || '').replace(/\D/g, '');
+
+    // Handle SMS OTP autofill or pasting full 4-digit code into any box
+    if (cleanVal.length > 1) {
+      const digits = cleanVal.slice(0, 4).split('');
+      const filled = ['', '', '', ''];
+      digits.forEach((d, i) => { filled[i] = d; });
+      setOtp(filled);
+      const focusIdx = Math.min(digits.length, 3);
+      if (digits.length >= 4) {
+        Keyboard.dismiss();
+      } else if (inputRefs.current[focusIdx]) {
+        inputRefs.current[focusIdx].focus();
+      }
+      return;
+    }
+
     const updated = [...otp];
-    updated[index] = cleanVal ? cleanVal.slice(-1) : '';
+    updated[index] = cleanVal;
     setOtp(updated);
 
     if (cleanVal && index < 3 && inputRefs.current[index + 1]) {
       inputRefs.current[index + 1].focus();
+    } else if (cleanVal && index === 3 && updated.every(d => d.length === 1)) {
+      Keyboard.dismiss();
     }
   };
 
@@ -81,8 +101,19 @@ export const OtpScreen = () => {
   };
 
   // ── OTP VERIFICATION & RECOGNITION OF EXISTING / NEW ACCOUNTS ─────────
-  const handleVerifyOtp = async () => {
-    if (!isOtpComplete || inFlightRef.current) return;
+  const handleVerifyOtp = async (overrideCode = null) => {
+    const code = typeof overrideCode === 'string' ? overrideCode : otp.join('');
+    if (inFlightRef.current) return;
+
+    if (timerSeconds <= 0) {
+      setOtpError('This OTP has expired. Please tap Resend OTP to receive a new code.');
+      return;
+    }
+    if (code.length !== 4 || !/^\d{4}$/.test(code)) {
+      setOtpError('Please enter a valid 4-digit verification code.');
+      return;
+    }
+
     inFlightRef.current = true;
     setIsVerifying(true);
     setOtpError('');
@@ -90,48 +121,71 @@ export const OtpScreen = () => {
     setMultipleAccounts([]);
 
     try {
-      const code = otp.join('');
-      // In production/simulation, accept valid 4-digit code
-      if (code.length !== 4) {
-        setOtpError('Please enter the full 4-digit verification code.');
-        return;
-      }
-
-      // Query database for existing registered accounts matching this verified phone
+      // Query database for existing registered accounts matching this verified phone (with 8s timeout guard)
       const phoneToVerify = userProfile?.phone || '';
       let lookupResult = { isRegistered: false, accounts: [] };
 
       if (lookupUserAccountsByPhone) {
-        lookupResult = await lookupUserAccountsByPhone(phoneToVerify);
+        lookupResult = await Promise.race([
+          lookupUserAccountsByPhone(phoneToVerify),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 8000))
+        ]);
       }
 
-      const { isRegistered, accounts } = lookupResult;
+      if (!isMountedRef.current) return;
+      const { isRegistered, accounts } = lookupResult || { isRegistered: false, accounts: [] };
 
       // ── SCENARIO A: SINGLE REGISTERED ACCOUNT (DIRECT DASHBOARD) ─────────
       if (isRegistered && accounts.length === 1) {
+        Keyboard.dismiss();
         if (loginWithAccount) {
-          await loginWithAccount(accounts[0]);
+          await Promise.race([
+            loginWithAccount(accounts[0]),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 8000))
+          ]);
         }
         return;
       }
 
       // ── SCENARIO B: MULTIPLE REGISTERED ACCOUNT ROLES ─────────────────────
       if (isRegistered && accounts.length > 1) {
+        Keyboard.dismiss();
         setMultipleAccounts(accounts);
         return;
       }
 
       // ── SCENARIO C: NEW USER (NOT REGISTERED) ───────────────────────────
       // Display: "Your mobile number is not registered." + "Register Now" button
+      Keyboard.dismiss();
       setIsUnregistered(true);
     } catch (e) {
       console.warn('OTP Verification note:', e);
-      setOtpError('Verification could not be completed. Please check your network and try again.');
+      if (isMountedRef.current) {
+        setOtpError(
+          e?.message === 'TIMEOUT'
+            ? 'Verification timed out due to slow network. Please try again.'
+            : 'Verification could not be completed. Please check your network and try again.'
+        );
+      }
     } finally {
       inFlightRef.current = false;
-      setIsVerifying(false);
+      if (isMountedRef.current) {
+        setIsVerifying(false);
+      }
     }
   };
+
+  // Auto-verify once all 4 digits are entered/autofilled (and not already failed/unregistered)
+  useEffect(() => {
+    if (isOtpComplete && !inFlightRef.current && !isVerifying && !otpError && !isUnregistered && multipleAccounts.length === 0 && timerSeconds > 0) {
+      const t = setTimeout(() => {
+        if (!inFlightRef.current) {
+          handleVerifyOtp(otp.join(''));
+        }
+      }, 120);
+      return () => clearTimeout(t);
+    }
+  }, [isOtpComplete]);
 
   const handleSelectMultipleAccount = async (account) => {
     if (isSelectingAccount || !account) return;
@@ -220,7 +274,9 @@ export const OtpScreen = () => {
                 onChangeText={(val) => handleDigitChange(index, val)}
                 onKeyPress={(e) => handleKeyPress(index, e)}
                 keyboardType="number-pad"
-                maxLength={1}
+                textContentType={index === 0 ? 'oneTimeCode' : 'none'}
+                autoComplete={index === 0 ? 'sms-otp' : 'off'}
+                maxLength={index === 0 ? 4 : 1}
                 className="text-2xl font-black text-[#3A2430] text-center w-full"
                 autoFocus={index === 0}
               />

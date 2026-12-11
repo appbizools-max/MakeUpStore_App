@@ -340,6 +340,14 @@ export const ProductListingView = ({
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={120}
+        onScroll={(e) => {
+          if (filteredProducts.length <= visibleCount) return;
+          const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 350) {
+            setVisibleCount(prev => (prev < filteredProducts.length ? prev + 24 : prev));
+          }
+        }}
         contentContainerStyle={{
           paddingHorizontal: 14,
           paddingTop: 12,

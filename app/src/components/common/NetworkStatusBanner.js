@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Animated, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../config/supabase';
+import { updateNetworkFromProbe } from '../../utils/networkOptimizer';
 
 /**
  * Universal Network Status Top Banner for Mobile & Web
@@ -16,9 +17,10 @@ export const NetworkStatusBanner = () => {
   const failStreakRef = useRef(0);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  const markOnline = () => {
+  const markOnline = (rttMs = null) => {
     slowStreakRef.current = 0;
     failStreakRef.current = 0;
+    updateNetworkFromProbe({ ok: true, rttMs });
     if (wasOfflineRef.current) {
       setNetworkStatus('restored');
       if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
@@ -35,6 +37,7 @@ export const NetworkStatusBanner = () => {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
       wasOfflineRef.current = true;
       setNetworkStatus('offline');
+      updateNetworkFromProbe({ ok: false });
       return;
     }
 
@@ -53,11 +56,13 @@ export const NetworkStatusBanner = () => {
 
       await fetch(probeUrl, probeOpts);
       clearTimeout(timeoutId);
-      markOnline();
+      const rttMs = Date.now() - startTime;
+      markOnline(rttMs);
     } catch (err) {
       if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
         wasOfflineRef.current = true;
         setNetworkStatus('offline');
+        updateNetworkFromProbe({ ok: false });
         return;
       }
       if (err?.name !== 'AbortError') {
@@ -65,6 +70,7 @@ export const NetworkStatusBanner = () => {
         if (failStreakRef.current >= 3) {
           wasOfflineRef.current = true;
           setNetworkStatus('offline');
+          updateNetworkFromProbe({ ok: false });
         }
       }
     }

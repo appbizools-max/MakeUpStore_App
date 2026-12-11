@@ -16,6 +16,7 @@ import { useApp } from '../../context/AppContext';
 import { getProductTiersForRole } from '../../utils/quantityTiersUtils';
 import { isB2BRole } from '../../utils/b2bVerificationService';
 import { getSafeImageUri, getSafeImageSource } from '../../utils/imageUtils';
+import { ProgressiveProductImage } from '../../components/common/ProgressiveProductImage';
 import { getCartKey, getSafeProductShadesList } from '../../utils/cartKeyUtils';
 import { getVisiblePurchaseOptionsForUser } from '../../utils/purchaseOptionsUtils';
 
@@ -420,10 +421,12 @@ export const ProductDetailScreen = () => {
                 style={{ width: SCREEN_WIDTH, height: 350 }}
                 className="items-center justify-center bg-white p-4"
               >
-                <Image
-                  source={getSafeImageSource(imgUri)}
+                <ProgressiveProductImage
+                  uri={imgUri}
+                  thumbnailUri={selectedShade?.image || selectedProduct?.image}
                   style={{ width: '100%', height: '100%' }}
                   resizeMode="contain"
+                  fallbackIconSize={36}
                 />
               </View>
             ))}

@@ -3,6 +3,7 @@ import {
   View,
   Text,
   ScrollView,
+  FlatList,
   TouchableOpacity,
   Image,
   Platform,
@@ -14,49 +15,188 @@ import {
 } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { useApp, DEFAULT_HOME_BANNERS } from '../../context/AppContext';
-import { getSafeImageSource } from '../../utils/imageUtils';
+import { getSafeImageSource, getOptimizedImageUri } from '../../utils/imageUtils';
 import { storage } from '../../utils/storage';
 import { getCartQuantityMap, getCartKey, getSafeProductShadesList } from '../../utils/cartKeyUtils';
 import { getCategoryFA5Icon } from '../../utils/categoryIcons';
 import { cleanProductDisplayName } from '../../utils/productDisplayNameUtils';
-import { getSubcategoriesForCategory, findCategoryConfig, CATEGORY_IMAGES } from '../../config/categoriesHierarchy';
+import { getSubcategoriesForCategory, findCategoryConfig, filterProductsByHierarchy, isMatchCategory, CATEGORY_IMAGES } from '../../config/categoriesHierarchy';
 import { PurplleProductCard } from '../../components/PurplleProductCard';
+import { ProgressiveProductImage } from '../../components/common/ProgressiveProductImage';
 import { ContinuousBrandScroller } from './components/ContinuousBrandScroller';
 
 // Default promotional banner ratio (1080 x 650 px ≈ 1.66:1)
 const PROMO_ASPECT_RATIO = 1080 / 650;
+const bannerRatioCache = new Map();
 
-const ResponsiveBannerImage = ({ uri, defaultRatio = PROMO_ASPECT_RATIO, style = {} }) => {
-  const [ratio, setRatio] = useState(defaultRatio);
-
-  useEffect(() => {
-    if (!uri || typeof uri !== 'string') return;
-    let mounted = true;
-    Image.getSize(
-      uri,
-      (w, h) => {
-        if (mounted && w > 0 && h > 0) {
-          const measured = Math.min(3.2, Math.max(0.6, w / h));
-          setRatio(measured);
-        }
-      },
-      () => {
-        if (mounted) setRatio(defaultRatio);
-      }
-    );
-    return () => { mounted = false; };
-  }, [uri, defaultRatio]);
+const ResponsiveBannerImage = React.memo(({ uri, defaultRatio = PROMO_ASPECT_RATIO, style = {} }) => {
+  // Lock aspect ratio to defaultRatio so async image measurement never triggers vertical layout shifts
+  const ratio = (uri && bannerRatioCache.get(uri)) || defaultRatio;
+  const optimizedUri = getOptimizedImageUri(uri, { isBanner: true });
 
   return (
     <View style={[{ width: '100%', aspectRatio: ratio, backgroundColor: '#FFFDF9' }, style]}>
-      <Image
-        source={{ uri }}
+      <ProgressiveProductImage
+        source={getSafeImageSource(optimizedUri, '')}
         style={{ width: '100%', height: '100%' }}
         resizeMode="contain"
+        placeholderColor="#FFF8FA"
       />
     </View>
   );
-};
+});
+
+const BannerSlideItem = React.memo(({ banner, screenWidth, bannerWidth, onPress }) => {
+  const imgUri = banner.mobileImageUrl || banner.imageUrl;
+  return (
+    <View style={{ width: screenWidth, paddingHorizontal: 16, alignItems: 'center' }}>
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={() => onPress(banner)}
+        style={{
+          width: bannerWidth,
+          borderRadius: 18,
+          borderWidth: 1.2,
+          borderColor: '#E0A96D',
+          backgroundColor: '#FFFDF9',
+          overflow: 'hidden',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+          elevation: 3,
+        }}
+      >
+        <ResponsiveBannerImage uri={imgUri} defaultRatio={PROMO_ASPECT_RATIO} />
+      </TouchableOpacity>
+    </View>
+  );
+});
+
+const PromoBannerCarousel = React.memo(({ banners, screenWidth, bannerWidth, onBannerPress, isLoading = false }) => {
+  const [activeSlide, setActiveSlide] = useState(0);
+  const rawSlideRef = useRef(0);
+  const isBannerDraggingRef = useRef(false);
+  const bannerScrollRef = useRef(null);
+
+  const loopBanners = useMemo(() => {
+    if (!Array.isArray(banners) || banners.length <= 1) return banners || [];
+    return [...banners, banners[0]];
+  }, [banners]);
+
+  useEffect(() => {
+    rawSlideRef.current = 0;
+    setActiveSlide(0);
+    bannerScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [banners.length]);
+
+  useEffect(() => {
+    if (banners.length <= 1 || !screenWidth) return;
+    let resetTimer = null;
+    const timer = setInterval(() => {
+      if (isBannerDraggingRef.current) return;
+      const nextRaw = rawSlideRef.current + 1;
+      rawSlideRef.current = nextRaw;
+      setActiveSlide(nextRaw % banners.length);
+      bannerScrollRef.current?.scrollToOffset({ offset: nextRaw * screenWidth, animated: true });
+
+      if (nextRaw >= banners.length) {
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          rawSlideRef.current = 0;
+          bannerScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+        }, 450);
+      }
+    }, 3200);
+    return () => {
+      clearInterval(timer);
+      if (resetTimer) clearTimeout(resetTimer);
+    };
+  }, [banners.length, screenWidth]);
+
+  const keyExtractor = useCallback((banner, index) => `${banner.id || 'banner'}_${index}`, []);
+  const getItemLayout = useCallback((_, index) => ({
+    length: screenWidth,
+    offset: screenWidth * index,
+    index,
+  }), [screenWidth]);
+  const renderItem = useCallback(({ item }) => (
+    <BannerSlideItem
+      banner={item}
+      screenWidth={screenWidth}
+      bannerWidth={bannerWidth}
+      onPress={onBannerPress}
+    />
+  ), [screenWidth, bannerWidth, onBannerPress]);
+
+  if (!banners || banners.length === 0) {
+    if (!isLoading) return null;
+    return (
+      <View style={{ marginTop: 4, marginBottom: 18, paddingHorizontal: 16, alignItems: 'center' }}>
+        <View
+          style={{
+            width: bannerWidth,
+            aspectRatio: PROMO_ASPECT_RATIO,
+            borderRadius: 18,
+            backgroundColor: '#F3F4F6',
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+          }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ marginTop: 4, marginBottom: 18 }}>
+      <FlatList
+        ref={bannerScrollRef}
+        data={loopBanners}
+        horizontal
+        pagingEnabled
+        initialNumToRender={2}
+        maxToRenderPerBatch={2}
+        windowSize={3}
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={keyExtractor}
+        getItemLayout={getItemLayout}
+        renderItem={renderItem}
+        onScrollBeginDrag={() => { isBannerDraggingRef.current = true; }}
+        onScrollEndDrag={() => { isBannerDraggingRef.current = false; }}
+        onMomentumScrollEnd={(e) => {
+          isBannerDraggingRef.current = false;
+          if (!screenWidth) return;
+          const rawIdx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
+          if (banners.length > 1 && rawIdx >= banners.length) {
+            rawSlideRef.current = 0;
+            setActiveSlide(0);
+            bannerScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+          } else if (rawIdx >= 0 && rawIdx < banners.length) {
+            rawSlideRef.current = rawIdx;
+            setActiveSlide(rawIdx);
+          }
+        }}
+        scrollEventThrottle={16}
+      />
+
+      {banners.length > 1 && (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8, gap: 5 }}>
+          {banners.map((_, i) => (
+            <View
+              key={i}
+              style={{
+                width: activeSlide === i ? 22 : 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: activeSlide === i ? '#D81B60' : '#F8BBD0',
+              }}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+});
 
 // Reusable Section Header Component
 const SectionHeader = ({
@@ -112,16 +252,16 @@ const SkeletonCategoryCard = () => (
   </View>
 );
 
-const SkeletonProductCard = () => (
+const SkeletonProductCard = ({ style = {} }) => (
   <View
-    style={{ width: 172, borderColor: '#FCE4EC', borderWidth: 1 }}
-    className="mr-3 bg-white rounded-2xl p-2.5 shadow-xs flex-col"
+    style={[{ width: 172, borderColor: '#F3F4F6', borderWidth: 1 }, style]}
+    className="mr-3 bg-white rounded-2xl p-2.5 flex-col"
   >
-    <View style={{ width: '100%', height: 126 }} className="rounded-xl mb-2 bg-[#F3F4F6] opacity-60" />
-    <View style={{ width: 60, height: 8 }} className="rounded bg-white mb-1.5 opacity-60" />
-    <View style={{ width: 110, height: 12 }} className="rounded bg-white mb-2 opacity-60" />
-    <View style={{ width: 80, height: 14 }} className="rounded bg-white opacity-60 mb-2" />
-    <View style={{ width: '100%', height: 28 }} className="rounded-full bg-white opacity-60 mt-auto" />
+    <View style={{ width: '100%', height: 126 }} className="rounded-xl mb-2 bg-[#F3F4F6]" />
+    <View style={{ width: 60, height: 8 }} className="rounded bg-[#F3F4F6] mb-1.5" />
+    <View style={{ width: 110, height: 12 }} className="rounded bg-[#F3F4F6] mb-2" />
+    <View style={{ width: 80, height: 14 }} className="rounded bg-[#F3F4F6] mb-2" />
+    <View style={{ width: '100%', height: 28 }} className="rounded-full bg-[#F3F4F6] mt-auto" />
   </View>
 );
 
@@ -197,10 +337,12 @@ const BrandCard = ({ brand, onSelectBrand, onInteractionStart, onInteractionEnd,
               padding: 1.5,
             }}
           >
-            <Image
+            <ProgressiveProductImage
               source={getSafeImageSource(brand.logo)}
               style={{ width: '100%', height: '100%' }}
               resizeMode="contain"
+              placeholderColor="#FFFFFF"
+              fallbackIconSize={12}
             />
           </View>
         )}
@@ -296,7 +438,10 @@ const HomeProductCard = React.memo(({
 
   const discountPercent = (mrp > rolePrice && mrp > 0) ? Math.round(((mrp - rolePrice) / mrp) * 100) : 0;
 
-  const displayImage = selectedShade?.image || selectedShade?.imageUrl || product?.image;
+  const displayImage = getOptimizedImageUri(
+    selectedShade?.image || selectedShade?.imageUrl || product,
+    { fallback: product?.image || '' }
+  );
 
   return (
     <TouchableOpacity
@@ -312,8 +457,9 @@ const HomeProductCard = React.memo(({
       <View
         style={{ width: '100%', height: 126, borderColor: '#F3F4F6', borderWidth: 1 }} className="relative rounded-xl overflow-hidden mb-2 bg-white items-center justify-center"
       >
-        <Image
-          source={getSafeImageSource(displayImage, '')}
+        <ProgressiveProductImage
+          source={getSafeImageSource(displayImage, product?.image || '')}
+          fallbackUri={product?.image || ''}
           style={{ width: '88%', height: '88%' }}
           resizeMode="contain"
         />
@@ -644,30 +790,56 @@ export const HomeScreen = () => {
     setCurrentScreen('product');
   }, [setSelectedProduct, setSelectedShade, setCurrentScreen]);
 
-  // Continuous Promotional Banners Slideshow
-  const [activeSlide, setActiveSlide] = useState(0);
-  const activeSlideRef = useRef(0);
-  const bannerScrollRef = useRef(null);
+  const doesBannerMatchCategory = useCallback((banner, categoryName) => {
+    if (!banner || !categoryName) return false;
+    const fields = [
+      banner.categoryName,
+      banner.category,
+      banner.categoryId,
+      banner.destinationId,
+      banner.title,
+      banner.subtitle,
+      banner.searchQuery,
+    ].filter(Boolean);
+
+    const targetNorm = String(categoryName).toLowerCase().trim();
+    return fields.some(f => {
+      const s = String(f).toLowerCase().trim();
+      return isMatchCategory(s, targetNorm) || (targetNorm.length >= 4 && s.includes(targetNorm));
+    });
+  }, []);
 
   const displayBanners = useMemo(() => {
     const source = Array.isArray(activeBanners) ? activeBanners : [];
-    return source.filter(b => b && b.id !== 'banner_1' && b.title !== 'Glow Your Own Way' && b.name !== 'Glow Your Own Way');
-  }, [activeBanners]);
+    return source.filter(b => {
+      if (
+        !b ||
+        !(b.mobileImageUrl || b.imageUrl) ||
+        b.id === 'banner_1' ||
+        b.title === 'Glow Your Own Way' ||
+        b.name === 'Glow Your Own Way'
+      ) {
+        return false;
+      }
+      if (isCategoryMode) {
+        return doesBannerMatchCategory(b, activeDepartmentTab);
+      }
+      return true;
+    });
+  }, [activeBanners, isCategoryMode, activeDepartmentTab, doesBannerMatchCategory]);
 
-  useEffect(() => {
-    activeSlideRef.current = activeSlide;
-  }, [activeSlide]);
-
-  useEffect(() => {
-    if (displayBanners.length <= 1) return;
-    const timer = setInterval(() => {
-      const next = (activeSlideRef.current + 1) % displayBanners.length;
-      activeSlideRef.current = next;
-      setActiveSlide(next);
-      bannerScrollRef.current?.scrollTo({ x: next * (bannerWidth + 12), animated: true });
-    }, 3600);
-    return () => clearInterval(timer);
-  }, [displayBanners.length, bannerWidth]);
+  const categoryScopedLayers = useMemo(() => {
+    if (!isCategoryMode) return bannersByLayer;
+    const filterLayer = (list) =>
+      (Array.isArray(list) ? list : []).filter(b => doesBannerMatchCategory(b, activeDepartmentTab));
+    return {
+      hero: filterLayer(bannersByLayer?.hero),
+      promotional: filterLayer(bannersByLayer?.promotional),
+      category: filterLayer(bannersByLayer?.category),
+      small_promo: filterLayer(bannersByLayer?.small_promo),
+      featured: filterLayer(bannersByLayer?.featured),
+    };
+  }, [isCategoryMode, bannersByLayer, activeDepartmentTab, doesBannerMatchCategory]);
 
   const handleBannerClick = useCallback((banner) => {
     if (!banner) {
@@ -753,7 +925,7 @@ export const HomeScreen = () => {
     } else if ((destType === 'EXTERNAL_URL' || destType === 'CUSTOM_URL') && (banner.customUrl || destId)) {
       const targetUrl = banner.customUrl || destId;
       if (/^https?:\/\//i.test(targetUrl)) {
-        Linking.openURL(targetUrl).catch(() => {});
+        Linking.openURL(targetUrl).catch(() => { });
       }
     } else {
       if (setGlobalSearchQuery) setGlobalSearchQuery(destId || banner.title || '');
@@ -851,6 +1023,25 @@ export const HomeScreen = () => {
       subs = getSubcategoriesForCategory ? getSubcategoriesForCategory(targetCat) : [];
     }
 
+    // Fallback: derive subcategories directly from already-loaded products for this category
+    if ((!subs || subs.length === 0) && Array.isArray(activeProducts) && activeProducts.length > 0) {
+      const catLower = (targetCat.name || activeDepartmentTab || '').toLowerCase().trim();
+      const seenSubs = new Set();
+      const derived = [];
+      for (const p of activeProducts) {
+        const pCat = (p.category || p.categoryName || '').toLowerCase().trim();
+        const pSub = (p.subcategory || p.subCategory || '').trim();
+        if (pSub && (pCat === catLower || pCat.includes(catLower) || catLower.includes(pCat))) {
+          const k = pSub.toLowerCase();
+          if (!seenSubs.has(k)) {
+            seenSubs.add(k);
+            derived.push({ id: `sub_prod_${k.replace(/\s+/g, '_')}`, name: pSub });
+          }
+        }
+      }
+      if (derived.length > 0) subs = derived;
+    }
+
     // High-fidelity fallback subcategories matching beauty store standards
     if (!subs || subs.length === 0) {
       const dLower = (activeDepartmentTab || '').toLowerCase();
@@ -881,42 +1072,46 @@ export const HomeScreen = () => {
       }
     }
     return subs || [];
-  }, [isCategoryMode, activeDepartmentTab, categoryNavTabs, displayCategories, subcategories]);
+  }, [isCategoryMode, activeDepartmentTab, categoryNavTabs, displayCategories, subcategories, activeProducts]);
+
+  // Pre-index activeProducts by normalized category key for <1ms O(1) category switching
+  const productsByCategoryMap = useMemo(() => {
+    const map = new Map();
+    const list = activeProducts || [];
+    for (const p of list) {
+      if (!p) continue;
+      const key = String(p.category || p.categoryName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!key) continue;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(p);
+    }
+    return map;
+  }, [activeProducts]);
 
   // Dynamic Product Filter based on Active Category Tab & Subcategory Selection
   const filteredCategoryProducts = useMemo(() => {
-    let prods = activeProducts || [];
-
-    // 1. Filter by Active Top Category Tab (if not 'All')
-    if (isCategoryMode) {
-      const activeTabObj = categoryNavTabs.find(
+    const baseProducts = activeProducts || [];
+    if (!isCategoryMode && (!selectedCategoryFilter || selectedCategoryFilter === 'All')) {
+      return baseProducts;
+    }
+    const activeTabObj = isCategoryMode
+      ? categoryNavTabs.find(
         t => t.label.toLowerCase() === activeDepartmentTab.toLowerCase() || t.name.toLowerCase() === activeDepartmentTab.toLowerCase()
-      );
-      const targetCatName = (activeTabObj?.name || activeDepartmentTab).toLowerCase().trim();
+      )
+      : null;
+    const targetCatName = isCategoryMode ? (activeTabObj?.name || activeDepartmentTab) : null;
+    const targetSubName = (selectedCategoryFilter && selectedCategoryFilter !== 'All') ? selectedCategoryFilter : null;
 
-      prods = prods.filter(p => {
-        const pCat = (p.category || p.categoryName || '').toLowerCase().trim();
-        const pSub = (p.subcategory || p.subCategory || '').toLowerCase().trim();
-        const pCats = Array.isArray(p.categories) ? p.categories.map(c => String(c).toLowerCase().trim()) : [];
-        const combinedText = `${p.name || ''} ${pCat} ${pSub} ${p.description || ''}`.toLowerCase();
-        return pCat === targetCatName || pCat.includes(targetCatName) || targetCatName.includes(pCat) || pSub.includes(targetCatName) || pCats.includes(targetCatName) || combinedText.includes(targetCatName);
-      });
+    const fastKey = targetCatName ? String(targetCatName).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    const fastBucket = fastKey ? productsByCategoryMap.get(fastKey) : null;
+    if (targetCatName && !targetSubName && fastBucket && fastBucket.length > 0) {
+      return fastBucket;
     }
 
-    // 2. Filter by Specific Subcategory / Item Selection
-    if (selectedCategoryFilter && selectedCategoryFilter !== 'All') {
-      const filterLower = selectedCategoryFilter.toLowerCase().trim();
-      prods = prods.filter(p => {
-        const pCat = (p.category || p.categoryName || '').toLowerCase().trim();
-        const pSub = (p.subcategory || p.subCategory || '').toLowerCase().trim();
-        const pCats = Array.isArray(p.categories) ? p.categories.map(c => String(c).toLowerCase().trim()) : [];
-        const combinedText = `${p.name || ''} ${pCat} ${pSub} ${p.description || ''}`.toLowerCase();
-        return pSub === filterLower || pSub.includes(filterLower) || filterLower.includes(pSub) || combinedText.includes(filterLower);
-      });
-    }
+    const scopedBase = (fastBucket && fastBucket.length > 0) ? fastBucket : baseProducts;
 
-    return prods;
-  }, [activeProducts, isCategoryMode, activeDepartmentTab, categoryNavTabs, selectedCategoryFilter]);
+    return filterProductsByHierarchy(scopedBase, targetCatName, targetSubName, null);
+  }, [activeProducts, productsByCategoryMap, isCategoryMode, activeDepartmentTab, categoryNavTabs, selectedCategoryFilter]);
 
   // Tab Switching Handler with Native-Driver Spring Animation & Soft Centering Scroll
   const handleDepartmentTabPress = useCallback((tab) => {
@@ -947,28 +1142,25 @@ export const HomeScreen = () => {
       departmentTabsScrollRef.current?.scrollTo({ x: targetScrollX, animated: true });
     }
 
-    // Defer heavy state/list re-render by 1 frame so the native indicator spring starts smoothly
-    requestAnimationFrame(() => {
-      setActiveDepartmentTab(tab);
-      setSelectedCategoryFilter('All');
+    // Update active tab immediately so subcategory pills & products respond on the same tap
+    setActiveDepartmentTab(tab);
+    setSelectedCategoryFilter('All');
 
-      // Spring & Scale Animation for Content Transition
-      categoryCarouselFadeAnim.setValue(0.4);
-      categoryCarouselScaleAnim.setValue(0.97);
-      Animated.parallel([
-        Animated.timing(categoryCarouselFadeAnim, {
-          toValue: 1,
-          duration: 160,
-          useNativeDriver: true,
-        }),
-        Animated.spring(categoryCarouselScaleAnim, {
-          toValue: 1,
-          friction: 12,
-          tension: 120,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    });
+    categoryCarouselFadeAnim.setValue(0.85);
+    categoryCarouselScaleAnim.setValue(0.99);
+    Animated.parallel([
+      Animated.timing(categoryCarouselFadeAnim, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.spring(categoryCarouselScaleAnim, {
+        toValue: 1,
+        friction: 12,
+        tension: 140,
+        useNativeDriver: true,
+      }),
+    ]).start();
   }, [activeDepartmentTab, departmentTabLayouts, departmentIndicatorX, departmentIndicatorScaleX, categoryCarouselFadeAnim, categoryCarouselScaleAnim, screenWidth]);
 
   useEffect(() => {
@@ -1090,7 +1282,7 @@ export const HomeScreen = () => {
         const sCatId = (s.categoryId || s.category_id || '').toLowerCase().trim();
         const sCatName = (s.categoryName || s.category_name || s.parentCategory || '').toLowerCase().trim();
         return (nCatId && sCatId === nCatId) ||
-               (nCatName && (sCatId === nCatName || sCatName === nCatName));
+          (nCatName && (sCatId === nCatName || sCatName === nCatName));
       });
       if (matched.length > 0) {
         return matched.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
@@ -1136,7 +1328,7 @@ export const HomeScreen = () => {
   // 3. All Brands for continuous auto-scrolling (Driven dynamically by DB and catalog)
   const allBrandsList = useMemo(() => {
     let list = activeBrands && activeBrands.length > 0 ? activeBrands : (brands || []).filter(b => b && b.enabled !== false);
-    
+
     // Dynamic Fallback: if brands table is empty, extract real brands from active catalog products
     if (!list || list.length === 0) {
       const prodBrandMap = new Map();
@@ -1168,18 +1360,17 @@ export const HomeScreen = () => {
   }, [activeBrands, brands, activeProducts]);
   const topBrandsList = allBrandsList;
 
-  // Category-specific Brand list (brands with products in currently selected category/subcategory)
+  // Category-specific Brand list (strictly brands with products in currently selected category/subcategory)
   const categoryBrandsList = useMemo(() => {
     if (!isCategoryMode) return topBrandsList;
     const catProds = filteredCategoryProducts.length > 0 ? filteredCategoryProducts : [];
-    if (catProds.length === 0) return topBrandsList;
+    if (catProds.length === 0) return [];
     const catBrandNames = new Set();
     catProds.forEach(p => {
       const bName = (p.brandName || p.brand || '').trim().toLowerCase();
       if (bName) catBrandNames.add(bName);
     });
-    const matched = topBrandsList.filter(b => catBrandNames.has((b.name || '').trim().toLowerCase()));
-    return matched.length > 0 ? matched : topBrandsList;
+    return topBrandsList.filter(b => catBrandNames.has((b.name || '').trim().toLowerCase()));
   }, [isCategoryMode, filteredCategoryProducts, topBrandsList]);
 
   // 4. New Arrivals & Recent Products (Admin-marked recent first, then newest real catalog products)
@@ -1361,7 +1552,7 @@ export const HomeScreen = () => {
         contentContainerStyle={{ paddingTop: 10, paddingBottom: totalCartQuantity > 0 ? 150 : 90 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={Platform.OS === 'android'}
+        removeClippedSubviews={false}
         scrollEventThrottle={16}
         className="bg-white"
         refreshControl={
@@ -1474,74 +1665,19 @@ export const HomeScreen = () => {
               }}
               style={{ flex: 1, height: 94 }}
             >
-              {/* Far-Left 'All' Option */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => handleDepartmentTabPress('All')}
-                onLayout={(e) => {
-                  const layout = e.nativeEvent.layout;
-                  departmentTabLayouts['All'] = layout;
-                  if (activeDepartmentTab === 'All' && layout.width > 0) {
-                    departmentIndicatorX.setValue(layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2);
-                    departmentIndicatorScaleX.setValue(layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH);
-                  }
-                }}
+              {/* Single Continuous Pink Baseline Across All Category Tabs */}
+              <View
+                pointerEvents="none"
                 style={{
-                  height: 90,
-                  width: 76,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderBottomWidth: 2,
-                  borderBottomColor: activeDepartmentTab === 'All' ? 'transparent' : '#D81B60',
-                  zIndex: 5,
-                  paddingTop: 4,
-                  paddingBottom: 6,
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 2,
+                  backgroundColor: '#D81B60',
+                  zIndex: 1,
                 }}
-              >
-                <View
-                  style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: 26,
-                    borderWidth: 1.5,
-                    borderColor: activeDepartmentTab === 'All' ? '#D81B60' : '#E0A96D',
-                    backgroundColor: activeDepartmentTab === 'All' ? '#FFF0F5' : '#FFFFFF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginBottom: 5,
-                    shadowColor: activeDepartmentTab === 'All' ? '#D81B60' : '#000000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: activeDepartmentTab === 'All' ? 0.22 : 0.06,
-                    shadowRadius: 3,
-                    elevation: 2,
-                  }}
-                >
-                  {allCategoryImage ? (
-                    <Image
-                      source={{ uri: allCategoryImage }}
-                      style={{ width: 46, height: 46, borderRadius: 23 }}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Ionicons
-                      name="sparkles"
-                      size={22}
-                      color={activeDepartmentTab === 'All' ? '#D81B60' : '#4B5563'}
-                    />
-                  )}
-                </View>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: activeDepartmentTab === 'All' ? '800' : '700',
-                    color: activeDepartmentTab === 'All' ? '#D81B60' : '#111827',
-                    textAlign: 'center',
-                    letterSpacing: 0.2,
-                  }}
-                >
-                  All
-                </Text>
-              </TouchableOpacity>
+              />
 
               {/* Animated Curved Raised-Border Sliding Tab Arch Indicator */}
               <Animated.View
@@ -1564,16 +1700,74 @@ export const HomeScreen = () => {
                   borderBottomWidth: 0,
                   borderColor: '#D81B60',
                   backgroundColor: '#FFFFFF',
-                  zIndex: 2,
-                  shadowColor: '#D81B60',
-                  shadowOffset: { width: 0, height: -2 },
-                  shadowOpacity: 0.12,
-                  shadowRadius: 5,
-                  elevation: 2,
+                  zIndex: 3,
                 }}
               />
 
-              {/* Dynamic Interactive Category Tabs with Gold Rings & 3D Imagery */}
+              {/* Far-Left 'All' Option */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleDepartmentTabPress('All')}
+                onLayout={(e) => {
+                  const layout = e.nativeEvent.layout;
+                  departmentTabLayouts['All'] = layout;
+                  if (!departmentHasMeasured.current && activeDepartmentTab === 'All' && layout.width > 0) {
+                    departmentIndicatorX.setValue(layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2);
+                    departmentIndicatorScaleX.setValue(layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH);
+                    departmentHasMeasured.current = true;
+                  }
+                }}
+                style={{
+                  height: 90,
+                  width: 76,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'transparent',
+                  zIndex: 5,
+                  paddingTop: 4,
+                  paddingBottom: 6,
+                }}
+              >
+                <View
+                  style={{
+                    width: 52,
+                    height: 52,
+                    backgroundColor: 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 5,
+                  }}
+                >
+                  {allCategoryImage ? (
+                    <ProgressiveProductImage
+                      source={getSafeImageSource(allCategoryImage)}
+                      style={{ width: 46, height: 46 }}
+                      resizeMode="contain"
+                      placeholderColor="transparent"
+                      fallbackIconSize={20}
+                    />
+                  ) : (
+                    <Ionicons
+                      name="sparkles"
+                      size={22}
+                      color={activeDepartmentTab === 'All' ? '#D81B60' : '#4B5563'}
+                    />
+                  )}
+                </View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: activeDepartmentTab === 'All' ? '800' : '700',
+                    color: activeDepartmentTab === 'All' ? '#D81B60' : '#111827',
+                    textAlign: 'center',
+                    letterSpacing: 0.2,
+                  }}
+                >
+                  All
+                </Text>
+              </TouchableOpacity>
+
+              {/* Dynamic Interactive Category Tabs */}
               {categoryNavTabs.map((catTab) => {
                 const isSelected = activeDepartmentTab.toLowerCase() === catTab.label.toLowerCase();
                 const iconInfo = getCategoryFA5Icon(catTab.label);
@@ -1586,7 +1780,7 @@ export const HomeScreen = () => {
                     onLayout={(e) => {
                       const layout = e.nativeEvent.layout;
                       departmentTabLayouts[catTab.label] = layout;
-                      if (activeDepartmentTab.toLowerCase() === catTab.label.toLowerCase() && layout.width > 0) {
+                      if (!departmentHasMeasured.current && activeDepartmentTab.toLowerCase() === catTab.label.toLowerCase() && layout.width > 0) {
                         departmentIndicatorX.setValue(layout.x + (layout.width - DEPARTMENT_INDICATOR_BASE_WIDTH) / 2);
                         departmentIndicatorScaleX.setValue(layout.width / DEPARTMENT_INDICATOR_BASE_WIDTH);
                         departmentHasMeasured.current = true;
@@ -1597,42 +1791,33 @@ export const HomeScreen = () => {
                       width: 76,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderBottomWidth: 2,
-                      borderBottomColor: isSelected ? 'transparent' : '#D81B60',
+                      backgroundColor: 'transparent',
                       zIndex: 5,
                       paddingTop: 4,
                       paddingBottom: 6,
                     }}
                   >
-                    {/* Perfectly Circular Image Container with Gold Ring */}
+                    {/* Clean Transparent Category Icon Container */}
                     <View
                       style={{
                         width: 52,
                         height: 52,
-                        borderRadius: 26,
-                        borderWidth: 1.5,
-                        borderColor: isSelected ? '#D81B60' : '#E0A96D',
-                        backgroundColor: '#FFFFFF',
+                        backgroundColor: 'transparent',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        overflow: 'hidden',
-                        shadowColor: isSelected ? '#D81B60' : '#000000',
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: isSelected ? 0.22 : 0.06,
-                        shadowRadius: 3,
-                        elevation: 2,
                         marginBottom: 5,
                       }}
                     >
                       {catTab.image ? (
-                        <Image
+                        <ProgressiveProductImage
                           source={getSafeImageSource(catTab.image)}
                           style={{
                             width: '100%',
                             height: '100%',
-                            borderRadius: 26,
                           }}
-                          resizeMode="cover"
+                          resizeMode="contain"
+                          placeholderColor="transparent"
+                          fallbackIconSize={18}
                         />
                       ) : (
                         <FontAwesome5
@@ -1778,107 +1963,50 @@ export const HomeScreen = () => {
         {/* ========================================================================= */}
         {/* 5. DYNAMIC FULL-WIDTH PROMOTIONAL BANNERS CAROUSEL (ADMIN PANEL DRIVEN)   */}
         {/* ========================================================================= */}
-        {displayBanners.length > 0 && (
-          <View style={{ marginTop: 4, marginBottom: 18 }}>
-            <ScrollView
-              ref={bannerScrollRef}
-              horizontal
-              pagingEnabled={false}
-              snapToInterval={bannerWidth + 12}
-              decelerationRate="fast"
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16 }}
-              onScroll={(e) => {
-                const offsetX = e.nativeEvent.contentOffset.x;
-                const idx = Math.round(offsetX / (bannerWidth + 12));
-                if (idx !== activeSlide && idx >= 0 && idx < displayBanners.length) {
-                  setActiveSlide(idx);
-                }
-              }}
-              onMomentumScrollEnd={(e) => {
-                const offsetX = e.nativeEvent.contentOffset.x;
-                const idx = Math.round(offsetX / (bannerWidth + 12));
-                if (idx >= 0 && idx < displayBanners.length) {
-                  activeSlideRef.current = idx;
-                  setActiveSlide(idx);
-                }
-              }}
-              scrollEventThrottle={16}
-            >
-              {displayBanners.map((banner, index) => {
-                const imgUri = banner.mobileImageUrl || banner.imageUrl;
-                if (!imgUri) return null;
-
-                return (
-                  <TouchableOpacity
-                    key={banner.id || `banner_${index}`}
-                    activeOpacity={0.92}
-                    onPress={() => handleBannerClick(banner)}
-                    style={{
-                      width: bannerWidth,
-                      marginRight: 12,
-                      borderRadius: 18,
-                      borderWidth: 1.2,
-                      borderColor: '#E0A96D',
-                      backgroundColor: '#FFFDF9',
-                      overflow: 'hidden',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 6,
-                      elevation: 3,
-                    }}
-                  >
-                    <ResponsiveBannerImage uri={imgUri} defaultRatio={PROMO_ASPECT_RATIO} />
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            {/* Dynamic Pagination Dots matching displayBanners count */}
-            {displayBanners.length > 1 && (
-              <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 8, gap: 5 }}>
-                {displayBanners.map((_, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      width: activeSlide === i ? 22 : 6,
-                      height: 6,
-                      borderRadius: 3,
-                      backgroundColor: activeSlide === i ? '#D81B60' : '#F8BBD0',
-                    }}
-                  />
-                ))}
-              </View>
-            )}
-          </View>
-        )}
+        <PromoBannerCarousel
+          banners={displayBanners}
+          screenWidth={screenWidth}
+          bannerWidth={bannerWidth}
+          onBannerPress={handleBannerClick}
+          isLoading={isCatalogLoading && displayBanners.length === 0 && activeProducts.length === 0}
+        />
 
         {/* ========================================================================= */}
         {/* 6. SHOP BY BRAND — PREMIUM CONTINUOUS SCROLLING (NYKAA/MYNTRA STYLE)      */}
         {/* ========================================================================= */}
-        <ContinuousBrandScroller
-          brands={categoryBrandsList}
-          onSelectBrand={(brand) => {
-            if (setSelectedBrand) setSelectedBrand(brand);
-            if (setGlobalSearchQuery) setGlobalSearchQuery('');
-            setCurrentScreen('search');
-          }}
-          onViewAll={() => {
-            if (setSelectedBrand) setSelectedBrand(null);
-            if (setGlobalSearchQuery) setGlobalSearchQuery('');
-            setCurrentScreen('search');
-          }}
-        />
+        {categoryBrandsList.length > 0 ? (
+          <ContinuousBrandScroller
+            brands={categoryBrandsList}
+            onSelectBrand={(brand) => {
+              if (setSelectedBrand) setSelectedBrand(brand);
+              if (setGlobalSearchQuery) setGlobalSearchQuery('');
+              setCurrentScreen('search');
+            }}
+            onViewAll={() => {
+              if (setSelectedBrand) setSelectedBrand(null);
+              if (setGlobalSearchQuery) setGlobalSearchQuery('');
+              setCurrentScreen('search');
+            }}
+          />
+        ) : (isCatalogLoading && activeProducts.length === 0) ? (
+          <View style={{ marginBottom: 18, paddingHorizontal: 16 }}>
+            <View style={{ width: 120, height: 14, borderRadius: 6, backgroundColor: '#F3F4F6', marginBottom: 10 }} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <SkeletonBrandCard key={`skel_brand_${idx}`} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* LAYER 2: PROMOTIONAL BANNERS — NYKAA "WAIT'S OVER. SHOP NOW." 2-COLUMN GRID */}
-        {bannersByLayer?.promotional?.length > 0 && (
+        {categoryScopedLayers?.promotional?.length > 0 && (
           <View style={{ marginBottom: 20 }}>
             <Text style={{ fontSize: 17, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
               WAIT'S OVER. SHOP NOW.
             </Text>
             <View style={{ paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {bannersByLayer.promotional.map((b, i) => (
+              {categoryScopedLayers.promotional.map((b, i) => (
                 <TouchableOpacity
                   key={b.id || `promo_${i}`}
                   activeOpacity={0.9}
@@ -1963,6 +2091,22 @@ export const HomeScreen = () => {
         {/* ========================================================================= */}
         {/* 8. TRENDING PRODUCTS (2-COLUMN GRID)                                      */}
         {/* ========================================================================= */}
+        {trendingProducts.length === 0 && isCatalogLoading && activeProducts.length === 0 && (
+          <View style={{ marginBottom: 24 }}>
+            <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#111827' }}>
+                Trending Products
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10 }}>
+              {[0, 1, 2, 3].map((idx) => (
+                <View key={`skel_trend_${idx}`} style={{ width: '50%', padding: 6 }}>
+                  <SkeletonProductCard style={{ width: '100%', marginRight: 0 }} />
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
         {trendingProducts.length > 0 && (
           <View style={{ marginBottom: 24 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 }}>
@@ -2012,13 +2156,13 @@ export const HomeScreen = () => {
         )}
 
         {/* LAYER 3: CATEGORY SPOTLIGHT BANNERS — NYKAA "SPOTLIGHT & EDITOR'S PICKS" */}
-        {bannersByLayer?.category?.length > 0 && (
+        {categoryScopedLayers?.category?.length > 0 && (
           <View style={{ marginBottom: 22 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
               SPOTLIGHT &amp; EDITOR&apos;S PICKS
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-              {bannersByLayer.category.map((b, i) => (
+              {categoryScopedLayers.category.map((b, i) => (
                 <TouchableOpacity
                   key={b.id || `catb_${i}`}
                   activeOpacity={0.9}
@@ -2075,7 +2219,7 @@ export const HomeScreen = () => {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              removeClippedSubviews={Platform.OS === 'android'}
+              removeClippedSubviews={false}
               contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4 }}
             >
               {bestSellers.slice(0, 10).map((product) => (
@@ -2104,33 +2248,33 @@ export const HomeScreen = () => {
         )}
 
         {/* LAYER 4: SMALL PROMOTIONAL BANNERS — NYKAA "SHOP. SAVE. REPEAT." 2-COLUMN GRID */}
-        {bannersByLayer?.small_promo?.length > 0 && (
+        {categoryScopedLayers?.small_promo?.length > 0 && (
           <View style={{ marginBottom: 22 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', textAlign: 'center', letterSpacing: 0.6, marginBottom: 12 }}>
               SHOP. SAVE. REPEAT.
             </Text>
             <View style={{ paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {bannersByLayer.small_promo.map((b, i) => (
-                  <TouchableOpacity
-                    key={b.id || `sm_${i}`}
-                    activeOpacity={0.9}
-                    onPress={() => handleBannerClick(b)}
-                    style={{
-                      width: promoCardWidth,
-                      borderRadius: 14,
-                      overflow: 'hidden',
-                      borderWidth: 1,
-                      borderColor: '#F8BBD0',
-                      backgroundColor: '#FFFFFF',
-                      shadowColor: '#D81B60',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.06,
-                      shadowRadius: 3,
-                      elevation: 2
-                    }}
-                  >
-                    <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
-                  </TouchableOpacity>
+              {categoryScopedLayers.small_promo.map((b, i) => (
+                <TouchableOpacity
+                  key={b.id || `sm_${i}`}
+                  activeOpacity={0.9}
+                  onPress={() => handleBannerClick(b)}
+                  style={{
+                    width: promoCardWidth,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#F8BBD0',
+                    backgroundColor: '#FFFFFF',
+                    shadowColor: '#D81B60',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 3,
+                    elevation: 2
+                  }}
+                >
+                  <ResponsiveBannerImage uri={b.mobileImageUrl || b.imageUrl} defaultRatio={PROMO_ASPECT_RATIO} />
+                </TouchableOpacity>
               ))}
             </View>
           </View>
@@ -2167,7 +2311,7 @@ export const HomeScreen = () => {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              removeClippedSubviews={Platform.OS === 'android'}
+              removeClippedSubviews={false}
               contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 4 }}
             >
               {newArrivals.slice(0, 10).map((product) => (
@@ -2196,18 +2340,18 @@ export const HomeScreen = () => {
         )}
 
         {/* LAYER 5: FEATURED CAMPAIGN BANNER — NYKAA "SHOW UP. GLOW UP." SPOTLIGHT */}
-        {bannersByLayer?.featured?.length > 0 && (
+        {categoryScopedLayers?.featured?.length > 0 && (
           <View style={{ marginBottom: 22 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 10 }}>
               <Text style={{ fontSize: 16, fontWeight: '900', color: '#9D174D', letterSpacing: 0.5 }}>
                 SHOW UP. GLOW UP.
               </Text>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#8C7078' }}>
-                1 of {bannersByLayer.featured.length}
+                1 of {categoryScopedLayers.featured.length}
               </Text>
             </View>
             <View style={{ paddingHorizontal: 16, gap: 12 }}>
-              {bannersByLayer.featured.map((b, i) => (
+              {categoryScopedLayers.featured.map((b, i) => (
                 <TouchableOpacity
                   key={b.id || `feat_${i}`}
                   activeOpacity={0.92}
@@ -2288,26 +2432,34 @@ export const HomeScreen = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* 8E. EMPTY STATE (WHEN CATEGORY / SUBCATEGORY HAS NO ACTIVE PRODUCTS)      */}
+        {/* 8E. EMPTY STATE (WHEN CATALOG OR CATEGORY HAS NO ACTIVE PRODUCTS)         */}
         {/* ========================================================================= */}
-        {isCategoryMode && trendingProducts.length === 0 && bestSellers.length === 0 && newArrivals.length === 0 && topRecommendations.length === 0 && (
+        {!isCatalogLoading && trendingProducts.length === 0 && bestSellers.length === 0 && newArrivals.length === 0 && topRecommendations.length === 0 && (
           <View style={{ paddingVertical: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#FFF0F5', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
               <Ionicons name="sparkles-outline" size={30} color="#D81B60" />
             </View>
             <Text style={{ fontSize: 16, fontWeight: '800', color: '#111827', marginBottom: 6, textAlign: 'center' }}>
-              No products found in {selectedCategoryFilter !== 'All' ? selectedCategoryFilter : activeDepartmentTab}
+              {isCategoryMode
+                ? `No products found in ${selectedCategoryFilter !== 'All' ? selectedCategoryFilter : activeDepartmentTab}`
+                : 'Refreshing Storefront Catalog'}
             </Text>
             <Text style={{ fontSize: 13, color: '#6B7280', textAlign: 'center', marginBottom: 18, lineHeight: 18 }}>
-              We are updating our catalog with new {activeDepartmentTab} items.
+              {isCategoryMode
+                ? `We are updating our catalog with new ${activeDepartmentTab} items.`
+                : 'Pull down or tap below to load the latest products and offers.'}
             </Text>
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => {
-                if (selectedCategoryFilter !== 'All') {
-                  setSelectedCategoryFilter('All');
+                if (isCategoryMode) {
+                  if (selectedCategoryFilter !== 'All') {
+                    setSelectedCategoryFilter('All');
+                  } else {
+                    handleDepartmentTabPress('All');
+                  }
                 } else {
-                  handleDepartmentTabPress('All');
+                  onRefresh();
                 }
               }}
               style={{
@@ -2318,7 +2470,9 @@ export const HomeScreen = () => {
               }}
             >
               <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                {selectedCategoryFilter !== 'All' ? `Browse All ${activeDepartmentTab}` : 'Browse All Categories'}
+                {isCategoryMode
+                  ? (selectedCategoryFilter !== 'All' ? `Browse All ${activeDepartmentTab}` : 'Browse All Categories')
+                  : 'Refresh Catalog'}
               </Text>
             </TouchableOpacity>
           </View>

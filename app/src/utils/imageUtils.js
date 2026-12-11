@@ -1,24 +1,38 @@
 import { Image } from 'react-native';
 import { supabase } from '../config/supabase.js';
+import { getActiveNetworkProfile } from './networkOptimizer.js';
 
+const MAX_PREFETCH_CACHE = 1500;
 const prefetchedImageUrls = new Set();
+
+const rememberPrefetchedUrl = (uri) => {
+  if (prefetchedImageUrls.size >= MAX_PREFETCH_CACHE) {
+    const oldest = prefetchedImageUrls.values().next().value;
+    if (oldest !== undefined) prefetchedImageUrls.delete(oldest);
+  }
+  prefetchedImageUrls.add(uri);
+};
 
 /**
  * Preloads HTTP/HTTPS image URLs into React Native's native image cache
- * immediately on app startup / catalog load so images render instantaneously.
+ * using adaptive concurrency/limits based on the active network tier (2G/3G/4G/5G/Wi-Fi/Offline).
  */
-export const prefetchImageUrls = (urls = [], limit = 250) => {
+export const prefetchImageUrls = (urls = [], limit = null) => {
   if (!Array.isArray(urls) || typeof Image?.prefetch !== 'function') return;
+  const profile = getActiveNetworkProfile();
+  if (!profile.allowBackgroundPrefetch && limit === null) return;
+  const effectiveLimit = typeof limit === 'number' ? Math.min(limit, profile.prefetchLimit || limit) : (profile.prefetchLimit || 40);
+  if (effectiveLimit <= 0) return;
   let queued = 0;
   for (const raw of urls) {
-    if (queued >= limit) break;
+    if (queued >= effectiveLimit) break;
     const uri = getSafeImageUri(raw, '');
     if (
       uri &&
       (uri.startsWith('http://') || uri.startsWith('https://')) &&
       !prefetchedImageUrls.has(uri)
     ) {
-      prefetchedImageUrls.add(uri);
+      rememberPrefetchedUrl(uri);
       queued++;
       try {
         Image.prefetch(uri).catch(() => {});
@@ -110,7 +124,10 @@ export const getSafeImageUri = (input, fallback = '') => {
     }
 
     // Check if it's an HTTP/HTTPS URL or base64 data URL
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:image/')) {
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed.replace(/ /g, '%20');
+    }
+    if (trimmed.startsWith('data:image/')) {
       return trimmed;
     }
 
@@ -191,11 +208,32 @@ export const getResponsiveImageUri = (input, variant = 'medium', fallback = '') 
   return getSafeImageUri(input, fallback);
 };
 
+/**
+ * Optimizes image URLs for display dimensions and active network tier (2G/3G/4G/5G/Wi-Fi)
+ * while preserving Supabase /object/public URLs intact.
+ */
+export const getOptimizedImageUri = (input, { variant, width, fallback = '', isBanner = false } = {}) => {
+  const profile = getActiveNetworkProfile();
+  const targetVariant = variant || (isBanner ? profile.bannerVariant : profile.imageVariant) || 'small';
+  const targetWidth = width || (isBanner ? profile.bannerWidth : profile.imageWidth) || 400;
+  const uri = getResponsiveImageUri(input, targetVariant, fallback);
+  if (!uri || typeof uri !== 'string') return '';
+  if (uri.includes('res.cloudinary.com') && uri.includes('/upload/') && !uri.includes('/upload/w_')) {
+    return uri.replace('/upload/', `/upload/w_${targetWidth},q_auto,f_auto/`);
+  }
+  if (uri.includes('images.unsplash.com') && !uri.includes('w=')) {
+    const sep = uri.includes('?') ? '&' : '?';
+    return `${uri}${sep}w=${targetWidth}&q=75&auto=format`;
+  }
+  return uri;
+};
+
 export default {
   TRANSPARENT_PIXEL,
   isValidImageUri,
   getSafeImageUri,
   getSafeImageSource,
   getResponsiveImageUri,
+  getOptimizedImageUri,
   DEFAULT_CATEGORY_FALLBACKS
 };

@@ -31,17 +31,17 @@ const CategoryRowCard = React.memo(({ cat, onPress }) => (
     onPress={() => onPress(cat)}
     style={{
       backgroundColor: '#FFFFFF',
-      borderColor: '#F3E8EE',
-      borderWidth: 1.2,
+      borderColor: '#F3F4F6',
+      borderWidth: 1,
       borderRadius: 20,
       paddingVertical: 12,
       paddingHorizontal: 14,
       marginBottom: 12,
-      shadowColor: '#D81B60',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      elevation: 2,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      elevation: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between'
@@ -49,23 +49,14 @@ const CategoryRowCard = React.memo(({ cat, onPress }) => (
   >
     {/* Left Side: 3D Golden/Pink Circular Icon + Category Title */}
     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
-      {/* 3D Circular Avatar Container */}
+      {/* Clean Transparent Category Icon Container */}
       <View
         style={{
           width: 66,
           height: 66,
-          borderRadius: 33,
-          backgroundColor: '#FFFFFF',
-          borderColor: '#F8B4D9',
-          borderWidth: 1.5,
-          overflow: 'hidden',
+          backgroundColor: 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
-          shadowColor: '#D81B60',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.16,
-          shadowRadius: 4,
-          elevation: 3,
           marginRight: 14,
           flexShrink: 0
         }}
@@ -73,8 +64,8 @@ const CategoryRowCard = React.memo(({ cat, onPress }) => (
         {cat.image ? (
           <Image
             source={getSafeImageSource(cat.image)}
-            style={{ width: '100%', height: '100%', borderRadius: 33 }}
-            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
           />
         ) : (
           <FontAwesome5 name={cat.icon || 'sparkles'} size={24} color={cat.iconColor || '#D81B60'} />
@@ -98,9 +89,7 @@ const CategoryRowCard = React.memo(({ cat, onPress }) => (
         width: 36,
         height: 36,
         borderRadius: 18,
-        backgroundColor: '#FFF0F5',
-        borderColor: '#F8B4D9',
-        borderWidth: 1.2,
+        backgroundColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0
@@ -398,7 +387,7 @@ export const CategoryScreen = () => {
           }}
           activeOpacity={0.7}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          className="flex-row items-center gap-1 -ml-1 py-1 px-2 rounded-xl active:bg-pink-50"
+          className="flex-row items-center gap-1 -ml-1 py-1 px-2 rounded-xl"
         >
           <Ionicons name="chevron-back" size={20} color="#D81B60" />
           <Text style={{ color: '#D81B60' }} className="text-xs font-bold">

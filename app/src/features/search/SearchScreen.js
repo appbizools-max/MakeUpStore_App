@@ -242,14 +242,14 @@ export const SearchScreen = () => {
     return count;
   }, [selectedCategory, selectedSubcategory, selectedBrands, selectedPriceRange, selectedDiscount]);
 
-  const resetAllFilters = () => {
+  const resetAllFilters = useCallback(() => {
     setSelectedCategory('All');
     setSelectedSubcategory('All');
     setSelectedBrands([]);
     setSelectedPriceRange('all');
     setSelectedDiscount(0);
     setBrandFilterSearch('');
-  };
+  }, []);
 
 
 
@@ -267,41 +267,50 @@ export const SearchScreen = () => {
       return { all: [], brands: [], categories: [], subcategories: [], products: [], totalCount: 0 };
     }
 
-    // 1. Matching Brands
-    const matchedBrands = (displayBrands || [])
-      .filter(b => (b.name || '').toLowerCase().includes(q))
-      .slice(0, 3)
-      .map(b => ({
-        type: 'brand',
-        id: b.id || b.name,
-        title: b.name,
-        badge: 'Brand',
-        subtitle: 'Official Brand Collection',
-        logo: b.logo || b.logo_url || '',
-        brand: b
-      }));
+    // 1. Matching Brands (early-exit at 3)
+    const matchedBrands = [];
+    const brandsList = displayBrands || [];
+    for (let i = 0; i < brandsList.length && matchedBrands.length < 3; i++) {
+      const b = brandsList[i];
+      if ((b?.name || '').toLowerCase().includes(q)) {
+        matchedBrands.push({
+          type: 'brand',
+          id: b.id || b.name,
+          title: b.name,
+          badge: 'Brand',
+          subtitle: 'Official Brand Collection',
+          logo: b.logo || b.logo_url || '',
+          brand: b
+        });
+      }
+    }
 
-    // 2. Matching Categories
-    const matchedCategories = (categories || [])
-      .filter(c => (c.name || '').toLowerCase().includes(q))
-      .slice(0, 3)
-      .map(c => ({
-        type: 'category',
-        id: c.id || c.name,
-        title: c.name,
-        badge: 'Category',
-        subtitle: 'Explore Category Department',
-        image: c.image || c.icon || '',
-        category: c
-      }));
+    // 2. Matching Categories (early-exit at 3)
+    const matchedCategories = [];
+    const catsList = categories || [];
+    for (let i = 0; i < catsList.length && matchedCategories.length < 3; i++) {
+      const c = catsList[i];
+      if ((c?.name || '').toLowerCase().includes(q)) {
+        matchedCategories.push({
+          type: 'category',
+          id: c.id || c.name,
+          title: c.name,
+          badge: 'Category',
+          subtitle: 'Explore Category Department',
+          image: c.image || c.icon || '',
+          category: c
+        });
+      }
+    }
 
-    // 3. Matching Subcategories
-    const matchedSubcategories = (subcategories || [])
-      .filter(s => (s.name || '').toLowerCase().includes(q))
-      .slice(0, 3)
-      .map(s => {
+    // 3. Matching Subcategories (early-exit at 3)
+    const matchedSubcategories = [];
+    const subsList = subcategories || [];
+    for (let i = 0; i < subsList.length && matchedSubcategories.length < 3; i++) {
+      const s = subsList[i];
+      if ((s?.name || '').toLowerCase().includes(q)) {
         const parentCat = s.category || s.category_name || '';
-        return {
+        matchedSubcategories.push({
           type: 'subcategory',
           id: s.id || s.name,
           title: s.name,
@@ -309,29 +318,33 @@ export const SearchScreen = () => {
           subtitle: parentCat ? `in ${parentCat}` : 'Subcategory department',
           categoryName: parentCat,
           subcategory: s
-        };
-      });
+        });
+      }
+    }
 
-    // 4. Matching Products
-    const matchedProducts = (activeProducts || [])
-      .filter(p => {
-        const nMatch = (p.name || '').toLowerCase().includes(q);
-        const bMatch = (p.brandName || '').toLowerCase().includes(q);
-        const sMatch = Array.isArray(p.shades) && p.shades.some(sh => (sh.name || '').toLowerCase().includes(q));
-        return nMatch || bMatch || sMatch;
-      })
-      .slice(0, 4)
-      .map(p => ({
-        type: 'product',
-        id: p.id,
-        title: cleanProductDisplayName(p.name),
-        brandName: p.brandName || p.brand || '',
-        price: typeof getRolePrice === 'function' ? getRolePrice(p, userRole) : (p.generalPrice || p.mrp || 0),
-        mrp: p.mrp || 0,
-        image: p.image || (Array.isArray(p.images) ? p.images[0] : ''),
-        badge: 'Product',
-        product: p
-      }));
+    // 4. Matching Products (early-exit at 4 — avoids scanning 10,000+ items per keystroke)
+    const matchedProducts = [];
+    const prodsList = activeProducts || [];
+    for (let i = 0; i < prodsList.length && matchedProducts.length < 4; i++) {
+      const p = prodsList[i];
+      if (!p) continue;
+      const nMatch = (p.name || '').toLowerCase().includes(q);
+      const bMatch = !nMatch && (p.brandName || '').toLowerCase().includes(q);
+      const sMatch = !nMatch && !bMatch && Array.isArray(p.shades) && p.shades.some(sh => (sh.name || '').toLowerCase().includes(q));
+      if (nMatch || bMatch || sMatch) {
+        matchedProducts.push({
+          type: 'product',
+          id: p.id,
+          title: cleanProductDisplayName(p.name),
+          brandName: p.brandName || p.brand || '',
+          price: typeof getRolePrice === 'function' ? getRolePrice(p, userRole) : (p.generalPrice || p.mrp || 0),
+          mrp: p.mrp || 0,
+          image: p.image || (Array.isArray(p.images) ? p.images[0] : ''),
+          badge: 'Product',
+          product: p
+        });
+      }
+    }
 
     const all = [
       ...matchedBrands,
@@ -350,11 +363,22 @@ export const SearchScreen = () => {
     };
   }, [query, displayBrands, categories, subcategories, activeProducts]);
 
-  // Primary Filtered Results (Debounced for silky smooth 60fps typing)
+  // Primary Filtered Results (Debounced for silky smooth 60fps typing, deduplicated)
   const results = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
+    const sCat = selectedCategory !== 'All' ? selectedCategory.toLowerCase().trim() : '';
+    const sSub = selectedSubcategory !== 'All' ? selectedSubcategory.toLowerCase().trim() : '';
+    const normalizedBrands = selectedBrands.map(b => {
+      const target = (b || '').toLowerCase().trim();
+      return {
+        target,
+        clean: target.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
+      };
+    });
+    const seenIds = new Set();
 
     return (activeProducts || []).filter(p => {
+      if (!p) return false;
       // Banner-triggered merchandising filter mode
       if (searchFilterMode === 'best_sellers' && !(p.isBestSeller === true || (productSalesCounts[p.id] || 0) > 0)) return false;
       if (searchFilterMode === 'trending' && !(p.isTrending === true || (productSalesCounts[p.id] || 0) > 0 || Number(p.viewCount || p.views || 0) > 0)) return false;
@@ -377,29 +401,24 @@ export const SearchScreen = () => {
       }
 
       // Category filter (Exact / Partial match)
-      if (selectedCategory !== 'All') {
+      if (sCat) {
         const pCat = (p.category || '').toLowerCase().trim();
-        const sCat = selectedCategory.toLowerCase().trim();
         if (!pCat.includes(sCat) && !sCat.includes(pCat)) return false;
       }
 
       // Subcategory filter
-      if (selectedSubcategory !== 'All') {
+      if (sSub) {
         const pSub = (p.subcategory || '').toLowerCase().trim();
-        const sSub = selectedSubcategory.toLowerCase().trim();
         if (!pSub.includes(sSub) && !sSub.includes(pSub)) return false;
       }
 
-      // Brand filter (Multi-select) with Accent & Case Insensitive Matching
-      if (selectedBrands.length > 0) {
+      // Brand filter (Multi-select) with pre-normalized Accent & Case Insensitive Matching
+      if (normalizedBrands.length > 0) {
         const pBrand = (p.brandName || p.brand || '').toLowerCase().trim();
-        const isMatch = selectedBrands.some(b => {
-          const target = (b || '').toLowerCase().trim();
-          if (pBrand === target) return true;
-          const cleanP = pBrand.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-          const cleanT = target.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-          return cleanP === cleanT || cleanP.includes(cleanT) || cleanT.includes(cleanP);
-        });
+        const cleanP = pBrand.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+        const isMatch = normalizedBrands.some(({ target, clean }) => (
+          pBrand === target || cleanP === clean || cleanP.includes(clean) || clean.includes(cleanP)
+        ));
         if (!isMatch) return false;
       }
 
@@ -420,23 +439,26 @@ export const SearchScreen = () => {
         if (disc < selectedDiscount) return false;
       }
 
+      // Deduplicate by unique product/variant key so zero duplicate search results ever render
+      const dedupeKey = String(p.id || '') + (p.realVariantId ? `::${p.realVariantId}` : '');
+      if (seenIds.has(dedupeKey)) return false;
+      seenIds.add(dedupeKey);
+
       return true;
     });
-  }, [activeProducts, debouncedQuery, selectedCategory, selectedSubcategory, selectedBrands, selectedPriceRange, selectedDiscount, userRole, getRolePrice]);
+  }, [activeProducts, debouncedQuery, selectedCategory, selectedSubcategory, selectedBrands, selectedPriceRange, selectedDiscount, searchFilterMode, productSalesCounts, userRole, getRolePrice]);
 
-  // Customer Search Analytics Tracking
+  // Customer Search Analytics Tracking (deferred inside timeout so typing stays 0ms-overhead)
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
 
-    const matchedList = (activeProducts || []).filter(p => matchProductSearch(p, trimmed).isMatch);
-    const isFound = matchedList.length > 0;
-
     const timer = setTimeout(() => {
+      const matchedList = (activeProducts || []).filter(p => matchProductSearch(p, trimmed).isMatch);
       trackCustomerSearch({
         query: trimmed,
         matchedProducts: matchedList,
-        isFound,
+        isFound: matchedList.length > 0,
         user: userProfile
       });
     }, 1200);
@@ -999,7 +1021,15 @@ export const SearchScreen = () => {
       {/* ── SCROLLABLE SCREEN BODY ───────────────────────────────────── */}
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={Platform.OS === 'android'}
+        removeClippedSubviews={false}
+        scrollEventThrottle={120}
+        onScroll={(e) => {
+          if (!isSearchActive || results.length <= visibleCount) return;
+          const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 350) {
+            setVisibleCount(prev => (prev < results.length ? prev + 24 : prev));
+          }
+        }}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 14,

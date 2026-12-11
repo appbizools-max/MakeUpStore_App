@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase, supabaseAdmin } from '../config/supabase';
 import { normalizeQuantityTiers, getDefaultQuantityTiers } from '../utils/quantityTiersUtils';
 import {
@@ -993,7 +993,12 @@ export const AdminProvider = ({ children }) => {
   }, [products]);
 
   // Fetch initial data and subscribe to real-time updates via Supabase
+  const inFlightAdminFetchRef = useRef(null);
   const fetchData = async () => {
+    if (inFlightAdminFetchRef.current) {
+      return inFlightAdminFetchRef.current;
+    }
+    const runFetch = (async () => {
     // SWR Optimization: Only trigger blocking loader if no cached products are available
     if (!products || products.length === 0) {
       setIsLoading(true);
@@ -1440,6 +1445,11 @@ export const AdminProvider = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
+    })().finally(() => {
+      inFlightAdminFetchRef.current = null;
+    });
+    inFlightAdminFetchRef.current = runFetch;
+    return runFetch;
   };
 
   useEffect(() => {

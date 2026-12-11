@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getSafeImageSource } from '../utils/imageUtils';
+import { ProgressiveProductImage } from './common/ProgressiveProductImage';
 import { getCartKey, getSafeProductShadesList } from '../utils/cartKeyUtils';
 import { cleanProductDisplayName, resolveShadeDisplayName } from '../utils/productDisplayNameUtils';
 
@@ -122,6 +123,18 @@ export const PurplleProductCard = React.memo(({
     ? (product.image || product.imageUrl || selectedShade?.image || selectedShade?.imageUrl)
     : (selectedShade?.image || selectedShade?.imageUrl || product?.image);
 
+  const imageSource = useMemo(() => getSafeImageSource(displayImage, ''), [displayImage]);
+  const detailBadgeText = useMemo(() => {
+    return (
+      product?.size ||
+      product?.netQty ||
+      product?.subcategory ||
+      product?.productType ||
+      product?.category ||
+      'Authentic'
+    );
+  }, [product?.size, product?.netQty, product?.subcategory, product?.productType, product?.category]);
+
   // Cart actions strictly pass activeCartKey & selectedShade
   const handleAdd = (e) => {
     e?.stopPropagation?.();
@@ -188,11 +201,14 @@ export const PurplleProductCard = React.memo(({
         activeOpacity={0.88}
         onPress={() => onPressProduct?.(product, selectedShade)}
       >
-        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-transparent items-center justify-center p-2">
-          <Image
-            source={getSafeImageSource(displayImage, '')}
+        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-[#FAFAFA] items-center justify-center p-2">
+          <ProgressiveProductImage
+            source={imageSource}
+            uri={displayImage}
+            thumbnailUri={product?.responsiveVariants?.thumbnail || product?.variants?.thumbnail}
             style={{ width: '92%', height: '92%' }}
             resizeMode="contain"
+            fallbackIconSize={24}
           />
 
           {discountPercent > 0 && (
@@ -318,8 +334,8 @@ export const PurplleProductCard = React.memo(({
         ) : (
           <View style={{ justifyContent: 'center' }}>
             <View style={{ alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: '#FFF0F5' }}>
-              <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#D81B60', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                {product?.productType || product?.category || 'Authentic'}
+              <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#D81B60', textTransform: 'uppercase', letterSpacing: 0.5 }} numberOfLines={1}>
+                {detailBadgeText}
               </Text>
             </View>
           </View>

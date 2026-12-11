@@ -222,9 +222,9 @@ export const CategoryDetailView = ({
           {/* ── A. "SHOP BY CATEGORY" LUXURY RIBBON BANNER WITH CATEGORY ICON ─── */}
           <View
             style={{
-              backgroundColor: '#FFF0F5',
-              borderColor: '#F6DCE6',
-              borderWidth: 1.2,
+              backgroundColor: '#FFFFFF',
+              borderColor: '#F3F4F6',
+              borderWidth: 1,
               borderRadius: 18,
               paddingVertical: 14,
               paddingHorizontal: 16,
@@ -232,10 +232,10 @@ export const CategoryDetailView = ({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              shadowColor: '#D81B60',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.05,
-              shadowRadius: 6,
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.04,
+              shadowRadius: 4,
               elevation: 1,
             }}
           >
@@ -244,27 +244,18 @@ export const CategoryDetailView = ({
               style={{
                 width: 48,
                 height: 48,
-                borderRadius: 24,
-                backgroundColor: '#FFFFFF',
-                borderColor: '#F8B4D9',
-                borderWidth: 1.2,
+                backgroundColor: 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginRight: 12,
                 flexShrink: 0,
-                shadowColor: '#D81B60',
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.12,
-                shadowRadius: 3,
-                elevation: 2,
-                overflow: 'hidden',
               }}
             >
               {currentCategory?.image || currentCategory?.imageUrl ? (
                 <Image
                   source={getSafeImageSource(currentCategory.image || currentCategory.imageUrl)}
-                  style={{ width: '100%', height: '100%', borderRadius: 22 }}
-                  resizeMode="cover"
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="contain"
                 />
               ) : (
                 <FontAwesome5
@@ -372,8 +363,8 @@ export const CategoryDetailView = ({
                   onPress={() => onSelectSubcategory && onSelectSubcategory(sub)}
                   style={{
                     backgroundColor: '#FFFFFF',
-                    borderColor: '#F0E3EA',
-                    borderWidth: 1.2,
+                    borderColor: '#F3F4F6',
+                    borderWidth: 1,
                     borderRadius: 18,
                     paddingVertical: 15,
                     paddingHorizontal: 18,
@@ -381,11 +372,11 @@ export const CategoryDetailView = ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    shadowColor: '#D81B60',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.05,
-                    shadowRadius: 5,
-                    elevation: 2,
+                    shadowColor: '#000000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
                   }}
                 >
                   {/* Title & Description */}
@@ -404,15 +395,13 @@ export const CategoryDetailView = ({
                     </Text>
                   </View>
 
-                  {/* Right: Soft Circular Pink Arrow Button (>) */}
+                  {/* Right: Clean Arrow Indicator (>) */}
                   <View
                     style={{
                       width: 32,
                       height: 32,
                       borderRadius: 16,
-                      backgroundColor: '#FFF0F5',
-                      borderColor: '#F8B4D9',
-                      borderWidth: 1,
+                      backgroundColor: '#FFFFFF',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
@@ -433,7 +422,7 @@ export const CategoryDetailView = ({
                   width: 56,
                   height: 56,
                   borderRadius: 28,
-                  backgroundColor: '#FFF0F5',
+                  backgroundColor: '#FFFFFF',
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginBottom: 12,

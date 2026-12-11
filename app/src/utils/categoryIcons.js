@@ -24,153 +24,153 @@
 // ─────────────────────────────────────────────────────────────────────────────
 export const CATEGORY_FA5_MAP = {
   // ── Makeup / Colour Cosmetics ─────────────────────────────────────────────
-  'makeup':                             { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
-  'colour cosmetics':                   { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
-  'color cosmetics':                    { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
-  'cosmetics':                          { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
-  'face makeup':                        { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
+  'makeup':                             { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
+  'colour cosmetics':                   { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
+  'color cosmetics':                    { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
+  'cosmetics':                          { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
+  'face makeup':                        { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
 
   // ── Skincare / Facial Care ────────────────────────────────────────────────
-  'skincare':                           { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'skin care':                          { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'skin':                               { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'face care':                          { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'facial':                             { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
+  'skincare':                           { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'skin care':                          { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'skin':                               { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'face care':                          { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'facial':                             { icon: 'spa',           color: '#059669', bg: 'transparent' },
 
   // ── Hair Care ─────────────────────────────────────────────────────────────
-  'hair care':                          { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'haircare':                           { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'hair':                               { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
+  'hair care':                          { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'haircare':                           { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'hair':                               { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
 
   // ── Hair Styling / Styling Tools ──────────────────────────────────────────
-  'hair styling':                       { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'hair styling tools':                 { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'hair styling & tools':               { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'styling':                            { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'styling tools':                      { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
+  'hair styling':                       { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'hair styling tools':                 { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'hair styling & tools':               { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'styling':                            { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'styling tools':                      { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
 
   // ── Bath & Body ───────────────────────────────────────────────────────────
-  'bath & body':                        { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'bath and body':                      { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'bath body':                          { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'bath':                               { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'body care':                          { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'body':                               { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'bodycare':                           { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
+  'bath & body':                        { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'bath and body':                      { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'bath body':                          { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'bath':                               { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'body care':                          { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'body':                               { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'bodycare':                           { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
 
   // ── Fragrance / Perfume ───────────────────────────────────────────────────
-  'fragrance':                          { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'fragrances':                         { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'perfume':                            { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'perfumes':                           { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'deodorant':                          { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'cologne':                            { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
+  'fragrance':                          { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'fragrances':                         { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'perfume':                            { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'perfumes':                           { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'deodorant':                          { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'cologne':                            { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
 
   // ── Men's Grooming ────────────────────────────────────────────────────────
-  "men's grooming":                     { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'mens grooming':                      { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'men grooming':                       { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'grooming':                           { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'shaving':                            { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
+  "men's grooming":                     { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'mens grooming':                      { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'men grooming':                       { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'grooming':                           { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'shaving':                            { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
 
   // ── Nail Care ─────────────────────────────────────────────────────────────
-  'nail care':                          { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nails':                              { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail':                               { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail color':                         { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail polish':                        { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
+  'nail care':                          { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nails':                              { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail':                               { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail color':                         { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail polish':                        { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
 
   // ── Professional Salon Products ───────────────────────────────────────────
-  'salon':                              { icon: 'crown',         color: '#6D28D9', bg: '#EDE9FE' },
-  'salon products':                     { icon: 'crown',         color: '#6D28D9', bg: '#EDE9FE' },
-  'professional salon products':        { icon: 'crown',         color: '#6D28D9', bg: '#EDE9FE' },
-  'professional':                       { icon: 'crown',         color: '#6D28D9', bg: '#EDE9FE' },
+  'salon':                              { icon: 'crown',         color: '#6D28D9', bg: 'transparent' },
+  'salon products':                     { icon: 'crown',         color: '#6D28D9', bg: 'transparent' },
+  'professional salon products':        { icon: 'crown',         color: '#6D28D9', bg: 'transparent' },
+  'professional':                       { icon: 'crown',         color: '#6D28D9', bg: 'transparent' },
 
   // ── Beauty Tools / Brushes / Accessories ─────────────────────────────────
-  'beauty tools':                       { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'beauty tools & accessories':         { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'tools':                              { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'brushes':                            { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'accessories':                        { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'beauty accessories':                 { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'brush':                              { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
+  'beauty tools':                       { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'beauty tools & accessories':         { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'tools':                              { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'brushes':                            { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'accessories':                        { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'beauty accessories':                 { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'brush':                              { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
 
   // ── Personal Care & Hygiene ───────────────────────────────────────────────
-  'personal care':                      { icon: 'soap',          color: '#10B981', bg: '#ECFDF5' },
-  'personal care & hygiene':            { icon: 'soap',          color: '#10B981', bg: '#ECFDF5' },
-  'hygiene':                            { icon: 'soap',          color: '#10B981', bg: '#ECFDF5' },
-  'oral care':                          { icon: 'soap',          color: '#10B981', bg: '#ECFDF5' },
-  'hand care':                          { icon: 'soap',          color: '#10B981', bg: '#ECFDF5' },
+  'personal care':                      { icon: 'soap',          color: '#10B981', bg: 'transparent' },
+  'personal care & hygiene':            { icon: 'soap',          color: '#10B981', bg: 'transparent' },
+  'hygiene':                            { icon: 'soap',          color: '#10B981', bg: 'transparent' },
+  'oral care':                          { icon: 'soap',          color: '#10B981', bg: 'transparent' },
+  'hand care':                          { icon: 'soap',          color: '#10B981', bg: 'transparent' },
 
   // ── Beauty Kits / Gift Sets / Combos ─────────────────────────────────────
-  'gift sets':                          { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'gift set':                           { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'gifts':                              { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'beauty kits':                        { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'beauty kits & combos':               { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'kits':                               { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
-  'combos':                             { icon: 'gifts',         color: '#DB2777', bg: '#FDF2F8' },
+  'gift sets':                          { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'gift set':                           { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'gifts':                              { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'beauty kits':                        { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'beauty kits & combos':               { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'kits':                               { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
+  'combos':                             { icon: 'gifts',         color: '#DB2777', bg: 'transparent' },
 
   // ── Eyes / Eye Makeup ─────────────────────────────────────────────────────
-  'eyes':                               { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eye':                                { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eye makeup':                         { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eye care':                           { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eyeliner':                           { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eyeshadow':                          { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'mascara':                            { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'kajal':                              { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'kohl':                               { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
+  'eyes':                               { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eye':                                { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eye makeup':                         { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eye care':                           { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eyeliner':                           { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eyeshadow':                          { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'mascara':                            { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'kajal':                              { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'kohl':                               { icon: 'eye',           color: '#475569', bg: 'transparent' },
 
   // ── Lips / Lip Makeup ─────────────────────────────────────────────────────
-  'lips':                               { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip':                                { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip care':                           { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lipstick':                           { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip gloss':                          { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip liner':                          { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
+  'lips':                               { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip':                                { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip care':                           { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lipstick':                           { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip gloss':                          { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip liner':                          { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
 
   // ── Foundation / Complexion ───────────────────────────────────────────────
-  'foundation':                         { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'complexion':                         { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'concealer':                          { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'bb cream':                           { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'cc cream':                           { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
+  'foundation':                         { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'complexion':                         { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'concealer':                          { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'bb cream':                           { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'cc cream':                           { icon: 'tint',          color: '#D97706', bg: 'transparent' },
 
   // ── Serum / Treatments ────────────────────────────────────────────────────
-  'serum':                              { icon: 'flask',         color: '#0284C7', bg: '#F0F9FF' },
-  'treatment':                          { icon: 'flask',         color: '#0284C7', bg: '#F0F9FF' },
-  'treatments':                         { icon: 'flask',         color: '#0284C7', bg: '#F0F9FF' },
-  'actives':                            { icon: 'flask',         color: '#0284C7', bg: '#F0F9FF' },
+  'serum':                              { icon: 'flask',         color: '#0284C7', bg: 'transparent' },
+  'treatment':                          { icon: 'flask',         color: '#0284C7', bg: 'transparent' },
+  'treatments':                         { icon: 'flask',         color: '#0284C7', bg: 'transparent' },
+  'actives':                            { icon: 'flask',         color: '#0284C7', bg: 'transparent' },
 
   // ── Sun Care / SPF ────────────────────────────────────────────────────────
-  'sun care':                           { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
-  'suncare':                            { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
-  'sunscreen':                          { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
-  'spf':                                { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
+  'sun care':                           { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
+  'suncare':                            { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
+  'sunscreen':                          { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
+  'spf':                                { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
 
   // ── Moisturiser / Cream ───────────────────────────────────────────────────
-  'moisturiser':                        { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'moisturizer':                        { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'cream':                              { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'lotion':                             { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
+  'moisturiser':                        { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'moisturizer':                        { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'cream':                              { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'lotion':                             { icon: 'tint',          color: '#059669', bg: 'transparent' },
 
   // ── Blush / Cheeks ────────────────────────────────────────────────────────
-  'blush':                              { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'cheeks':                             { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'bronzer':                            { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'highlighter':                        { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
+  'blush':                              { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'cheeks':                             { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'bronzer':                            { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'highlighter':                        { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
 
   // ── Organic / Natural / Wellness ──────────────────────────────────────────
-  'organic':                            { icon: 'seedling',      color: '#16A34A', bg: '#F0FDF4' },
-  'natural':                            { icon: 'seedling',      color: '#16A34A', bg: '#F0FDF4' },
-  'herbal':                             { icon: 'seedling',      color: '#16A34A', bg: '#F0FDF4' },
-  'wellness':                           { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'health':                             { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
+  'organic':                            { icon: 'seedling',      color: '#16A34A', bg: 'transparent' },
+  'natural':                            { icon: 'seedling',      color: '#16A34A', bg: 'transparent' },
+  'herbal':                             { icon: 'seedling',      color: '#16A34A', bg: 'transparent' },
+  'wellness':                           { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'health':                             { icon: 'spa',           color: '#059669', bg: 'transparent' },
 };
 
 // Default fallback when no key matches: a clean, elegant cosmetics brush
-const DEFAULT_ICON = { icon: 'brush', color: '#C2477A', bg: '#FFF0F5' };
+const DEFAULT_ICON = { icon: 'brush', color: '#C2477A', bg: 'transparent' };
 
 /**
  * Returns FontAwesome5 icon config for a given category name.
@@ -183,15 +183,15 @@ export const getCategoryFA5Icon = (categoryName) => {
   const key = (categoryName || '').toLowerCase().trim();
 
   // 1. Exact match
-  if (CATEGORY_FA5_MAP[key]) return CATEGORY_FA5_MAP[key];
+  if (CATEGORY_FA5_MAP[key]) return { ...CATEGORY_FA5_MAP[key], bg: 'transparent' };
 
   // 2. Partial match: map key contained in category name, or vice versa
   for (const [mapKey, cfg] of Object.entries(CATEGORY_FA5_MAP)) {
-    if (key.includes(mapKey) || mapKey.includes(key)) return cfg;
+    if (key.includes(mapKey) || mapKey.includes(key)) return { ...cfg, bg: 'transparent' };
   }
 
   // 3. Default
-  return DEFAULT_ICON;
+  return { ...DEFAULT_ICON, bg: 'transparent' };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -199,113 +199,113 @@ export const getCategoryFA5Icon = (categoryName) => {
 // ─────────────────────────────────────────────────────────────────────────────
 export const SUBCATEGORY_FA5_ICONS = {
   // Skincare subcategories
-  'face wash':                          { icon: 'soap',          color: '#059669', bg: '#ECFDF5' },
-  'cleanser':                           { icon: 'soap',          color: '#059669', bg: '#ECFDF5' },
-  'toner':                              { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'moisturiser':                        { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'moisturizer':                        { icon: 'tint',          color: '#059669', bg: '#ECFDF5' },
-  'serum':                              { icon: 'flask',         color: '#0284C7', bg: '#F0F9FF' },
-  'eye cream':                          { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'sunscreen':                          { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
-  'spf':                                { icon: 'sun',           color: '#EA580C', bg: '#FFF7ED' },
-  'sheet mask':                         { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'face mask':                          { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'exfoliator':                         { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'scrub':                              { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
+  'face wash':                          { icon: 'soap',          color: '#059669', bg: 'transparent' },
+  'cleanser':                           { icon: 'soap',          color: '#059669', bg: 'transparent' },
+  'toner':                              { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'moisturiser':                        { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'moisturizer':                        { icon: 'tint',          color: '#059669', bg: 'transparent' },
+  'serum':                              { icon: 'flask',         color: '#0284C7', bg: 'transparent' },
+  'eye cream':                          { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'sunscreen':                          { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
+  'spf':                                { icon: 'sun',           color: '#EA580C', bg: 'transparent' },
+  'sheet mask':                         { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'face mask':                          { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'exfoliator':                         { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'scrub':                              { icon: 'spa',           color: '#059669', bg: 'transparent' },
 
   // Makeup subcategories (Nykaa Style Icons)
-  'foundation':                         { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'concealer':                          { icon: 'tint',          color: '#D97706', bg: '#FFFBEB' },
-  'compact':                            { icon: 'palette',       color: '#D97706', bg: '#FFFBEB' },
-  'compact powder':                     { icon: 'palette',       color: '#D97706', bg: '#FFFBEB' },
-  'primer':                             { icon: 'tint',          color: '#C2477A', bg: '#FFF0F5' },
-  'blush':                              { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'blush & highlighter':                { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'bronzer':                            { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'highlighter':                        { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'contour':                            { icon: 'palette',       color: '#E11D48', bg: '#FFF1F2' },
-  'setting powder':                     { icon: 'brush',         color: '#C2477A', bg: '#FFF0F5' },
-  'setting spray':                      { icon: 'air-freshener', color: '#C2477A', bg: '#FFF0F5' },
-  'lipstick':                           { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip gloss':                          { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'lip liner':                          { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'liquid lipstick':                    { icon: 'heart',         color: '#E11D48', bg: '#FFF1F2' },
-  'eyeliner':                           { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eyeliner & kajal':                   { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eyeshadow':                          { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'mascara':                            { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'kajal':                              { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
-  'eyebrow':                            { icon: 'eye',           color: '#475569', bg: '#F1F5F9' },
+  'foundation':                         { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'concealer':                          { icon: 'tint',          color: '#D97706', bg: 'transparent' },
+  'compact':                            { icon: 'palette',       color: '#D97706', bg: 'transparent' },
+  'compact powder':                     { icon: 'palette',       color: '#D97706', bg: 'transparent' },
+  'primer':                             { icon: 'tint',          color: '#C2477A', bg: 'transparent' },
+  'blush':                              { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'blush & highlighter':                { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'bronzer':                            { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'highlighter':                        { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'contour':                            { icon: 'palette',       color: '#E11D48', bg: 'transparent' },
+  'setting powder':                     { icon: 'brush',         color: '#C2477A', bg: 'transparent' },
+  'setting spray':                      { icon: 'air-freshener', color: '#C2477A', bg: 'transparent' },
+  'lipstick':                           { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip gloss':                          { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'lip liner':                          { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'liquid lipstick':                    { icon: 'heart',         color: '#E11D48', bg: 'transparent' },
+  'eyeliner':                           { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eyeliner & kajal':                   { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eyeshadow':                          { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'mascara':                            { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'kajal':                              { icon: 'eye',           color: '#475569', bg: 'transparent' },
+  'eyebrow':                            { icon: 'eye',           color: '#475569', bg: 'transparent' },
 
   // Hair subcategories (Nykaa Style Icons)
-  'spray':                              { icon: 'air-freshener', color: '#9333EA', bg: '#FAF5FF' },
-  'hair spray':                         { icon: 'air-freshener', color: '#9333EA', bg: '#FAF5FF' },
-  'dry shampoo':                        { icon: 'air-freshener', color: '#7C3AED', bg: '#F5F3FF' },
-  'colour':                             { icon: 'palette',       color: '#9333EA', bg: '#FAF5FF' },
-  'hair colour':                        { icon: 'palette',       color: '#9333EA', bg: '#FAF5FF' },
-  'hair color':                         { icon: 'palette',       color: '#9333EA', bg: '#FAF5FF' },
-  'combos':                             { icon: 'gifts',         color: '#7C3AED', bg: '#F5F3FF' },
-  'hair combos':                        { icon: 'gifts',         color: '#7C3AED', bg: '#F5F3FF' },
-  'gels & waxes':                       { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'styling gel':                        { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'brushes & combs':                    { icon: 'brush',         color: '#7C3AED', bg: '#F5F3FF' },
-  'hair fibers':                        { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'kids shampoo & conditioner':         { icon: 'soap',          color: '#0D9488', bg: '#F0FDFA' },
-  'postpartum haircare':                { icon: 'spa',           color: '#059669', bg: '#ECFDF5' },
-  'shampoo':                            { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'conditioner':                        { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'hair mask':                          { icon: 'cut',           color: '#7C3AED', bg: '#F5F3FF' },
-  'hair oil':                           { icon: 'tint',          color: '#7C3AED', bg: '#F5F3FF' },
-  'hair serum':                         { icon: 'flask',         color: '#7C3AED', bg: '#F5F3FF' },
-  'hair dryer':                         { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'straightener':                       { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
-  'curler':                             { icon: 'wind',          color: '#9333EA', bg: '#FAF5FF' },
+  'spray':                              { icon: 'air-freshener', color: '#9333EA', bg: 'transparent' },
+  'hair spray':                         { icon: 'air-freshener', color: '#9333EA', bg: 'transparent' },
+  'dry shampoo':                        { icon: 'air-freshener', color: '#7C3AED', bg: 'transparent' },
+  'colour':                             { icon: 'palette',       color: '#9333EA', bg: 'transparent' },
+  'hair colour':                        { icon: 'palette',       color: '#9333EA', bg: 'transparent' },
+  'hair color':                         { icon: 'palette',       color: '#9333EA', bg: 'transparent' },
+  'combos':                             { icon: 'gifts',         color: '#7C3AED', bg: 'transparent' },
+  'hair combos':                        { icon: 'gifts',         color: '#7C3AED', bg: 'transparent' },
+  'gels & waxes':                       { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'styling gel':                        { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'brushes & combs':                    { icon: 'brush',         color: '#7C3AED', bg: 'transparent' },
+  'hair fibers':                        { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'kids shampoo & conditioner':         { icon: 'soap',          color: '#0D9488', bg: 'transparent' },
+  'postpartum haircare':                { icon: 'spa',           color: '#059669', bg: 'transparent' },
+  'shampoo':                            { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'conditioner':                        { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'hair mask':                          { icon: 'cut',           color: '#7C3AED', bg: 'transparent' },
+  'hair oil':                           { icon: 'tint',          color: '#7C3AED', bg: 'transparent' },
+  'hair serum':                         { icon: 'flask',         color: '#7C3AED', bg: 'transparent' },
+  'hair dryer':                         { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'straightener':                       { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
+  'curler':                             { icon: 'wind',          color: '#9333EA', bg: 'transparent' },
 
   // Bath & Body subcategories
-  'body wash':                          { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'shower gel':                         { icon: 'bath',          color: '#0D9488', bg: '#F0FDFA' },
-  'body lotion':                        { icon: 'tint',          color: '#0D9488', bg: '#F0FDFA' },
-  'body butter':                        { icon: 'tint',          color: '#0D9488', bg: '#F0FDFA' },
-  'body scrub':                         { icon: 'soap',          color: '#0D9488', bg: '#F0FDFA' },
-  'hand cream':                         { icon: 'soap',          color: '#0D9488', bg: '#F0FDFA' },
-  'foot care':                          { icon: 'soap',          color: '#0D9488', bg: '#F0FDFA' },
+  'body wash':                          { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'shower gel':                         { icon: 'bath',          color: '#0D9488', bg: 'transparent' },
+  'body lotion':                        { icon: 'tint',          color: '#0D9488', bg: 'transparent' },
+  'body butter':                        { icon: 'tint',          color: '#0D9488', bg: 'transparent' },
+  'body scrub':                         { icon: 'soap',          color: '#0D9488', bg: 'transparent' },
+  'hand cream':                         { icon: 'soap',          color: '#0D9488', bg: 'transparent' },
+  'foot care':                          { icon: 'soap',          color: '#0D9488', bg: 'transparent' },
 
   // Fragrance subcategories (Nykaa Style Icons)
-  'luxury scents':                      { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'for men':                            { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'for women':                          { icon: 'air-freshener', color: '#DB2777', bg: '#FDF2F8' },
-  'niche scents':                       { icon: 'crown',         color: '#6D28D9', bg: '#EDE9FE' },
-  'floral & fruity':                    { icon: 'spa',           color: '#E11D48', bg: '#FFF1F2' },
-  'eau de parfum':                      { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'eau de toilette':                    { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'body mist':                          { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'roll on':                            { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'attar':                              { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'roll on':                            { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
-  'attar':                              { icon: 'air-freshener', color: '#C026D3', bg: '#FDF4FF' },
+  'luxury scents':                      { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'for men':                            { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'for women':                          { icon: 'air-freshener', color: '#DB2777', bg: 'transparent' },
+  'niche scents':                       { icon: 'crown',         color: '#6D28D9', bg: 'transparent' },
+  'floral & fruity':                    { icon: 'spa',           color: '#E11D48', bg: 'transparent' },
+  'eau de parfum':                      { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'eau de toilette':                    { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'body mist':                          { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'roll on':                            { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'attar':                              { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'roll on':                            { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
+  'attar':                              { icon: 'air-freshener', color: '#C026D3', bg: 'transparent' },
 
   // Nail subcategories
-  'nail polish':                        { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail paint':                         { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail remover':                       { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail care':                          { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
-  'nail art':                           { icon: 'hand-sparkles', color: '#E11D48', bg: '#FFF1F2' },
+  'nail polish':                        { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail paint':                         { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail remover':                       { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail care':                          { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
+  'nail art':                           { icon: 'hand-sparkles', color: '#E11D48', bg: 'transparent' },
 
   // Men's grooming subcategories
-  'face wash for men':                  { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'shaving cream':                      { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'after shave':                        { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'beard oil':                          { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'beard care':                         { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
-  'men moisturizer':                    { icon: 'user-tie',      color: '#334155', bg: '#F1F5F9' },
+  'face wash for men':                  { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'shaving cream':                      { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'after shave':                        { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'beard oil':                          { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'beard care':                         { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
+  'men moisturizer':                    { icon: 'user-tie',      color: '#334155', bg: 'transparent' },
 
   // Beauty Tools subcategories
-  'makeup brush':                       { icon: 'brush',         color: '#BE185D', bg: '#FDF2F8' },
-  'sponge':                             { icon: 'heart',         color: '#BE185D', bg: '#FDF2F8' },
-  'beauty blender':                     { icon: 'heart',         color: '#BE185D', bg: '#FDF2F8' },
-  'mirror':                             { icon: 'eye',           color: '#BE185D', bg: '#FDF2F8' },
-  'tweezer':                            { icon: 'cut',           color: '#475569', bg: '#F1F5F9' },
-  'eyelash curler':                     { icon: 'eye',           color: '#BE185D', bg: '#FDF2F8' },
+  'makeup brush':                       { icon: 'brush',         color: '#BE185D', bg: 'transparent' },
+  'sponge':                             { icon: 'heart',         color: '#BE185D', bg: 'transparent' },
+  'beauty blender':                     { icon: 'heart',         color: '#BE185D', bg: 'transparent' },
+  'mirror':                             { icon: 'eye',           color: '#BE185D', bg: 'transparent' },
+  'tweezer':                            { icon: 'cut',           color: '#475569', bg: 'transparent' },
+  'eyelash curler':                     { icon: 'eye',           color: '#BE185D', bg: 'transparent' },
 };
 
 /**
@@ -319,17 +319,17 @@ export const SUBCATEGORY_FA5_ICONS = {
 export const getSubcategoryFA5Icon = (subcategoryName, parentCategoryName) => {
   const key = (subcategoryName || '').toLowerCase().trim();
 
-  if (SUBCATEGORY_FA5_ICONS[key]) return SUBCATEGORY_FA5_ICONS[key];
+  if (SUBCATEGORY_FA5_ICONS[key]) return { ...SUBCATEGORY_FA5_ICONS[key], bg: 'transparent' };
 
   // Partial match within subcategory map
   for (const [mapKey, cfg] of Object.entries(SUBCATEGORY_FA5_ICONS)) {
-    if (key.includes(mapKey) || mapKey.includes(key)) return cfg;
+    if (key.includes(mapKey) || mapKey.includes(key)) return { ...cfg, bg: 'transparent' };
   }
 
   // Fall through to main category map using parent name
   if (parentCategoryName) return getCategoryFA5Icon(parentCategoryName);
 
-  return DEFAULT_ICON;
+  return { ...DEFAULT_ICON, bg: 'transparent' };
 };
 
 // Re-export getSafeImageSource for components importing image helpers

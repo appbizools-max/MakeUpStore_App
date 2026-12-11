@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Image, TouchableOpacity, StatusBar, BackHandler, ToastAndroid, Platform, InteractionManager, Keyboard, KeyboardAvoidingView } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, Image, TouchableOpacity, Pressable, StatusBar, BackHandler, ToastAndroid, Platform, InteractionManager, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFonts,
@@ -59,13 +59,47 @@ try {
   TextInput.defaultProps.autoCapitalize = 'characters';
   if (Image.defaultProps == null) Image.defaultProps = {};
   Image.defaultProps.fadeDuration = 0;
-  if (typeof TouchableOpacity?.prototype?.touchableHandlePress === 'function' && !TouchableOpacity.prototype.__salbeauHapticPatched) {
-    const origHandlePress = TouchableOpacity.prototype.touchableHandlePress;
-    TouchableOpacity.prototype.touchableHandlePress = function (...args) {
-      triggerLightHaptic();
-      return origHandlePress.apply(this, args);
+  if (typeof TouchableOpacity?.render === 'function' && !TouchableOpacity.__salbeauHapticPatched) {
+    const origRender = TouchableOpacity.render;
+    TouchableOpacity.render = function (props, ref) {
+      if (props && typeof props.onPress === 'function' && !props.disabled) {
+        const origOnPress = props.onPress;
+        return origRender.call(
+          this,
+          {
+            ...props,
+            onPress: (...args) => {
+              triggerLightHaptic();
+              return origOnPress(...args);
+            }
+          },
+          ref
+        );
+      }
+      return origRender.call(this, props, ref);
     };
-    TouchableOpacity.prototype.__salbeauHapticPatched = true;
+    TouchableOpacity.__salbeauHapticPatched = true;
+  }
+  if (typeof Pressable?.render === 'function' && !Pressable.__salbeauHapticPatched) {
+    const origPressableRender = Pressable.render;
+    Pressable.render = function (props, ref) {
+      if (props && typeof props.onPress === 'function' && !props.disabled) {
+        const origOnPress = props.onPress;
+        return origPressableRender.call(
+          this,
+          {
+            ...props,
+            onPress: (...args) => {
+              triggerLightHaptic();
+              return origOnPress(...args);
+            }
+          },
+          ref
+        );
+      }
+      return origPressableRender.call(this, props, ref);
+    };
+    Pressable.__salbeauHapticPatched = true;
   }
 } catch (_) { }
 
@@ -106,24 +140,27 @@ const MainShell = () => {
       supabaseClient: supabase,
       storage: AsyncStorage,
       retries: 1,
-      timeoutMs: 8000
+      timeoutMs: 10000
     });
     setStartupHealth({
-      status: res.canStart ? 'ready' : 'blocked',
+      status: res.canStart || res.networkUnavailable ? 'ready' : 'blocked',
       result: res,
-      bypassedOffline: false
+      bypassedOffline: Boolean(!res.canStart && res.networkUnavailable)
     });
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setFontTimeoutPassed(true), 1200);
+    const t = setTimeout(() => setFontTimeoutPassed(true), 250);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    executeStartupCheck().catch(() => {
-      setStartupHealth({ status: 'ready', result: null, bypassedOffline: false });
-    });
+    const timer = setTimeout(() => {
+      executeStartupCheck().catch(() => {
+        setStartupHealth({ status: 'ready', result: null, bypassedOffline: false });
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
   }, []);
 
   const lastBackPressTimeRef = useRef(0);
@@ -141,7 +178,10 @@ const MainShell = () => {
   }, []);
 
   useEffect(() => {
-    requestFCMToken().catch(() => { });
+    const handle = InteractionManager.runAfterInteractions(() => {
+      requestFCMToken().catch(() => { });
+    });
+    return () => handle?.cancel?.();
   }, []);
 
   useEffect(() => {
@@ -218,7 +258,7 @@ const MainShell = () => {
     }
   }, [currentScreen]);
 
-  // Pre-warm all primary tab screens in the background once Home is idle so switching tabs is 0ms instant
+  // Pre-warm Category immediately after idle, and stagger remaining tabs so Home stays 60fps on launch
   useEffect(() => {
     if (isRestoringSession) return;
     const allTabs = ['category', 'search', 'wishlist', 'orders', 'profile'];
@@ -226,22 +266,35 @@ const MainShell = () => {
     if (missing.length === 0) return;
 
     let cancelled = false;
+    let timerId = null;
     const handle = InteractionManager.runAfterInteractions(() => {
       if (cancelled) return;
-      setVisitedTabs(prev => {
-        const next = new Set(prev);
-        let changed = false;
-        for (const t of allTabs) {
-          if (!next.has(t)) {
-            next.add(t);
-            changed = true;
+      if (!visitedTabs.has('category')) {
+        setVisitedTabs(prev => {
+          if (prev.has('category')) return prev;
+          const next = new Set(prev);
+          next.add('category');
+          return next;
+        });
+      }
+      timerId = setTimeout(() => {
+        if (cancelled) return;
+        setVisitedTabs(prev => {
+          const next = new Set(prev);
+          let changed = false;
+          for (const t of allTabs) {
+            if (!next.has(t)) {
+              next.add(t);
+              changed = true;
+            }
           }
-        }
-        return changed ? next : prev;
-      });
+          return changed ? next : prev;
+        });
+      }, 600);
     });
     return () => {
       cancelled = true;
+      if (timerId) clearTimeout(timerId);
       handle?.cancel?.();
     };
   }, [isRestoringSession, visitedTabs]);
@@ -301,38 +354,50 @@ const MainShell = () => {
       return <SplashScreen />;
     }
 
-    let screenComponent;
-    switch (currentScreen) {
-      case 'splash': screenComponent = <SplashScreen />; break;
-      case 'onboarding': screenComponent = <RoleSelectionScreen />; break;
-      case 'login': screenComponent = <MobileLoginScreen />; break;
-      case 'otp': screenComponent = <OtpScreen />; break;
-      case 'complete_profile': screenComponent = <CompleteProfileScreen />; break;
-      case 'b2b_registration': screenComponent = <B2BRegistrationForm />; break;
-      case 'b2b_verification': screenComponent = <B2BVerificationScreen />; break;
-      case 'verification_status': screenComponent = <VerificationStatusScreen />; break;
-      case 'product':
-      case 'product_detail': screenComponent = <ProductDetailScreen />; break;
-      case 'cart': screenComponent = <CartScreen />; break;
-      case 'checkout': screenComponent = <PlaceOrderScreen />; break;
-      case 'order_details': screenComponent = <OrderDetailsScreen />; break;
-      case 'staff_login': screenComponent = <StaffLoginScreen />; break;
-      case 'delivery_dashboard': screenComponent = <DeliveryPartnerDashboard />; break;
-      case 'upi_payment_status': screenComponent = <CustomerUpiPaymentStatusScreen />; break;
-      case 'bogo_offers': screenComponent = <BogoOffersScreen />; break;
-      case 'home':
-      case 'category':
-      case 'search':
-      case 'wishlist':
-      case 'orders':
-      case 'profile':
-      default:
-        return renderPersistentTabs();
+    const isPersistentTab = TAB_SCREENS.includes(currentScreen);
+    let screenComponent = null;
+    if (!isPersistentTab) {
+      switch (currentScreen) {
+        case 'splash': screenComponent = <SplashScreen />; break;
+        case 'onboarding': screenComponent = <RoleSelectionScreen />; break;
+        case 'login': screenComponent = <MobileLoginScreen />; break;
+        case 'otp': screenComponent = <OtpScreen />; break;
+        case 'complete_profile': screenComponent = <CompleteProfileScreen />; break;
+        case 'b2b_registration': screenComponent = <B2BRegistrationForm />; break;
+        case 'b2b_verification': screenComponent = <B2BVerificationScreen />; break;
+        case 'verification_status': screenComponent = <VerificationStatusScreen />; break;
+        case 'product':
+        case 'product_detail': screenComponent = <ProductDetailScreen />; break;
+        case 'cart': screenComponent = <CartScreen />; break;
+        case 'checkout': screenComponent = <PlaceOrderScreen />; break;
+        case 'order_details': screenComponent = <OrderDetailsScreen />; break;
+        case 'staff_login': screenComponent = <StaffLoginScreen />; break;
+        case 'delivery_dashboard': screenComponent = <DeliveryPartnerDashboard />; break;
+        case 'upi_payment_status': screenComponent = <CustomerUpiPaymentStatusScreen />; break;
+        case 'bogo_offers': screenComponent = <BogoOffersScreen />; break;
+        default: break;
+      }
     }
+
+    const keepTabsMounted =
+      isPersistentTab ||
+      ['product', 'product_detail', 'cart', 'checkout', 'order_details', 'bogo_offers', 'upi_payment_status', 'b2b_verification', 'verification_status'].includes(currentScreen);
+
     return (
-      <ErrorBoundary onGoHome={() => setCurrentScreen('home')} onReset={() => setCurrentScreen('home')}>
-        {screenComponent}
-      </ErrorBoundary>
+      <View style={{ flex: 1 }} pointerEvents="box-none">
+        {keepTabsMounted && (
+          <View style={{ flex: 1, display: isPersistentTab ? 'flex' : 'none' }} pointerEvents={isPersistentTab ? 'auto' : 'none'}>
+            {renderPersistentTabs()}
+          </View>
+        )}
+        {screenComponent && (
+          <View style={{ flex: 1 }}>
+            <ErrorBoundary onGoHome={() => setCurrentScreen('home')} onReset={() => setCurrentScreen('home')}>
+              {screenComponent}
+            </ErrorBoundary>
+          </View>
+        )}
+      </View>
     );
   };
 

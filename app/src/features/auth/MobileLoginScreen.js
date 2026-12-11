@@ -274,16 +274,6 @@ export const MobileLoginScreen = () => {
           )}
         </View>
 
-        {/* Realtime Status Feedback */}
-        {isChecking && (
-          <View className="flex-row items-center ml-2 mb-4">
-            <ActivityIndicator size="small" color="#D81B60" style={{ marginRight: 6, transform: [{ scale: 0.75 }] }} />
-            <Text className="text-xs font-semibold text-[#8C7078]">
-              Checking account status in database...
-            </Text>
-          </View>
-        )}
-
         {/* Registered User Success Indicator */}
         {!isChecking && registrationStatus === 'registered' && (
           <View className="flex-row items-center ml-2 mb-4">

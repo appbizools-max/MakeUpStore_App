@@ -1005,10 +1005,11 @@ export const getLeafCategoriesForSubcategory = (subIdOrName, catIdOrName = null)
 };
 
 // Strict category matching (e.g. "Skincare" vs "Skin Care", "Hair Care" vs "Haircare")
-const isMatchCategory = (pCat, targetCat) => {
+export const isMatchCategory = (pCat, targetCat) => {
   if (!pCat || !targetCat) return false;
-  const n1 = normalizeStr(pCat);
-  const n2 = normalizeStr(targetCat);
+  const n1 = normalizeStr(pCat).replace(/\s+/g, '');
+  const n2 = normalizeStr(targetCat).replace(/\s+/g, '');
+  if (!n1 || !n2) return false;
   if (n1 === n2) return true;
   const c1 = n1.replace(/and|care|s$/g, '');
   const c2 = n2.replace(/and|care|s$/g, '');
@@ -1016,7 +1017,7 @@ const isMatchCategory = (pCat, targetCat) => {
 };
 
 // Strict subcategory matching (e.g. "Acne & Blemish Care" vs "Acne & Blemishes", "Face Cleansers" vs "Cleansers")
-const isMatchSubcategory = (pSub, targetSub) => {
+export const isMatchSubcategory = (pSub, targetSub) => {
   if (!pSub || !targetSub) return false;
   const n1 = normalizeStr(pSub);
   const n2 = normalizeStr(targetSub);
