@@ -13,6 +13,11 @@ export const ERROR_SEVERITY = Object.freeze({
 
 const MAX_CAPTURED_ERRORS = 100;
 const capturedErrors = [];
+let externalErrorSink = null;
+
+export function setExternalErrorSink(sinkFn) {
+  externalErrorSink = typeof sinkFn === 'function' ? sinkFn : null;
+}
 
 const SENSITIVE_KEY_RE = /(password|passcode|token|jwt|secret|apikey|api_key|authorization|otp|pin)/i;
 
@@ -93,6 +98,10 @@ export function captureAppError({
 
   if (isDev && severity === ERROR_SEVERITY.CRITICAL) {
     console.error(`[SalbeauError:${entry.errorId}]`, entry.module, entry.message);
+  }
+
+  if (externalErrorSink) {
+    try { externalErrorSink(entry); } catch (_) {}
   }
 
   return entry;

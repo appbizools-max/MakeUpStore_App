@@ -218,12 +218,23 @@ export default function AddNewProductPage({
     });
   }, [brands, formData.brandId, formData.brandName]);
 
-  // Role discount percentages for all 4 roles
-  const [roleDiscounts, setRoleDiscounts] = useState({
-    general: '0',
-    salon: '0',
-    artist: '0',
-    beautician: '0'
+  // Role discount percentages for all 4 roles (respects Pricing Rules toggle when adding new product)
+  const [roleDiscounts, setRoleDiscounts] = useState(() => {
+    const applyRules = pricingRules?.applyToBulkUpload !== false;
+    if (!editingProduct && applyRules && pricingRules?.roleDiscounts) {
+      return {
+        general: String(pricingRules.roleDiscounts.general ?? 0),
+        salon: String(pricingRules.roleDiscounts.salon ?? 0),
+        artist: String(pricingRules.roleDiscounts.artist ?? 0),
+        beautician: String(pricingRules.roleDiscounts.beautician ?? 0)
+      };
+    }
+    return {
+      general: '0',
+      salon: '0',
+      artist: '0',
+      beautician: '0'
+    };
   });
 
   // Variant enable/disable state
@@ -509,9 +520,9 @@ export default function AddNewProductPage({
       if (editingProduct.discountPercentages) {
         setRoleDiscounts({
           general: String(editingProduct.discountPercentages.general ?? '0'),
-          salon: String(editingProduct.discountPercentages.salon ?? '10'),
-          artist: String(editingProduct.discountPercentages.artist ?? '15'),
-          beautician: String(editingProduct.discountPercentages.beautician ?? '20')
+          salon: String(editingProduct.discountPercentages.salon ?? '0'),
+          artist: String(editingProduct.discountPercentages.artist ?? '0'),
+          beautician: String(editingProduct.discountPercentages.beautician ?? '0')
         });
       }
 
@@ -743,10 +754,10 @@ export default function AddNewProductPage({
       const updated = { ...prev, mrp: val };
       const numMrp = Number(val);
       if (!isNaN(numMrp) && numMrp > 0) {
-        const genPct = Number(roleDiscounts.general) || 0;
-        const salPct = Number(roleDiscounts.salon) || 10;
-        const artPct = Number(roleDiscounts.artist) || 15;
-        const btyPct = Number(roleDiscounts.beautician) || 20;
+        const genPct = Number(roleDiscounts.general ?? 0) || 0;
+        const salPct = Number(roleDiscounts.salon ?? 0) || 0;
+        const artPct = Number(roleDiscounts.artist ?? 0) || 0;
+        const btyPct = Number(roleDiscounts.beautician ?? 0) || 0;
 
         updated.generalPrice = String(Math.max(0, Math.round(numMrp * (1 - genPct / 100))));
         updated.salonPrice = String(Math.max(0, Math.round(numMrp * (1 - salPct / 100))));

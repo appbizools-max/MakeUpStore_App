@@ -1072,11 +1072,26 @@ export const BulkProductEntryModal = ({
   const { currentAuthUser } = useAdmin() || {};
   const lastUploadedFileMetaRef = useRef(null);
 
-  // Real configured discounts from Admin settings
-  const salonDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.salon ?? 10);
-  const artistDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.artist ?? 12);
-  const beauticianDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.beautician ?? 15);
-  const generalDefaultDiscount = Number(defaultPricingRules?.roleDiscounts?.general ?? 5);
+  // Real configured discounts from Admin settings (respects Pricing Rules toggle)
+  const applyRuleDiscounts = defaultPricingRules?.applyToBulkUpload !== false;
+  const salonDefaultDiscount = applyRuleDiscounts ? Number(defaultPricingRules?.roleDiscounts?.salon ?? 0) : 0;
+  const artistDefaultDiscount = applyRuleDiscounts ? Number(defaultPricingRules?.roleDiscounts?.artist ?? 0) : 0;
+  const beauticianDefaultDiscount = applyRuleDiscounts ? Number(defaultPricingRules?.roleDiscounts?.beautician ?? 0) : 0;
+  const generalDefaultDiscount = applyRuleDiscounts ? Number(defaultPricingRules?.roleDiscounts?.general ?? 0) : 0;
+
+  const createRowWithPricingDefaults = useCallback((customId = null, parent = null) => {
+    const base = createBlankProductRow(customId, parent);
+    if (!parent && applyRuleDiscounts) {
+      return {
+        ...base,
+        generalDiscount: generalDefaultDiscount > 0 ? generalDefaultDiscount : '',
+        salonDiscount: salonDefaultDiscount > 0 ? salonDefaultDiscount : '',
+        artistDiscount: artistDefaultDiscount > 0 ? artistDefaultDiscount : '',
+        beauticianDiscount: beauticianDefaultDiscount > 0 ? beauticianDefaultDiscount : '',
+      };
+    }
+    return base;
+  }, [applyRuleDiscounts, generalDefaultDiscount, salonDefaultDiscount, artistDefaultDiscount, beauticianDefaultDiscount]);
 
   const [filterMode, setFilterMode] = useState('ALL'); // ALL, READY, REVIEW, ERRORS, DRAFT
   const [searchQuery, setSearchQuery] = useState('');
@@ -2360,7 +2375,7 @@ export const BulkProductEntryModal = ({
             focusField(nextRow._id, FIELD_ORDER[0]);
           } else {
             // Automatically append new empty row and focus its first cell
-            const newRow = createBlankProductRow();
+            const newRow = createRowWithPricingDefaults();
             setRows(prev => [...prev, newRow]);
             setTimeout(() => {
               focusField(newRow._id, FIELD_ORDER[0]);
@@ -2414,18 +2429,22 @@ export const BulkProductEntryModal = ({
             : '';
           updated.gstAmount = inclGstAmt;
           updated.finalMrp = numMrp;
-          if (updated.generalDiscount !== '') {
-            updated.generalPrice = calculatePriceFromDiscount(numMrp, updated.generalDiscount);
+          if (updated.generalDiscount === '' || updated.generalDiscount === undefined) {
+            updated.generalDiscount = applyRuleDiscounts && generalDefaultDiscount > 0 ? generalDefaultDiscount : '';
           }
-          if (updated.salonDiscount !== '') {
-            updated.salonPrice = calculatePriceFromDiscount(numMrp, updated.salonDiscount);
+          if (updated.salonDiscount === '' || updated.salonDiscount === undefined) {
+            updated.salonDiscount = applyRuleDiscounts && salonDefaultDiscount > 0 ? salonDefaultDiscount : '';
           }
-          if (updated.artistDiscount !== '') {
-            updated.artistPrice = calculatePriceFromDiscount(numMrp, updated.artistDiscount);
+          if (updated.artistDiscount === '' || updated.artistDiscount === undefined) {
+            updated.artistDiscount = applyRuleDiscounts && artistDefaultDiscount > 0 ? artistDefaultDiscount : '';
           }
-          if (updated.beauticianDiscount !== '') {
-            updated.beauticianPrice = calculatePriceFromDiscount(numMrp, updated.beauticianDiscount);
+          if (updated.beauticianDiscount === '' || updated.beauticianDiscount === undefined) {
+            updated.beauticianDiscount = applyRuleDiscounts && beauticianDefaultDiscount > 0 ? beauticianDefaultDiscount : '';
           }
+          updated.generalPrice = calculatePriceFromDiscount(numMrp, updated.generalDiscount === '' ? 0 : updated.generalDiscount);
+          updated.salonPrice = calculatePriceFromDiscount(numMrp, updated.salonDiscount === '' ? 0 : updated.salonDiscount);
+          updated.artistPrice = calculatePriceFromDiscount(numMrp, updated.artistDiscount === '' ? 0 : updated.artistDiscount);
+          updated.beauticianPrice = calculatePriceFromDiscount(numMrp, updated.beauticianDiscount === '' ? 0 : updated.beauticianDiscount);
         } else {
           updated.gstAmount = '';
           updated.finalMrp = '';
@@ -2801,7 +2820,7 @@ export const BulkProductEntryModal = ({
     const newRowId = 'row_' + Date.now();
     // Task 6: All newly created rows remain completely blank
     const newRow = {
-      ...createBlankProductRow(newRowId),
+      ...createRowWithPricingDefaults(newRowId),
       barcode: clean,
       barcodeStatus: 'searching'
     };
@@ -2862,7 +2881,7 @@ export const BulkProductEntryModal = ({
     }
 
     const newId = 'row_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-    const newRow = createBlankProductRow(newId);
+    const newRow = createRowWithPricingDefaults(newId);
     setRows(prev => [...prev, newRow]);
     setExpandedRowId(newId);
 
@@ -2883,7 +2902,7 @@ export const BulkProductEntryModal = ({
 
   // Bulk Add Multiple Empty Rows (Task 6)
   const handleBulkAddRows = (count = 5) => {
-    const newRows = Array.from({ length: count }, () => createBlankProductRow());
+    const newRows = Array.from({ length: count }, () => createRowWithPricingDefaults());
     setRows(prev => [...prev, ...newRows]);
     setBulkNotice({ type: 'success', text: `Added ${count} clean empty product rows.` });
   };
@@ -3394,7 +3413,15 @@ export const BulkProductEntryModal = ({
         }
 
         const existingSkus = (existingProducts || []).map(p => p.sku).filter(Boolean);
-        const flexibleRows = parseFlexibleExcelRows(rawObjects, existingSkus);
+        const flexibleRows = parseFlexibleExcelRows(rawObjects, existingSkus, {
+          applyToBulkUpload: applyRuleDiscounts,
+          roleDiscounts: {
+            general: generalDefaultDiscount,
+            salon: salonDefaultDiscount,
+            artist: artistDefaultDiscount,
+            beautician: beauticianDefaultDiscount
+          }
+        });
 
         setActiveDraftMeta(prev => ({
           ...prev,

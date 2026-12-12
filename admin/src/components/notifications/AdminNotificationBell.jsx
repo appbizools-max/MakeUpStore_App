@@ -41,6 +41,14 @@ export const AdminNotificationBell = ({
       return new Set();
     }
   });
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('salbeau_admin_notifications_cleared_ids_v1');
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch (e) {
+      return new Set();
+    }
+  });
 
   const prevEventIdsRef = useRef(new Set());
   const isInitialMountRef = useRef(true);
@@ -87,13 +95,38 @@ export const AdminNotificationBell = ({
     });
   };
 
+  const clearNotification = (id) => {
+    setClearedIds(prev => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem('salbeau_admin_notifications_cleared_ids_v1', JSON.stringify([...next]));
+      } catch (e) {}
+      return next;
+    });
+  };
+
+  const clearAllNotifications = () => {
+    const allIds = aggregatedNotifications.map(n => n.id);
+    setClearedIds(prev => {
+      const next = new Set([...prev, ...allIds]);
+      try {
+        localStorage.setItem('salbeau_admin_notifications_cleared_ids_v1', JSON.stringify([...next]));
+      } catch (e) {}
+      return next;
+    });
+  };
+
   const clearReadNotifications = () => {
-    // Keep only unread notifications
-    const unread = aggregatedNotifications.filter(n => !readIds.has(n.id)).map(n => n.id);
-    setReadIds(new Set());
-    try {
-      localStorage.removeItem('salbeau_admin_notifications_read_ids_v1');
-    } catch (e) {}
+    const readVisibleIds = aggregatedNotifications.filter(n => readIds.has(n.id)).map(n => n.id);
+    if (readVisibleIds.length === 0) return;
+    setClearedIds(prev => {
+      const next = new Set([...prev, ...readVisibleIds]);
+      try {
+        localStorage.setItem('salbeau_admin_notifications_cleared_ids_v1', JSON.stringify([...next]));
+      } catch (e) {}
+      return next;
+    });
   };
 
   const toggleSound = () => {
@@ -255,9 +288,11 @@ export const AdminNotificationBell = ({
       }
     });
 
-    // Sort descending by timestamp
-    return list.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  }, [orders, b2bVerifications, employeeOperations, searchRequests, abandonedCarts]);
+    // Sort descending by timestamp and exclude cleared old notifications (new incoming IDs still appear)
+    return list
+      .filter(n => !clearedIds.has(n.id))
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }, [orders, b2bVerifications, employeeOperations, searchRequests, abandonedCarts, clearedIds]);
 
   // Unread count
   const unreadNotifications = useMemo(() => {
@@ -431,7 +466,7 @@ export const AdminNotificationBell = ({
             <span className="text-[11px] font-bold text-slate-500">
               {aggregatedNotifications.length} Total Alerts Logged
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {unreadCount > 0 && (
                 <button
                   type="button"
@@ -442,14 +477,15 @@ export const AdminNotificationBell = ({
                   <span>Mark all read</span>
                 </button>
               )}
-              {readIds.size > 0 && (
+              {aggregatedNotifications.length > 0 && (
                 <button
                   type="button"
-                  onClick={clearReadNotifications}
-                  title="Reset read indicators"
-                  className="text-[11px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer ml-1"
+                  onClick={clearAllNotifications}
+                  title="Clear all current notifications (new alerts will still appear)"
+                  className="text-[11px] font-extrabold text-slate-600 hover:text-rose-600 flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  Reset
+                  <Trash2 size={12} />
+                  <span>Clear all</span>
                 </button>
               )}
             </div>
@@ -534,7 +570,7 @@ export const AdminNotificationBell = ({
                         {item.message}
                       </p>
 
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-black uppercase tracking-wider border ${
                           item.priority === 'high' && !isRead
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
@@ -543,9 +579,37 @@ export const AdminNotificationBell = ({
                           {item.badge}
                         </span>
 
-                        <div className="flex items-center gap-1 text-[11px] font-extrabold text-[#D81B60] group-hover:underline">
-                          <span>View Details</span>
-                          <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                        <div className="flex items-center gap-2">
+                          {!isRead && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markAsRead(item.id);
+                              }}
+                              title="Mark as read"
+                              className="px-2 py-0.5 rounded-md bg-pink-50 hover:bg-pink-100 text-[#D81B60] border border-pink-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Check size={11} />
+                              <span>Mark as read</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              clearNotification(item.id);
+                            }}
+                            title="Clear notification"
+                            className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <X size={11} />
+                            <span>Clear</span>
+                          </button>
+                          <div className="flex items-center gap-0.5 text-[11px] font-extrabold text-[#D81B60] group-hover:underline">
+                            <span>View</span>
+                            <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                          </div>
                         </div>
                       </div>
                     </div>

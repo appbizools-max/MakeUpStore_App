@@ -890,6 +890,9 @@ export function canAccessTab(tabId, user) {
       return Boolean(perms.offers?.enabled);
     case 'employees':
       return Boolean(perms.employees?.enabled);
+    case 'recycle_bin':
+    case 'restore_data':
+      return false; // Strictly Admin-only; Employees cannot access Recycle Bin
     case 'employees/new':
       return Boolean(perms.employees?.enabled && perms.employees?.actions?.add);
     case 'settings':

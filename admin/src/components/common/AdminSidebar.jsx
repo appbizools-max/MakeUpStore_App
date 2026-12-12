@@ -36,7 +36,8 @@ import {
   Sparkle,
   Truck,
   Bike,
-  Globe
+  Globe,
+  RotateCcw
 } from 'lucide-react';
 import { canAccessTab, isEmployeeUser } from '../../utils/permissionEngine';
 
@@ -142,6 +143,7 @@ export const AdminSidebar = ({
     if (itemId === 'order_updated') return activeTab === 'order_updated';
     if (itemId === 'delivery_partners') return activeTab === 'delivery_partners';
     if (itemId === 'approval_center') return activeTab === 'approval_center';
+    if (itemId === 'recycle_bin') return activeTab === 'recycle_bin';
     if (itemId === 'users') return activeTab === 'user' || activeTab === 'users';
     if (itemId === 'users/b2c') return activeTab === 'users/b2c' || activeTab === 'user/b2c' || activeTab === 'user' || activeTab === 'users';
     if (itemId === 'users/b2b') return activeTab === 'users/b2b' || activeTab === 'user/b2b';
@@ -420,6 +422,11 @@ export const AdminSidebar = ({
             { id: 'employees', label: 'All Employees', icon: Users },
             { id: 'employees/new', label: 'Add Employee', icon: UserPlus }
           ]
+        },
+        {
+          id: 'recycle_bin',
+          label: 'Restore Data',
+          icon: RotateCcw
         }
       ]
     }

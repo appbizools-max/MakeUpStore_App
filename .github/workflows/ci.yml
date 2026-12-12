@@ -1,0 +1,31 @@
+name: Salbeau CI Validation
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      OFFLINE_CI: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install admin dependencies
+        run: npm --prefix admin ci
+
+      - name: Install mobile app dependencies
+        run: npm --prefix app ci
+
+      - name: Run full syntax, unit test, and admin build checks
+        run: node scripts/validate_all.mjs

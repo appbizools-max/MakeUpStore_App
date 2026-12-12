@@ -97,11 +97,18 @@ function resolveRolePriceAndDiscount(mrpNum, rawPriceVal, rawDiscountVal) {
  * Parses arbitrary Excel/paste rows flexibly without requiring SKU, Image, or every field.
  * Automatically generates collision-safe SKUs and flags missing fields for Draft completion.
  */
-export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []) {
+export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = [], options = {}) {
   const usedSkus = new Set(
     (existingCatalogSkus || []).filter(Boolean).map(s => String(s).trim().toUpperCase())
   );
   const prefixCounters = new Map();
+  const applyRuleDiscounts = options?.applyToBulkUpload !== false;
+  const defaultRoleDiscounts = {
+    general: applyRuleDiscounts ? (Number(options?.roleDiscounts?.general ?? 0) || 0) : 0,
+    salon: applyRuleDiscounts ? (Number(options?.roleDiscounts?.salon ?? 0) || 0) : 0,
+    artist: applyRuleDiscounts ? (Number(options?.roleDiscounts?.artist ?? 0) || 0) : 0,
+    beautician: applyRuleDiscounts ? (Number(options?.roleDiscounts?.beautician ?? 0) || 0) : 0,
+  };
 
   const parsedRows = [];
 
@@ -120,8 +127,13 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       resolveMappedValue(raw, 'generalDiscount')
     );
     const finalMrp = mrpNum > 0 ? mrpNum : (Number(genResolved.price) || 0);
-    const finalSell = genResolved.price !== '' ? genResolved.price : (finalMrp > 0 ? finalMrp : '');
-    const generalDiscount = genResolved.discount !== '' ? genResolved.discount : (finalMrp > 0 && finalSell !== '' ? Math.round(((finalMrp - Number(finalSell)) / finalMrp) * 10000) / 100 : '');
+    const defaultGenDisc = defaultRoleDiscounts.general;
+    const finalSell = genResolved.price !== ''
+      ? genResolved.price
+      : (finalMrp > 0 ? Math.round(finalMrp * (1 - defaultGenDisc / 100)) : '');
+    const generalDiscount = genResolved.discount !== ''
+      ? genResolved.discount
+      : (finalMrp > 0 && finalSell !== '' ? Math.round(((finalMrp - Number(finalSell)) / finalMrp) * 10000) / 100 : (defaultGenDisc > 0 ? defaultGenDisc : ''));
 
     const salonResolved = resolveRolePriceAndDiscount(
       finalMrp,
@@ -139,9 +151,13 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       resolveMappedValue(raw, 'beauticianDiscount')
     );
 
-    const salonPrice = salonResolved.price !== '' ? salonResolved.price : (Number(finalSell) > 0 ? Math.round(Number(finalSell) * 0.85) : 0);
-    const artistPrice = artistResolved.price !== '' ? artistResolved.price : (Number(finalSell) > 0 ? Math.round(Number(finalSell) * 0.80) : 0);
-    const beauticianPrice = beauticianResolved.price !== '' ? beauticianResolved.price : (Number(finalSell) > 0 ? Math.round(Number(finalSell) * 0.82) : 0);
+    const effectiveSalonDisc = salonResolved.discount !== '' ? salonResolved.discount : defaultRoleDiscounts.salon;
+    const effectiveArtistDisc = artistResolved.discount !== '' ? artistResolved.discount : defaultRoleDiscounts.artist;
+    const effectiveBeauticianDisc = beauticianResolved.discount !== '' ? beauticianResolved.discount : defaultRoleDiscounts.beautician;
+
+    const salonPrice = salonResolved.price !== '' ? salonResolved.price : (finalMrp > 0 ? Math.round(finalMrp * (1 - effectiveSalonDisc / 100)) : 0);
+    const artistPrice = artistResolved.price !== '' ? artistResolved.price : (finalMrp > 0 ? Math.round(finalMrp * (1 - effectiveArtistDisc / 100)) : 0);
+    const beauticianPrice = beauticianResolved.price !== '' ? beauticianResolved.price : (finalMrp > 0 ? Math.round(finalMrp * (1 - effectiveBeauticianDisc / 100)) : 0);
 
     let sku = String(sanitizeCell(resolveMappedValue(raw, 'sku'))).trim().toUpperCase();
     if (!sku || usedSkus.has(sku)) {
@@ -215,11 +231,11 @@ export function parseFlexibleExcelRows(rawObjects = [], existingCatalogSkus = []
       generalPrice: finalSell || '',
       generalDiscount: generalDiscount !== '' ? generalDiscount : '',
       salonPrice: salonPrice || '',
-      salonDiscount: salonResolved.discount !== '' ? salonResolved.discount : '',
+      salonDiscount: salonResolved.discount !== '' ? salonResolved.discount : (effectiveSalonDisc > 0 ? effectiveSalonDisc : ''),
       artistPrice: artistPrice || '',
-      artistDiscount: artistResolved.discount !== '' ? artistResolved.discount : '',
+      artistDiscount: artistResolved.discount !== '' ? artistResolved.discount : (effectiveArtistDisc > 0 ? effectiveArtistDisc : ''),
       beauticianPrice: beauticianPrice || '',
-      beauticianDiscount: beauticianResolved.discount !== '' ? beauticianResolved.discount : '',
+      beauticianDiscount: beauticianResolved.discount !== '' ? beauticianResolved.discount : (effectiveBeauticianDisc > 0 ? effectiveBeauticianDisc : ''),
       costPrice: Number(resolveMappedValue(raw, 'costPrice')) || '',
       stockQty: resolveMappedValue(raw, 'stockQty') ?? '',
       minStock: resolveMappedValue(raw, 'minStock') ?? '',

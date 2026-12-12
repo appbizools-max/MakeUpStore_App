@@ -15,6 +15,14 @@ import {
   updateVerificationStatus as updateB2BVerificationStatusApi
 } from '../utils/b2bVerificationService';
 import { toSupabaseProductPayload, chunkedBulkSave, mergeNonBlankRecord, safeProductDbWrite } from '../services/productEngineService';
+import {
+  softDeleteRecord,
+  fetchRecycleBinEntries,
+  restoreRecycleBinRecord,
+  bulkRestoreRecycleBinRecords,
+  permanentlyDeleteRecycleBinRecord,
+  runExpiredRetentionCleanup,
+} from '../services/recycleBinService';
 import { generateEmployeeCode, ensurePermissionDependencies, validatePasswordPolicy, hasActionPermission, isEmployeeUser } from '../utils/permissionEngine';
 import {
   INITIAL_SEED_BRANDS,
@@ -702,12 +710,15 @@ export const DEFAULT_RECOMMENDATION_CONFIG = {
 
 // Default Pricing Rules: MRP → Role Discount → Role Base Price → Qty Discount → Final Price
 export const DEFAULT_PRICING_RULES = {
-  // Role base discount percentages off MRP
+  // Role base discount percentages off MRP (default ₹0 discount)
   roleDiscounts: {
-    salon: 30,      // Salon Owner gets 30% off MRP
-    artist: 35,     // Makeup Artist gets 35% off MRP
-    beautician: 32, // Beautician gets 32% off MRP
+    general: 0,     // General User gets 0% off MRP
+    salon: 0,       // Salon Owner default 0% (₹0 off)
+    artist: 0,      // Makeup Artist default 0% (₹0 off)
+    beautician: 0,  // Beautician default 0% (₹0 off)
   },
+  // When true, configured role discounts auto-populate Bulk Product Upload & Add New Product
+  applyToBulkUpload: true,
   // Quantity tiers: additional % off the role base price
   // Only applies to Salon Owner, Makeup Artist, Beautician (NOT General User)
   quantityTiers: [
@@ -921,6 +932,7 @@ export const AdminProvider = ({ children }) => {
         const parsed = JSON.parse(saved);
         return {
           roleDiscounts: { ...DEFAULT_PRICING_RULES.roleDiscounts, ...(parsed.roleDiscounts || {}) },
+          applyToBulkUpload: parsed.applyToBulkUpload !== undefined ? Boolean(parsed.applyToBulkUpload) : true,
           quantityTiers: parsed.quantityTiers && parsed.quantityTiers.length > 0
             ? parsed.quantityTiers
             : DEFAULT_PRICING_RULES.quantityTiers,
@@ -963,6 +975,8 @@ export const AdminProvider = ({ children }) => {
     return !cached || (Array.isArray(cached) && cached.length === 0);
   });
   const [fetchError, setFetchError] = useState(null);
+  const [recycleBinEntries, setRecycleBinEntries] = useState([]);
+  const [recycleBinLoading, setRecycleBinLoading] = useState(false);
 
   // Automatic purge of stale customer & booking caches to guarantee clean database synchronization
   useEffect(() => {
@@ -1095,17 +1109,18 @@ export const AdminProvider = ({ children }) => {
         setCachedData('salbeau_admin_cache_orders', mappedOrders);
       }
       if (usersRes && Array.isArray(usersRes.data) && !usersRes._fetchFailed) {
-        const mappedUsers = usersRes.data.map(mapUserFromDb);
+        const mappedUsers = usersRes.data.filter(u => u && u.is_deleted !== true).map(mapUserFromDb);
         setUsers(mappedUsers);
         setCachedData('salbeau_admin_cache_users', mappedUsers);
       }
       if (subcategoriesRes.data && Array.isArray(subcategoriesRes.data)) {
-        setSubcategories(subcategoriesRes.data);
-        setCachedData('salbeau_admin_cache_subcategories', subcategoriesRes.data);
+        const activeSubs = subcategoriesRes.data.filter(s => s && s.is_deleted !== true);
+        setSubcategories(activeSubs);
+        setCachedData('salbeau_admin_cache_subcategories', activeSubs);
       }
-      if (cartsRes && cartsRes.data) setAbandonedCarts(cartsRes.data);
+      if (cartsRes && cartsRes.data) setAbandonedCarts(cartsRes.data.filter(c => c && c.is_deleted !== true));
       if (categoriesRes && categoriesRes.data && Array.isArray(categoriesRes.data) && categoriesRes.data.length > 0) {
-        const mappedCats = categoriesRes.data.map(mapCategoryFromDb).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        const mappedCats = categoriesRes.data.filter(c => c && c.is_deleted !== true).map(mapCategoryFromDb).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
         const seenCats = new Set();
         const deduplicatedCats = [];
         mappedCats.forEach(c => {
@@ -1177,6 +1192,7 @@ export const AdminProvider = ({ children }) => {
             if (parsedPricing && typeof parsedPricing === 'object') {
               const merged = {
                 roleDiscounts: { ...DEFAULT_PRICING_RULES.roleDiscounts, ...(parsedPricing.roleDiscounts || {}) },
+                applyToBulkUpload: parsedPricing.applyToBulkUpload !== undefined ? Boolean(parsedPricing.applyToBulkUpload) : true,
                 quantityTiers: parsedPricing.quantityTiers && parsedPricing.quantityTiers.length > 0
                   ? parsedPricing.quantityTiers
                   : DEFAULT_PRICING_RULES.quantityTiers,
@@ -1272,7 +1288,7 @@ export const AdminProvider = ({ children }) => {
         }
       }
       if (productsRes && !productsRes._fetchFailed && Array.isArray(productsRes.data)) {
-        const dbList = productsRes.data.map(mapProductFromDb);
+        const dbList = productsRes.data.filter(p => p && p.is_deleted !== true).map(mapProductFromDb);
         hasSyncedProductsRef.current = true;
         setProducts(dbList);
         setCachedData('salbeau_admin_cache_products', dbList);
@@ -2021,13 +2037,18 @@ export const AdminProvider = ({ children }) => {
     });
 
     try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client.from('brands').delete().eq('id', brandId);
-      if (error) {
-        console.warn('Error deleting brand from Supabase:', error);
-      }
+      await softDeleteRecord({
+        moduleName: 'brands',
+        sourceTable: 'brands',
+        recordId: brandId,
+        dataName: brand.name || brandId,
+        recordSnapshot: brand,
+        actor: currentAuthUser,
+        deletionReason: 'Brand deleted from Brands catalog',
+        permissionModuleKey: 'brands',
+      });
     } catch (e) {
-      console.warn('Error deleting brand from Supabase:', e);
+      console.warn('Error soft-deleting brand:', e);
     }
 
     return { success: true };
@@ -2075,15 +2096,22 @@ export const AdminProvider = ({ children }) => {
         return remaining;
       });
 
-      // Single fast bulk delete query in Supabase
-      try {
-        const client = supabaseAdmin || supabase;
-        const { error } = await client.from('brands').delete().in('id', deletableIds);
-        if (error) {
-          console.warn('[bulkDeleteBrands] Supabase delete warning:', error);
+      // Soft-delete each brand into Recycle Bin (30-day retention)
+      for (const brand of deletable) {
+        try {
+          await softDeleteRecord({
+            moduleName: 'brands',
+            sourceTable: 'brands',
+            recordId: brand.id,
+            dataName: brand.name || brand.id,
+            recordSnapshot: brand,
+            actor: currentAuthUser,
+            deletionReason: 'Bulk brand deletion',
+            permissionModuleKey: 'brands',
+          });
+        } catch (e) {
+          console.warn('[bulkDeleteBrands] soft-delete warning:', e);
         }
-      } catch (e) {
-        console.warn('[bulkDeleteBrands] Supabase delete error:', e);
       }
     }
 
@@ -3620,12 +3648,16 @@ export const AdminProvider = ({ children }) => {
     }
 
     try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client.from('orders').delete().eq('id', orderId);
-      if (error) {
-        console.error('Error deleting order from Supabase:', error);
-        throw error;
-      }
+      await softDeleteRecord({
+        moduleName: 'orders',
+        sourceTable: 'orders',
+        recordId: orderId,
+        dataName: `Order #${orderId} (${targetOrder.userName || 'Customer'})`,
+        recordSnapshot: targetOrder,
+        actor: currentAuthUser,
+        deletionReason: 'Order deleted',
+        permissionModuleKey: 'orders',
+      });
 
       setOrders(prev => prev.filter(o => o.id !== orderId));
       setCachedData('salbeau_admin_cache_orders', orders.filter(o => o.id !== orderId));
@@ -3651,11 +3683,18 @@ export const AdminProvider = ({ children }) => {
     if (!orderIds || orderIds.length === 0) return { success: true, count: 0 };
 
     try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client.from('orders').delete().in('id', orderIds);
-      if (error) {
-        console.error('Error bulk deleting orders from Supabase:', error);
-        throw error;
+      const targets = orders.filter(o => orderIds.includes(o.id));
+      for (const ord of targets) {
+        await softDeleteRecord({
+          moduleName: 'orders',
+          sourceTable: 'orders',
+          recordId: ord.id,
+          dataName: `Order #${ord.id} (${ord.userName || 'Customer'})`,
+          recordSnapshot: ord,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk order deletion',
+          permissionModuleKey: 'orders',
+        });
       }
 
       setOrders(prev => prev.filter(o => !orderIds.includes(o.id)));
@@ -3702,12 +3741,17 @@ export const AdminProvider = ({ children }) => {
   // ── ABANDONED CARTS MANAGEMENT (Admin Only) ───────────────────────────
   const deleteAbandonedCart = async (cartId) => {
     try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client.from('abandoned_carts').delete().eq('id', cartId);
-      if (error) {
-        console.error('Error deleting abandoned cart:', error);
-        throw error;
-      }
+      const targetCart = abandonedCarts.find(c => c.id === cartId) || { id: cartId };
+      await softDeleteRecord({
+        moduleName: 'abandoned_carts',
+        sourceTable: 'abandoned_carts',
+        recordId: cartId,
+        dataName: targetCart.userName || targetCart.user_name || targetCart.phone || cartId,
+        recordSnapshot: targetCart,
+        actor: currentAuthUser,
+        deletionReason: 'Abandoned cart deleted',
+        permissionModuleKey: 'orders',
+      });
 
       setAbandonedCarts(prev => prev.filter(c => c.id !== cartId));
 
@@ -3727,11 +3771,18 @@ export const AdminProvider = ({ children }) => {
     if (!cartIds || cartIds.length === 0) return { success: true, count: 0 };
 
     try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client.from('abandoned_carts').delete().in('id', cartIds);
-      if (error) {
-        console.error('Error bulk deleting abandoned carts:', error);
-        throw error;
+      const targets = abandonedCarts.filter(c => cartIds.includes(c.id));
+      for (const c of targets) {
+        await softDeleteRecord({
+          moduleName: 'abandoned_carts',
+          sourceTable: 'abandoned_carts',
+          recordId: c.id,
+          dataName: c.userName || c.user_name || c.phone || c.id,
+          recordSnapshot: c,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk abandoned cart deletion',
+          permissionModuleKey: 'orders',
+        });
       }
 
       setAbandonedCarts(prev => prev.filter(c => !cartIds.includes(c.id)));
@@ -3802,16 +3853,23 @@ export const AdminProvider = ({ children }) => {
 
     try {
       const client = supabaseAdmin || supabase;
+      const { data: relatedVerifs } = await client.from('b2b_verifications').select('*').eq('user_id', userId);
+      const { data: relatedCarts } = await client.from('abandoned_carts').select('*').eq('user_id', userId);
 
-      // Clean dependent b2b verifications & carts first
-      await client.from('b2b_verifications').delete().eq('user_id', userId);
-      await client.from('abandoned_carts').delete().eq('user_id', userId);
-
-      const { error } = await client.from('users').delete().eq('id', userId);
-      if (error) {
-        console.error('Error deleting user from Supabase:', error);
-        throw error;
-      }
+      await softDeleteRecord({
+        moduleName: 'customers',
+        sourceTable: 'users',
+        recordId: userId,
+        dataName: targetUser.name || targetUser.phone || userId,
+        recordSnapshot: targetUser,
+        relatedSnapshots: [
+          { table: 'b2b_verifications', rows: relatedVerifs || [] },
+          { table: 'abandoned_carts', rows: relatedCarts || [] },
+        ],
+        actor: currentAuthUser,
+        deletionReason: 'Customer account deleted',
+        permissionModuleKey: 'customers',
+      });
 
       setUsers(prev => prev.filter(u => u.id !== userId));
       setCachedData('salbeau_admin_cache_users', users.filter(u => u.id !== userId));
@@ -3839,14 +3897,17 @@ export const AdminProvider = ({ children }) => {
     backupCustomerData(usersToDelete);
 
     try {
-      const client = supabaseAdmin || supabase;
-      await client.from('b2b_verifications').delete().in('user_id', userIds);
-      await client.from('abandoned_carts').delete().in('user_id', userIds);
-
-      const { error } = await client.from('users').delete().in('id', userIds);
-      if (error) {
-        console.error('Error bulk deleting users from Supabase:', error);
-        throw error;
+      for (const u of usersToDelete) {
+        await softDeleteRecord({
+          moduleName: 'customers',
+          sourceTable: 'users',
+          recordId: u.id,
+          dataName: u.name || u.phone || u.id,
+          recordSnapshot: u,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk customer deletion',
+          permissionModuleKey: 'customers',
+        });
       }
 
       setUsers(prev => prev.filter(u => !userIds.includes(u.id)));
@@ -4476,29 +4537,16 @@ export const AdminProvider = ({ children }) => {
     });
 
     try {
-      // Delete record from Supabase database
-      const { error } = await supabase.from('products').delete().eq('id', productId);
-      if (error) {
-        console.warn('Error deleting product from Supabase:', error);
-      }
-
-      // Collect all associated images to purge from Supabase Storage
-      const imagesToDelete = [];
-      if (targetProduct.image) imagesToDelete.push(targetProduct.image);
-      if (Array.isArray(targetProduct.images)) {
-        targetProduct.images.forEach(img => {
-          if (img && !imagesToDelete.includes(img)) imagesToDelete.push(img);
-        });
-      }
-      if (Array.isArray(targetProduct.shades)) {
-        targetProduct.shades.forEach(s => {
-          if (s?.image && !imagesToDelete.includes(s.image)) imagesToDelete.push(s.image);
-        });
-      }
-
-      for (const imgUrl of imagesToDelete) {
-        await deleteProductImageFromStorage(imgUrl);
-      }
+      await softDeleteRecord({
+        moduleName: 'products',
+        sourceTable: 'products',
+        recordId: productId,
+        dataName: targetProduct.name || productId,
+        recordSnapshot: targetProduct,
+        actor: currentAuthUser,
+        deletionReason: 'Product deleted from Catalog Matrix',
+        permissionModuleKey: 'products',
+      });
       return { success: true };
     } catch (e) {
       console.warn('Error in deleteProduct:', e);
@@ -4555,39 +4603,18 @@ export const AdminProvider = ({ children }) => {
     });
 
     try {
-      // 2. Delete all records directly from Supabase database (in chunks of 50)
-      const chunkSize = 50;
-      for (let i = 0; i < validIds.length; i += chunkSize) {
-        const chunk = validIds.slice(i, i + chunkSize);
-        const { error } = await supabase.from('products').delete().in('id', chunk);
-        if (error) {
-          console.warn('[bulkDeleteProducts] Supabase delete error on chunk:', error);
-          // Fallback to row-by-row deletion for this chunk
-          for (const pid of chunk) {
-            await supabase.from('products').delete().eq('id', pid);
-          }
-        }
+      for (const prod of targetProducts) {
+        await softDeleteRecord({
+          moduleName: 'products',
+          sourceTable: 'products',
+          recordId: prod.id,
+          dataName: prod.name || prod.id,
+          recordSnapshot: prod,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk product deletion',
+          permissionModuleKey: 'products',
+        });
       }
-
-      // 3. Purge associated images from Supabase Storage in the background
-      const imagesToDelete = [];
-      targetProducts.forEach(prod => {
-        if (prod.image && !imagesToDelete.includes(prod.image)) imagesToDelete.push(prod.image);
-        if (Array.isArray(prod.images)) {
-          prod.images.forEach(img => {
-            if (img && !imagesToDelete.includes(img)) imagesToDelete.push(img);
-          });
-        }
-        if (Array.isArray(prod.shades)) {
-          prod.shades.forEach(s => {
-            if (s?.image && !imagesToDelete.includes(s.image)) imagesToDelete.push(s.image);
-          });
-        }
-      });
-
-      Promise.all(imagesToDelete.map(imgUrl => deleteProductImageFromStorage(imgUrl))).catch(e => {
-        console.warn('[bulkDeleteProducts] Storage cleanup error:', e);
-      });
 
       return {
         success: true,
@@ -4934,35 +4961,33 @@ export const AdminProvider = ({ children }) => {
     setSubcategories(prev => prev.filter(s => s.category_id !== categoryId && s.category_name !== targetName && s.categoryId !== categoryId));
 
     try {
-      // 2. Cascade delete dependent subcategories in Supabase
-      try {
-        if (targetName) {
-          await client.from('subcategories').delete().or(`category_id.eq."${categoryId}",category_name.eq."${targetName}"`);
-        } else {
-          await client.from('subcategories').delete().eq('category_id', categoryId);
-        }
-      } catch (subErr) {
-        console.warn('Subcategories cascade delete notice:', subErr);
-      }
+      const childSubs = subcategories.filter(
+        s => s.category_id === categoryId || s.categoryId === categoryId || (targetName && s.category_name === targetName)
+      );
 
-      // 3. Unlink/archive products so they no longer appear under the deleted category in the User App
-      try {
-        const prodQuery = targetName
-          ? `category.eq."${targetName}",category.eq."${categoryId}",category_id.eq."${categoryId}"`
-          : `category.eq."${categoryId}",category_id.eq."${categoryId}"`;
-        await client.from('products').update({
-          status: 'archived',
-          is_active: false,
-          category: null
-        }).or(prodQuery);
-      } catch (prodErr) {
-        console.warn('Products cascade unlink notice:', prodErr);
-      }
+      await softDeleteRecord({
+        moduleName: 'categories',
+        sourceTable: 'categories',
+        recordId: categoryId,
+        dataName: targetName || categoryId,
+        recordSnapshot: targetCategory || { id: categoryId, name: targetName },
+        relatedSnapshots: [{ table: 'subcategories', rows: childSubs }],
+        actor: currentAuthUser,
+        deletionReason: 'Category deleted',
+        permissionModuleKey: 'categories',
+      });
 
-      // 4. Delete the category record permanently from Supabase
-      const { error: catErr } = await client.from('categories').delete().eq('id', categoryId);
-      if (catErr && targetName) {
-        await client.from('categories').delete().eq('name', targetName);
+      for (const sub of childSubs) {
+        await softDeleteRecord({
+          moduleName: 'subcategories',
+          sourceTable: 'subcategories',
+          recordId: sub.id,
+          dataName: sub.name || sub.id,
+          recordSnapshot: sub,
+          actor: currentAuthUser,
+          deletionReason: `Parent category "${targetName || categoryId}" deleted`,
+          permissionModuleKey: 'categories',
+        }).catch(() => {});
       }
 
       // 5. Update app_category_order_config in brands table
@@ -5033,33 +5058,17 @@ export const AdminProvider = ({ children }) => {
     setSubcategories(prev => prev.filter(s => !catIdSet.has(s.category_id) && !targetNames.includes(s.category_name) && !catIdSet.has(s.categoryId)));
 
     try {
-      // 2. Cascade delete dependent subcategories in Supabase
-      try {
-        await client.from('subcategories').delete().in('category_id', categoryIds);
-        if (targetNames.length > 0) {
-          await client.from('subcategories').delete().in('category_name', targetNames);
-        }
-      } catch (subErr) {
-        console.warn('Subcategories bulk cascade delete notice:', subErr);
-      }
-
-      // 3. Unlink/archive products in Supabase
-      try {
-        if (targetNames.length > 0) {
-          await client.from('products').update({
-            status: 'archived',
-            is_active: false,
-            category: null
-          }).in('category', targetNames);
-        }
-      } catch (prodErr) {
-        console.warn('Products cascade unlink notice:', prodErr);
-      }
-
-      // 4. Delete the category records permanently from Supabase
-      await client.from('categories').delete().in('id', categoryIds);
-      if (targetNames.length > 0) {
-        await client.from('categories').delete().in('name', targetNames);
+      for (const cat of targetCats) {
+        await softDeleteRecord({
+          moduleName: 'categories',
+          sourceTable: 'categories',
+          recordId: cat.id,
+          dataName: cat.name || cat.id,
+          recordSnapshot: cat,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk category deletion',
+          permissionModuleKey: 'categories',
+        });
       }
 
       // 5. Update app_category_order_config in brands table
@@ -5119,15 +5128,18 @@ export const AdminProvider = ({ children }) => {
     setSubcategories(updatedSubs);
 
     try {
-      // 2. Unlink products in Supabase
-      try {
-        if (targetNames.length > 0) {
-          await client.from('products').update({ subcategory: null }).in('subcategory', targetNames);
-        }
-      } catch (pErr) { }
-
-      // 3. Delete subcategories from Supabase
-      await client.from('subcategories').delete().in('id', subcategoryIds);
+      for (const sub of targetSubs) {
+        await softDeleteRecord({
+          moduleName: 'subcategories',
+          sourceTable: 'subcategories',
+          recordId: sub.id,
+          dataName: sub.name || sub.id,
+          recordSnapshot: sub,
+          actor: currentAuthUser,
+          deletionReason: 'Bulk subcategory deletion',
+          permissionModuleKey: 'subcategories',
+        }).catch(() => {});
+      }
 
       // 4. Update hierarchy in brands table
       try {
@@ -5204,6 +5216,7 @@ export const AdminProvider = ({ children }) => {
   const updatePricingRules = async (newRules) => {
     const merged = {
       roleDiscounts: { ...DEFAULT_PRICING_RULES.roleDiscounts, ...(newRules.roleDiscounts || {}) },
+      applyToBulkUpload: newRules.applyToBulkUpload !== undefined ? Boolean(newRules.applyToBulkUpload) : true,
       quantityTiers: newRules.quantityTiers && newRules.quantityTiers.length > 0
         ? newRules.quantityTiers
         : DEFAULT_PRICING_RULES.quantityTiers,
@@ -6413,8 +6426,19 @@ export const AdminProvider = ({ children }) => {
       const emp = employees.find(e => e.id === employeeId || e.employee_code === employeeId);
       if (!emp) return;
 
-      try { await supabase.from('employee_permissions').delete().eq('employee_id', emp.id); } catch (e) { }
-      try { await supabase.from('employees').delete().eq('id', emp.id); } catch (e) { }
+      const client = supabaseAdmin || supabase;
+      const { data: empPerms } = await client.from('employee_permissions').select('*').eq('employee_id', emp.id);
+      await softDeleteRecord({
+        moduleName: 'employees',
+        sourceTable: 'employees',
+        recordId: emp.id,
+        dataName: emp.full_name || emp.name || emp.employee_code || emp.id,
+        recordSnapshot: emp,
+        relatedSnapshots: [{ table: 'employee_permissions', rows: empPerms || [] }],
+        actor: currentAuthUser,
+        deletionReason: 'Employee removed',
+        permissionModuleKey: 'employees',
+      });
 
       setEmployees(prev => {
         const nextList = prev.filter(e => e.id !== emp.id);
@@ -6815,6 +6839,19 @@ export const AdminProvider = ({ children }) => {
   };
 
   const deleteHomeBanner = async (id) => {
+    const targetBanner = homeBanners.find(b => b.id === id);
+    if (targetBanner) {
+      await softDeleteRecord({
+        moduleName: 'banners',
+        sourceTable: 'virtual_home_banners',
+        recordId: id,
+        dataName: targetBanner.title || targetBanner.name || id,
+        recordSnapshot: targetBanner,
+        actor: currentAuthUser,
+        deletionReason: 'Home banner deleted',
+        permissionModuleKey: 'banners',
+      }).catch(() => {});
+    }
     const updated = homeBanners.filter(b => b.id !== id);
     await saveHomeBanners(updated);
   };
@@ -7270,10 +7307,17 @@ export const AdminProvider = ({ children }) => {
 
   const deleteBranch = async (branchId) => {
     try {
-      const client = supabaseAdmin || supabase;
-      try {
-        await client.from('branches').delete().eq('id', branchId);
-      } catch (e) { }
+      const targetBranch = branches.find(b => b.id === branchId) || { id: branchId };
+      await softDeleteRecord({
+        moduleName: 'branches',
+        sourceTable: 'branches',
+        recordId: branchId,
+        dataName: targetBranch.name || branchId,
+        recordSnapshot: targetBranch,
+        actor: currentAuthUser,
+        deletionReason: 'Branch deleted',
+        permissionModuleKey: 'settings',
+      });
 
       const nextList = branches.filter(b => b.id !== branchId);
       setBranches(nextList);
@@ -7491,6 +7535,55 @@ export const AdminProvider = ({ children }) => {
    * Wipes users, admins/employees, orders, products, categories, brands, carts, verifications
    * from local React state, browser localStorage, and Supabase backend.
    */
+  const refreshRecycleBin = useCallback(async () => {
+    if (!currentAuthUser || isEmployeeUser(currentAuthUser)) return [];
+    setRecycleBinLoading(true);
+    try {
+      const list = await fetchRecycleBinEntries({ actor: currentAuthUser });
+      setRecycleBinEntries(Array.isArray(list) ? list : []);
+      return list;
+    } catch (err) {
+      console.warn('[RecycleBin] Failed to load entries:', err);
+      return [];
+    } finally {
+      setRecycleBinLoading(false);
+    }
+  }, [currentAuthUser]);
+
+  const restoreFromRecycleBin = useCallback(async (recycleId) => {
+    const restored = await restoreRecycleBinRecord({ recycleId, actor: currentAuthUser });
+    if (restored?.source_table === 'virtual_home_banners' && restored?.record_snapshot) {
+      const exists = homeBanners.some(b => b.id === restored.record_snapshot.id);
+      if (!exists) {
+        await saveHomeBanners([restored.record_snapshot, ...homeBanners]);
+      }
+    }
+    await Promise.all([refreshRecycleBin(), fetchData()]);
+    return restored;
+  }, [currentAuthUser, homeBanners, refreshRecycleBin]);
+
+  const bulkRestoreFromRecycleBin = useCallback(async (recycleIds = []) => {
+    const restored = await bulkRestoreRecycleBinRecords({ recycleIds, actor: currentAuthUser });
+    await Promise.all([refreshRecycleBin(), fetchData()]);
+    return restored;
+  }, [currentAuthUser, refreshRecycleBin]);
+
+  const permanentlyDeleteFromRecycleBin = useCallback(async (recycleId) => {
+    const removed = await permanentlyDeleteRecycleBinRecord({ recycleId, actor: currentAuthUser });
+    await refreshRecycleBin();
+    return removed;
+  }, [currentAuthUser, refreshRecycleBin]);
+
+  // Run automated 30-day retention cleanup once per Admin session
+  const hasRunRetentionCleanupRef = useRef(false);
+  useEffect(() => {
+    if (!currentAuthUser || isEmployeeUser(currentAuthUser) || hasRunRetentionCleanupRef.current) return;
+    hasRunRetentionCleanupRef.current = true;
+    runExpiredRetentionCleanup({ actor: currentAuthUser })
+      .then(() => refreshRecycleBin())
+      .catch(() => {});
+  }, [currentAuthUser, refreshRecycleBin]);
+
   const purgeCompleteDatabaseAndCaches = async () => {
     // 1. Wipe local React state
     setBrands([]);
@@ -7716,6 +7809,12 @@ export const AdminProvider = ({ children }) => {
         refreshUpiVerifications: fetchData,
         purgeCompleteDatabaseAndCaches,
         submitOrderDeliveryAction,
+        recycleBinEntries,
+        recycleBinLoading,
+        refreshRecycleBin,
+        restoreFromRecycleBin,
+        bulkRestoreFromRecycleBin,
+        permanentlyDeleteFromRecycleBin,
       }}
     >
       {children}

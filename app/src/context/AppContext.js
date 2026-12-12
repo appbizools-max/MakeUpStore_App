@@ -59,7 +59,7 @@ export const parseShades = (raw) => {
 };
 
 export const mapProductFromDb = (p) => {
-  if (!p) return null;
+  if (!p || p.is_deleted === true) return null;
   const rawShades = parseShades(p.shades).filter(s => {
     if (!s || typeof s !== 'object') return false;
     const n = String(s.color_name || s.name || s.title || s.shade || '').trim().toLowerCase();
@@ -2327,6 +2327,23 @@ export const AppProvider = ({ children }) => {
       // 6. PRODUCTS (instant sync for Add, Edit, Delete, Prices, Variants, Shades, Barcode, Images)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (payload) => {
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          if (payload.new?.is_deleted === true) {
+            const deletedId = payload.new?.id;
+            if (deletedId) {
+              setProducts(prev => {
+                const remaining = prev.filter(item => item.id !== deletedId);
+                try {
+                  const slim = remaining.slice(0, 100).map(({ additionalInfo, specifications, ingredients, ...rest }) => rest);
+                  setCachedData('salbeau_cache_products', slim);
+                } catch (_) { }
+                return remaining;
+              });
+              _setSelectedProduct(prev => (prev && prev.id === deletedId ? null : prev));
+              setCart(prev => prev.filter(item => (item.product?.id || item.id) !== deletedId && !item.id?.startsWith(deletedId + '_')));
+              setFavorites(prev => prev.filter(item => (item.id || item) !== deletedId));
+            }
+            return;
+          }
           const mappedProduct = mapProductFromDb(payload.new);
           if (!mappedProduct) return;
           const updatedProduct = sanitizeProductPricingForRole(

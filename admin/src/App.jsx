@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { AdminErrorBoundary } from './components/common/ErrorBoundary';
-const LandingPage = lazyWithRetry(() => import('./components/public/LandingPage'));
+import { lazyWithRetry, PageLoadingFallback, preloadAdminModules } from './utils/moduleLoader';
+import { StaffLoginPortal, AdminLoginPortal } from './components/auth/LoginPortals';
+import { OrderRejectionDrawer, OrderAcceptanceDrawer } from './components/orders/OrderDecisionDrawers';
+import { DeleteProductDrawer } from './components/products/DeleteProductDrawer';
+import LandingPage from './components/public/LandingPage';
 const ReportsManager = lazyWithRetry(() => import('./components/analytics/ReportsManager'));
 const GeneralDashboardSettings = lazyWithRetry(() => import('./components/dashboard/GeneralDashboardSettings'));
 import NetworkStatusBanner from './components/common/NetworkStatusBanner';
@@ -86,31 +90,6 @@ import {
   Settings,
   UserPlus
 } from 'lucide-react';
-// Resilient dynamic module loader with automatic retry and version-skew recovery
-function lazyWithRetry(componentImportFn) {
-  return React.lazy(async () => {
-    try {
-      return await componentImportFn();
-    } catch (err) {
-      console.warn('[Vite Lazy Import] Chunk fetch failed, attempting automatic retry...', err);
-      // Brief pause for dev server bundle / network recovery
-      await new Promise(resolve => setTimeout(resolve, 350));
-      try {
-        return await componentImportFn();
-      } catch (retryErr) {
-        // Guard against infinite reload loops
-        const lastReload = sessionStorage.getItem('salbeau_vite_chunk_reload');
-        const now = Date.now();
-        if (!lastReload || now - Number(lastReload) > 8000) {
-          sessionStorage.setItem('salbeau_vite_chunk_reload', String(now));
-          window.location.reload();
-          return new Promise(() => {}); // Wait for browser reload
-        }
-        throw retryErr;
-      }
-    }
-  });
-}
 
 // Lazy-loaded feature modules for code-splitting and rapid initial rendering
 const AllEmployeesPage = lazyWithRetry(() => import('./components/governance/employees/AllEmployeesPage'));
@@ -130,6 +109,7 @@ const MainCategoriesManager = lazyWithRetry(() => import('./components/categorie
 const CustomerSearchRequestsPage = lazyWithRetry(() => import('./components/b2b/CustomerSearchRequestsPage'));
 const B2BVerificationPage = lazyWithRetry(() => import('./components/b2b/B2BVerificationPage'));
 const ApprovalCenterPage = lazyWithRetry(() => import('./components/governance/ApprovalCenterPage'));
+const RestoreDataPage = lazyWithRetry(() => import('./components/governance/RestoreDataPage'));
 const BrandManagementPage = lazyWithRetry(() => import('./components/brands/BrandManagementPage'));
 const CentralBannerManagementPage = lazyWithRetry(() => import('./components/banners/BannerManagementPage'));
 const DeliveryPartnerManagementPage = lazyWithRetry(() => import('./components/orders/DeliveryPartnerManagementPage'));
@@ -138,15 +118,36 @@ const GeneralSettingsPage = lazyWithRetry(() => import('./components/settings/Ge
 const SeoManagementPage = lazyWithRetry(() => import('./components/settings/SeoManagementPage'));
 const UpiPaymentVerificationPage = lazyWithRetry(() => import('./components/payments/UpiPaymentVerificationPage'));
 
-const PageLoadingFallback = () => (
-  <div className="min-h-[400px] flex flex-col items-center justify-center p-8 text-center animate-fade-in">
-    <div className="w-12 h-12 rounded-2xl bg-white border border-[#FCE4EC] flex items-center justify-center mb-3 shadow-sm">
-      <Loader2 size={24} className="text-[#D81B60] animate-spin" />
-    </div>
-    <span className="text-xs font-bold text-gray-800 tracking-wide">Loading Module...</span>
-    <span className="text-[11px] text-gray-400 mt-0.5">Salbeau Executive Console</span>
-  </div>
-);
+const ADMIN_MODULE_LOADERS = [
+  () => import('./components/analytics/ReportsManager'),
+  () => import('./components/dashboard/GeneralDashboardSettings'),
+  () => import('./components/products/ProductsCatalogMatrix'),
+  () => import('./components/products/AddNewProductPage_Redesigned'),
+  () => import('./components/orders/OrderManagementTable'),
+  () => import('./components/categories/MainCategoriesManager'),
+  () => import('./components/categories/AttributesMasterPage'),
+  () => import('./components/brands/BrandManagementPage'),
+  () => import('./components/banners/BannerManagementPage'),
+  () => import('./components/governance/ApprovalCenterPage'),
+  () => import('./components/governance/RestoreDataPage'),
+  () => import('./components/b2b/B2BVerificationPage'),
+  () => import('./components/b2b/CustomerSearchRequestsPage'),
+  () => import('./components/payments/UpiPaymentVerificationPage'),
+  () => import('./components/orders/DeliveryPartnerManagementPage'),
+  () => import('./components/settings/BranchManagementPage'),
+  () => import('./components/settings/GeneralSettingsPage'),
+  () => import('./components/settings/SeoManagementPage'),
+  () => import('./components/governance/employees/AllEmployeesPage'),
+  () => import('./components/governance/employees/AddEmployeePage'),
+  () => import('./components/governance/employees/EmployeeProfilePage'),
+  () => import('./components/governance/employees/EditEmployeePage'),
+  () => import('./components/governance/employees/EmployeePermissionsPage'),
+  () => import('./components/products/BarcodeScannerModal'),
+  () => import('./components/products/BarcodeSearchResultModal'),
+  () => import('./components/orders/AbandonedCartsManager'),
+  () => import('./components/products/BulkProductEntryModal'),
+  () => import('./components/products/ExcelUploadHistoryPage'),
+];
 
 import { hasModuleAccess } from './utils/permissionEngine';
 const BarcodeScannerModal = lazyWithRetry(() => import('./components/products/BarcodeScannerModal'));
@@ -3079,256 +3080,67 @@ const AdminDashboard = () => {
     }
   }, [authView, isAuthenticated]);
 
+  useEffect(() => {
+    return preloadAdminModules(ADMIN_MODULE_LOADERS);
+  }, []);
+
   if (authView === 'landing' || !isAuthenticated || isPortalMismatch) {
     if (authView === 'landing') {
       return (
         <AdminErrorBoundary moduleName="LandingPage" screenName="landing">
-          <React.Suspense fallback={<PageLoadingFallback />}>
-            <LandingPage
-              onOpenAdmin={() => {
-                setAuthView('admin');
-                if (typeof window !== 'undefined' && window.location) {
-                  window.location.hash = 'admin';
-                }
-              }}
-              onOpenStaff={() => {
-                setAuthView('staff');
-                if (typeof window !== 'undefined' && window.location) {
-                  window.location.hash = 'staff';
-                }
-              }}
-            />
-          </React.Suspense>
+          <LandingPage
+            onOpenAdmin={() => {
+              setAuthView('admin');
+              if (typeof window !== 'undefined' && window.location) {
+                window.location.hash = 'admin';
+              }
+            }}
+            onOpenStaff={() => {
+              setAuthView('staff');
+              if (typeof window !== 'undefined' && window.location) {
+                window.location.hash = 'staff';
+              }
+            }}
+          />
         </AdminErrorBoundary>
       );
     }
 
     if (authView === 'staff') {
       return (
-        <div className="min-h-screen bg-gradient-to-br from-white via-[#FAF5FF] to-white flex items-center justify-center p-4 font-sans antialiased relative">
-          {/* Top Back to Website Action */}
-          <button
-            type="button"
-            onClick={() => {
-              setAuthView('landing');
-              if (typeof window !== 'undefined' && window.history && window.history.pushState) {
-                window.history.pushState({}, '', '/');
-              }
-            }}
-            className="absolute top-6 left-6 px-4 py-2 rounded-xl bg-white/95 hover:bg-white border border-purple-200 text-purple-900 hover:text-[#D81B60] text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-          >
-            <span>← Back to Website</span>
-          </button>
-
-          <div className="bg-white/95 backdrop-blur-md p-8 rounded-3xl border border-purple-100 shadow-2xl w-full max-w-md animate-fade-in text-center">
-            <div className="flex justify-center mb-3">
-              <img
-                src="/Logo.png"
-                alt="Salbeau"
-                className="h-14 w-auto object-contain select-none"
-              />
-            </div>
-            <div className="inline-block px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-[10px] font-black uppercase tracking-wider mb-2 border border-purple-200">
-              Staff & Operations Portal
-            </div>
-            <p className="text-xs font-bold text-gray-500 mb-6">
-              Authorized Store Personnel, Packing Team & Delivery Riders
-            </p>
-
-            {staffLoginError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-left flex items-start gap-2">
-                <AlertCircle size={15} className="text-rose-600 shrink-0 mt-0.5" />
-                <span>{staffLoginError}</span>
-              </div>
-            )}
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setStaffLoginLoading(true);
-                setStaffLoginError(null);
-                try {
-                  const trimmedId = (staffLoginCredentials.identifier || '').trim();
-                  const res = await loginUser(trimmedId, staffLoginCredentials.password, 'staff');
-                  if (res?.success) {
-                    const loggedInIsEmployee = isEmployeeUser(res.user);
-                    if (!loggedInIsEmployee) {
-                      setStaffLoginError('Administrator credentials cannot be used on the Staff Portal. Please sign in at /admin.');
-                      return;
-                    }
-                    setIsAuthenticated(true);
-                    setAuthView('staff');
-                    const targetTab = getFirstAccessibleTab(res.user);
-                    setActiveTab(targetTab);
-                    if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                      window.history.replaceState({ tab: targetTab }, '', `/employee/${targetTab}`);
-                    }
-                  }
-                } catch (err) {
-                  setStaffLoginError(err.message || 'Staff login failed. Please verify credentials or contact administrator.');
-                } finally {
-                  setStaffLoginLoading(false);
-                }
-              }}
-              className="space-y-4 text-left text-xs"
-            >
-              <div>
-                <label className="block text-gray-800 font-bold mb-1.5">Employee ID, Staff Email or Phone</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. EMP001, staff@salbeau.com, or mobile"
-                  value={staffLoginCredentials.identifier}
-                  onChange={(e) => setStaffLoginCredentials({ ...staffLoginCredentials, identifier: e.target.value })}
-                  className="w-full p-3 rounded-xl border border-purple-100 outline-none focus:border-purple-600 bg-white font-medium shadow-2xs text-gray-900 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-800 font-bold mb-1.5">Password / Security PIN</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={staffLoginCredentials.password}
-                  onChange={(e) => setStaffLoginCredentials({ ...staffLoginCredentials, password: e.target.value })}
-                  className="w-full p-3 rounded-xl border border-purple-100 outline-none focus:border-purple-600 bg-white font-medium shadow-2xs text-gray-900 text-xs"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={staffLoginLoading}
-                className="w-full bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-purple-900 text-white py-3.5 rounded-xl font-bold text-xs shadow-md transition-all active:scale-[0.99] cursor-pointer mt-2 flex items-center justify-center gap-2 disabled:opacity-70"
-              >
-                {staffLoginLoading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Verifying Staff Credentials...</span>
-                  </>
-                ) : (
-                  <span>Sign In to Staff Console</span>
-                )}
-              </button>
-            </form>
-
-            <div className="mt-6 pt-4 border-t border-purple-100 text-[11px] text-gray-400 font-medium">
-              Internal Operations Console • Salbeau Beauty Ltd.
-            </div>
-          </div>
-        </div>
+        <StaffLoginPortal
+          staffLoginError={staffLoginError}
+          setStaffLoginError={setStaffLoginError}
+          staffLoginLoading={staffLoginLoading}
+          setStaffLoginLoading={setStaffLoginLoading}
+          staffLoginCredentials={staffLoginCredentials}
+          setStaffLoginCredentials={setStaffLoginCredentials}
+          loginUser={loginUser}
+          isEmployeeUser={isEmployeeUser}
+          setIsAuthenticated={setIsAuthenticated}
+          setAuthView={setAuthView}
+          getFirstAccessibleTab={getFirstAccessibleTab}
+          setActiveTab={setActiveTab}
+        />
       );
     }
 
     // Default: authView === 'admin'
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-[#F8FAFC] to-white flex items-center justify-center p-4 font-sans antialiased relative">
-        {/* Top Back to Website Action */}
-        <button
-          type="button"
-          onClick={() => {
-            setAuthView('landing');
-            if (typeof window !== 'undefined' && window.history && window.history.pushState) {
-              window.history.pushState({}, '', '/');
-            }
-          }}
-          className="absolute top-6 left-6 px-4 py-2 rounded-xl bg-white/95 hover:bg-white border border-pink-200 text-gray-700 hover:text-[#D81B60] text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-        >
-          <span>← Back to Website</span>
-        </button>
-
-        <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl border border-pink-100 shadow-2xl w-full max-w-md animate-fade-in text-center">
-          <div className="flex justify-center mb-3">
-            <img
-              src="/Logo.png"
-              alt="Salbeau"
-              className="h-14 w-auto object-contain select-none"
-            />
-          </div>
-          <p className="text-xs font-extrabold text-gray-800 uppercase tracking-wider mb-6">
-            Admin Executive Portal
-          </p>
-
-          {loginError && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-left flex items-start gap-2">
-              <AlertCircle size={15} className="text-rose-600 shrink-0 mt-0.5" />
-              <span>{loginError}</span>
-            </div>
-          )}
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setLoginLoading(true);
-              setLoginError(null);
-              try {
-                const res = await loginUser(loginCredentials.email, loginCredentials.password, 'admin');
-                if (res?.success) {
-                  const loggedInIsEmployee = isEmployeeUser(res.user);
-                  if (loggedInIsEmployee) {
-                    setLoginError('Staff credentials cannot be used on the Admin Portal. Please sign in at /staff.');
-                    return;
-                  }
-                  setIsAuthenticated(true);
-                  setAuthView('admin');
-                  const targetTab = getFirstAccessibleTab(res.user);
-                  setActiveTab(targetTab);
-                  if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
-                    window.history.replaceState({ tab: targetTab }, '', `/admin/${targetTab}`);
-                  }
-                }
-              } catch (err) {
-                setLoginError(err.message || 'Login failed. Please check credentials or contact administrator.');
-              } finally {
-                setLoginLoading(false);
-              }
-            }}
-            className="space-y-4 text-left text-xs"
-          >
-            <div>
-              <label className="block text-gray-800 font-bold mb-1.5">Login Email</label>
-              <input
-                type="email"
-                required
-                placeholder="admin@salbeau.com"
-                value={loginCredentials.email}
-                onChange={(e) => setLoginCredentials({ ...loginCredentials, email: e.target.value })}
-                className="w-full p-3 rounded-xl border border-pink-100/90 outline-none focus:border-[#D81B60] bg-white font-medium shadow-2xs text-gray-900 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-gray-800 font-bold mb-1.5">Password</label>
-              <input
-                type="password"
-                required
-                value={loginCredentials.password}
-                onChange={(e) => setLoginCredentials({ ...loginCredentials, password: e.target.value })}
-                className="w-full p-3 rounded-xl border border-pink-100/90 outline-none focus:border-[#D81B60] bg-white font-medium shadow-2xs text-gray-900 text-xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full bg-gradient-to-r from-[#D81B60] to-[#E25586] hover:from-[#b83760] hover:to-[#D81B60] text-white py-3.5 rounded-xl font-bold text-xs shadow-md transition-all active:scale-[0.99] cursor-pointer mt-2 flex items-center justify-center gap-2 disabled:opacity-70"
-            >
-              {loginLoading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  <span>Verifying Account...</span>
-                </>
-              ) : (
-                <span>Sign In to Console</span>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 pt-4 border-t border-pink-100/60 text-[11px] text-gray-400 font-medium">
-            Protected Store Operations • Salbeau Beauty Ltd.
-          </div>
-        </div>
-      </div>
+      <AdminLoginPortal
+        loginError={loginError}
+        setLoginError={setLoginError}
+        loginLoading={loginLoading}
+        setLoginLoading={setLoginLoading}
+        loginCredentials={loginCredentials}
+        setLoginCredentials={setLoginCredentials}
+        loginUser={loginUser}
+        isEmployeeUser={isEmployeeUser}
+        setIsAuthenticated={setIsAuthenticated}
+        setAuthView={setAuthView}
+        getFirstAccessibleTab={getFirstAccessibleTab}
+        setActiveTab={setActiveTab}
+      />
     );
   }
 
@@ -3489,6 +3301,7 @@ const AdminDashboard = () => {
                   {activeTab === 'add_brand' && 'Add Brand'}
                   {activeTab === 'products' && 'Products'}
                   {activeTab === 'approval_center' && 'Employee Operations & Approval Center'}
+                  {activeTab === 'recycle_bin' && 'Restore Data / Recycle Bin'}
                   {(activeTab === 'user' || activeTab.startsWith('user') || activeTab.startsWith('users')) && (activeTab.includes('b2b') ? 'B2B Users Management' : 'B2C Users Management')}
                   {(activeTab.startsWith('b2b-verification') || activeTab.startsWith('b2b_verification')) && (
                     activeTab.includes('salon')
@@ -3517,6 +3330,7 @@ const AdminDashboard = () => {
                   {activeTab === 'home_banners' && 'Manage the carousel banners displayed on the customer mobile app home page. Changes sync in real-time.'}
                   {activeTab === 'search_requests' && 'Real-time tracking of all customer searches (found and not-found) performed in the User App'}
                   {activeTab === 'approval_center' && 'Review and approve/reject employee operations before they go live on the customer store'}
+                  {activeTab === 'recycle_bin' && 'Recover soft-deleted records across all modules within 30 days (IST)'}
                   {activeTab === 'abandoned_carts' && 'Real-time tracking of incomplete orders and potential recoveries'}
                   {activeTab === 'employees' && 'Manage employee accounts, permissions, assigned work, and activity'}
                   {activeTab === 'employees/new' && 'Create employee account and configure access'}{!activeTab.startsWith('employees') && activeTab !== 'abandoned_carts' && activeTab !== 'products' && activeTab !== 'home_banners' && activeTab !== 'search_requests' && activeTab !== 'approval_center' && "Overview of today's store performance"}
@@ -4523,6 +4337,11 @@ const AdminDashboard = () => {
             <ApprovalCenterPage
               onNavigate={navigateToTab}
             />
+          )}
+
+          {/* 5E. RESTORE DATA / RECYCLE BIN (Admin-Only) */}
+          {activeTab === 'recycle_bin' && !isEmployeeUser(currentAuthUser) && (
+            <RestoreDataPage />
           )}
 
           {/* 5. PRODUCTS PAGE */}
@@ -5678,35 +5497,6 @@ const AdminDashboard = () => {
                   </table>
                 </div>
               </div>
-
-              {/* DANGER ZONE: PURGE ALL DATABASE DATA */}
-              <div className="lg:col-span-3 bg-rose-50/80 p-6 rounded-2xl border border-rose-200/90 shadow-xs mt-4">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-extrabold text-sm text-rose-700 uppercase flex items-center gap-2">
-                      <Trash2 size={16} /> Danger Zone: Factory Reset & Complete Database Wipe
-                    </h3>
-                    <p className="text-xs text-rose-600 mt-1 max-w-2xl leading-relaxed">
-                      Permanently purges all Users, Staff/Admin accounts, Orders, Products, Categories, Brands, Carts, and Verification Records from the store database and clears all browser caches.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2.5 mt-3 text-[11px] font-semibold text-gray-700">
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Users: <b>{users.length}</b></span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Staff: <b>{employees.length}</b></span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Products: <b>{products.length}</b></span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Orders: <b>{orders.length}</b></span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Categories: <b>{categories.length}</b></span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 shadow-2xs">Brands: <b>{brands.length}</b></span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPurgeConfirmModal(true)}
-                    className="px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-2"
-                  >
-                    <Trash2 size={16} /> Wipe Complete Database
-                  </button>
-                </div>
-              </div>
             </div>
           )}
 
@@ -5790,7 +5580,19 @@ const AdminDashboard = () => {
             };
 
             const handleResetToDefaults = () => {
-              setDraftPricingRules({ ...DEFAULT_PRICING_RULES });
+              setDraftPricingRules({
+                ...DEFAULT_PRICING_RULES,
+                roleDiscounts: { general: 0, salon: 0, artist: 0, beautician: 0 },
+                applyToBulkUpload: activePR?.applyToBulkUpload !== false,
+              });
+            };
+
+            const isApplyToBulkEnabled = activePR?.applyToBulkUpload !== false;
+            const handleToggleApplyToBulk = () => {
+              setDraftPricingRules({
+                ...(draftPricingRules || pricingRules),
+                applyToBulkUpload: !isApplyToBulkEnabled,
+              });
             };
 
             return (
@@ -5822,12 +5624,46 @@ const AdminDashboard = () => {
                             <p className="text-[11px] text-gray-400 font-medium mt-0.5">% off MRP → becomes the professional's base price</p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={handleToggleApplyToBulk}
+                            role="switch"
+                            aria-checked={isApplyToBulkEnabled}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                              isApplyToBulkEnabled
+                                ? 'bg-pink-50 border-pink-200 text-[#D81B60]'
+                                : 'bg-gray-50 border-gray-200 text-gray-600'
+                            }`}
+                            title="Toggle whether these role discount percentages auto-fill in Bulk Product Upload and Add New Product"
+                          >
+                            <span>Reflect in Bulk &amp; New Products</span>
+                            <span
+                              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                                isApplyToBulkEnabled ? 'bg-[#D81B60]' : 'bg-gray-300'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                                  isApplyToBulkEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
+                                }`}
+                              />
+                            </span>
+                            <span className="text-[10px] font-extrabold uppercase">
+                              {isApplyToBulkEnabled ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
                           <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-lg">
                             General Users: no discount
                           </span>
                         </div>
                       </div>
+
+                      {!isApplyToBulkEnabled && (
+                        <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] font-semibold text-amber-800">
+                          Auto-reflect is <b>OFF</b>: Bulk Upload and Single Product forms will start at <b>0% (₹0 off)</b> so you can enter or edit percentages manually while adding products.
+                        </div>
+                      )}
 
                       {/* Role Pricing Formula Banner */}
                       <div className="mb-5 p-3.5 rounded-xl bg-gradient-to-r from-white to-white border border-pink-100/80">
@@ -5876,7 +5712,10 @@ const AdminDashboard = () => {
                                 </div>
                               </div>
                               <p className="text-[10px] text-gray-400 font-medium text-center">
-                                e.g. ₹{Number(previewMrp) || 500} MRP → <span className="font-bold text-gray-700">₹{basePrice}</span>
+                                {discPct === 0
+                                  ? <>Default ₹0 off → <span className="font-bold text-gray-700">₹{basePrice} (MRP)</span></>
+                                  : <>e.g. ₹{Number(previewMrp) || 500} MRP → <span className="font-bold text-gray-700">₹{basePrice}</span></>
+                                }
                               </p>
                             </div>
                           );
@@ -6009,7 +5848,7 @@ const AdminDashboard = () => {
                   {/* Right Panel: Live Price Calculator */}
                   <div className="space-y-6">
                     {/* LIVE PREVIEW CALCULATOR */}
-                    <div className="bg-white p-5 rounded-2xl border border-pink-100/80 shadow-sm sticky top-6">
+                    <div className="bg-white p-5 rounded-2xl border border-pink-100/80 shadow-sm">
                       <div className="flex items-center gap-2.5 mb-5 pb-4 border-b border-pink-100/60">
                         <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                           <Calculator size={16} />
@@ -7545,221 +7384,30 @@ const AdminDashboard = () => {
             </div>
           )}
 
-          {/* Store Rejection Modal */}
-          {isRejectionModalOpen && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
- <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100/90 shadow-2xl w-full max-w-md p-6 relative overflow-hidden animate-fade-in">
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100/70">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs border border-rose-100">
-                      <Ban size={20} />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-base text-gray-900 tracking-wide uppercase">
-                        Reject Order #{rejectionTargetOrderId}
-                      </h3>
-                      <span className="text-[11px] text-gray-400 font-medium block">
-                        Specify store rejection reason
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsRejectionModalOpen(false)}
-                    className="w-8 h-8 rounded-full bg-gray-100 hover:bg-pink-100 text-gray-500 hover:text-[#D81B60] flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
+          <OrderRejectionDrawer
+            isOpen={isRejectionModalOpen}
+            orderId={rejectionTargetOrderId}
+            rejectionReasonText={rejectionReasonText}
+            setRejectionReasonText={setRejectionReasonText}
+            customRejectionReason={customRejectionReason}
+            setCustomRejectionReason={setCustomRejectionReason}
+            onClose={() => setIsRejectionModalOpen(false)}
+            onConfirm={handleConfirmRejection}
+          />
 
-                <form onSubmit={handleConfirmRejection} className="space-y-4 text-xs">
-                  <div>
-                    <label className="block text-gray-800 font-bold mb-1.5">Rejection Reason</label>
-                    <select
-                      value={rejectionReasonText}
-                      onChange={(e) => setRejectionReasonText(e.target.value)}
-                      className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 cursor-pointer shadow-2xs"
-                    >
-                      <option value="Out of stock">Out of stock</option>
-                      <option value="Store closed for day">Store closed for day</option>
-                      <option value="Address non-serviceable">Address non-serviceable</option>
-                      <option value="Item price mismatch">Item price mismatch</option>
-                      <option value="Other">Other Reason</option>
-                    </select>
-                  </div>
-
-                  {rejectionReasonText === 'Other' && (
-                    <div>
-                      <label className="block text-gray-800 font-bold mb-1.5">Custom Reason</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="State custom reason..."
-                        value={customRejectionReason}
-                        onChange={(e) => setCustomRejectionReason(e.target.value)}
-                        className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsRejectionModalOpen(false)}
-                      className="w-1/3 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold transition-all text-xs cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="w-2/3 bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-1.5 cursor-pointer text-xs"
-                    >
-                      <Ban size={15} /> Confirm Store Rejection
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Order Acceptance Confirmation Modal (Phase 7: Manual product availability check without inventory constraints) */}
-          {isAcceptanceModalOpen && acceptanceTargetOrder && (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
- <div className="bg-white rounded-none border-l border-pink-100 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-fade-in h-full overflow-y-auto">
-                {/* Modal Header */}
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-pink-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs border border-emerald-100">
-                      <CheckCircle2 size={22} />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-base text-gray-900 tracking-wide uppercase">
-                        Accept Order #{acceptanceTargetOrder.id}
-                      </h3>
-                      <span className="text-[11px] text-gray-500 font-medium block">
-                        Customer: <strong className="text-gray-800">{acceptanceTargetOrder.userName || 'Customer'}</strong> ({acceptanceTargetOrder.userRole || 'General'})
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsAcceptanceModalOpen(false)}
-                    className="w-8 h-8 rounded-full bg-gray-100 hover:bg-pink-100 text-gray-500 hover:text-[#D81B60] flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                {/* Inventory Management Notice Banner */}
-                <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 mb-4 text-xs text-amber-900 space-y-1">
-                  <div className="flex items-center gap-2 font-black text-amber-800 uppercase tracking-wider text-[11px]">
-                    <AlertTriangle size={15} className="text-amber-600 shrink-0" />
-                    <span>Physical Fulfillment Verification</span>
-                  </div>
-                  <p className="text-[11.5px] leading-relaxed text-amber-950 font-medium">
-                    Inventory tracking is removed from the system. Confirm that all items in this order are available for fulfillment before accepting.
-                  </p>
-                </div>
-
-                {/* Order Items Preview Table */}
-                <div className="space-y-2 mb-4">
-                  <label className="block text-[11px] font-black text-gray-700 uppercase tracking-wider">
-                    Order Line Items ({Array.isArray(acceptanceTargetOrder.items) ? acceptanceTargetOrder.items.length : 0})
-                  </label>
-                  <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-2.5 max-h-48 overflow-y-auto space-y-2">
-                    {Array.isArray(acceptanceTargetOrder.items) && acceptanceTargetOrder.items.length > 0 ? (
-                      acceptanceTargetOrder.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-white border border-gray-100 shadow-2xs text-xs">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-white border border-pink-100 overflow-hidden shrink-0 flex items-center justify-center">
-                              {item.product?.image || item.product?.imageUrl ? (
-                                <img src={item.product?.image || item.product?.imageUrl} alt={item.product?.name} className="w-full h-full object-cover" />
-                              ) : (
-                                <Package size={14} className="text-pink-300" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-bold text-gray-900 truncate block text-[11.5px]">
-                                {item.product?.name || item.name || 'Product Item'}
-                              </span>
-                              {item.shade && (
-                                <span className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
-                                  {item.shade.hexColor && (
-                                    <span className="w-2 h-2 rounded-full inline-block border border-gray-300" style={{ backgroundColor: item.shade.hexColor }} />
-                                  )}
-                                  Variant: {item.shade.name || item.shade.title || 'Standard'}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="px-2 py-0.5 rounded-full bg-white border border-pink-200 text-[#D81B60] font-extrabold text-[11px]">
-                              Qty: {item.quantity || 1}
-                            </span>
-                            <span className="block font-bold text-gray-800 text-[11px] mt-0.5">
-                              ₹{item.unitPrice ? (item.unitPrice * (item.quantity || 1)).toFixed(2) : (item.price || 0)}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-gray-400 italic text-center py-2 text-xs">
-                        {acceptanceTargetOrder.itemDescription || 'Standard Package'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Checkbox verification */}
-                <div className="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-200 mb-5">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={itemsConfirmedAvailable}
-                      onChange={(e) => setItemsConfirmedAvailable(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300 mt-0.5 cursor-pointer"
-                    />
-                    <span className="text-xs font-bold text-gray-800 leading-snug">
-                      I confirm that all items in this order are physically verified and ready for packaging &amp; fulfillment.
-                    </span>
-                  </label>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAcceptanceModalOpen(false);
-                      setRejectionTargetOrderId(acceptanceTargetOrder.id);
-                      setIsRejectionModalOpen(true);
-                    }}
-                    className="w-1/3 bg-rose-50 hover:bg-rose-100 text-rose-700 py-3 rounded-xl font-bold transition-all text-xs border border-rose-200 cursor-pointer text-center"
-                  >
-                    Unavailable? Reject
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsAcceptanceModalOpen(false)}
-                    className="w-1/4 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold transition-all text-xs cursor-pointer text-center"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!itemsConfirmedAvailable}
-                    onClick={handleConfirmAcceptance}
-                    className={`w-1/2 py-3 rounded-xl font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 text-xs ${itemsConfirmedAvailable
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-[0.99] shadow-md'
-                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                      }`}
-                  >
-                    <CheckCircle2 size={15} /> Confirm &amp; Accept
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          <OrderAcceptanceDrawer
+            isOpen={isAcceptanceModalOpen}
+            order={acceptanceTargetOrder}
+            itemsConfirmedAvailable={itemsConfirmedAvailable}
+            setItemsConfirmedAvailable={setItemsConfirmedAvailable}
+            onClose={() => setIsAcceptanceModalOpen(false)}
+            onSwitchToReject={() => {
+              setIsAcceptanceModalOpen(false);
+              setRejectionTargetOrderId(acceptanceTargetOrder.id);
+              setIsRejectionModalOpen(true);
+            }}
+            onConfirm={handleConfirmAcceptance}
+          />
 
           {/* View Invoice Modal */}
           {isInvoiceModalOpen && selectedInvoiceOrder && (
@@ -9353,188 +9001,20 @@ const AdminDashboard = () => {
             parentProduct={shadePricingModalConfig.parentProduct}
             onSave={handleSaveShadePricing}
           />
-          {/* Delete Product / Variant Confirmation Modal */}
-          {isDeleteProductModalOpen && productToDelete && (() => {
-            const hasVariants = productToDelete.shades && Array.isArray(productToDelete.shades) && productToDelete.shades.length > 0;
-            const targetImage = deleteModeChoice === 'variant' && selectedVariantToDelete?.image
-              ? selectedVariantToDelete.image
-              : (productToDelete.image || '');
-            const targetName = deleteModeChoice === 'variant' && selectedVariantToDelete
-              ? `${productToDelete.name} — ${selectedVariantToDelete.name}`
-              : productToDelete.name;
-
-            return (
-              <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-end animate-fade-in">
- <div className="bg-white h-full overflow-y-auto rounded-none border-l border-pink-100 shadow-2xl w-full max-w-md p-6 relative overflow-hidden ">
-                  {/* Modal Header */}
-                  <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-pink-100/70">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs border border-rose-100">
-                        <Trash2 size={20} />
-                      </div>
-                      <div>
-                        <h3 className="font-extrabold text-base text-gray-900 tracking-wide uppercase">
-                          {deleteModeChoice === 'variant' ? 'Delete this variant?' : 'Delete this product?'}
-                        </h3>
-                        <span className="text-[11px] text-gray-400 font-medium block">
-                          Permanent deletion from catalog & user mobile app
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isDeletingProduct) return;
-                        setIsDeleteProductModalOpen(false);
-                        setProductToDelete(null);
-                      }}
-                      className="w-8 h-8 rounded-full bg-gray-100 hover:bg-pink-100 text-gray-500 hover:text-[#D81B60] flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  {/* Product Card with Thumbnail Image & Name */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-pink-100/80 flex items-center gap-3.5 mb-4">
-                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-pink-200 shrink-0 shadow-2xs">
-                      <img
-                        src={targetImage}
-                        alt={targetName}
-                        className="w-full h-full object-cover"
-                        onLoad={(e) => { e.currentTarget.style.display = ''; }} onError={(e) => {
-                          e.target.style.display = 'none';
-                        }}
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-[10px] font-black uppercase text-[#D81B60] tracking-wider block">
-                        {productToDelete.brandName || 'Brand Item'}
-                      </span>
-                      <h4 className="font-extrabold text-xs text-gray-900 truncate mt-0.5">
-                        {targetName}
-                      </h4>
-                      <div className="flex items-center gap-2 mt-1 text-[10.5px] text-gray-500">
-                        {productToDelete.barcode && (
-                          <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-pink-100 text-gray-700">
-                            {productToDelete.barcode}
-                          </span>
-                        )}
-                        <span className="font-bold text-gray-900">
-                          ₹{deleteModeChoice === 'variant' && selectedVariantToDelete?.mrp ? selectedVariantToDelete.mrp : (productToDelete.mrp ?? 0)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Variant Choice Options (When product has variants) */}
-                  {hasVariants && (
-                    <div className="mb-4 space-y-2 p-3 rounded-2xl bg-gray-50 border border-gray-200/70">
-                      <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 block">
-                        Deletion Scope:
-                      </label>
-                      <div className="space-y-1.5">
-                        <label className="flex items-center gap-2 p-2 rounded-xl bg-white border border-gray-200 cursor-pointer hover:border-pink-300 transition-colors">
-                          <input
-                            type="radio"
-                            name="deleteModeChoice"
-                            value="full"
-                            checked={deleteModeChoice === 'full'}
-                            onChange={() => setDeleteModeChoice('full')}
-                            className="accent-[#D81B60]"
-                          />
-                          <span className="text-xs font-bold text-gray-900">
-                            Delete entire product family ({productToDelete.shades.length} variants)
-                          </span>
-                        </label>
-
-                        <label className="flex items-center gap-2 p-2 rounded-xl bg-white border border-gray-200 cursor-pointer hover:border-pink-300 transition-colors">
-                          <input
-                            type="radio"
-                            name="deleteModeChoice"
-                            value="variant"
-                            checked={deleteModeChoice === 'variant'}
-                            onChange={() => setDeleteModeChoice('variant')}
-                            className="accent-[#D81B60]"
-                          />
-                          <span className="text-xs font-bold text-gray-900">
-                            Delete only a specific variant
-                          </span>
-                        </label>
-                      </div>
-
-                      {deleteModeChoice === 'variant' && (
-                        <div className="mt-2 pt-2 border-t border-gray-200">
-                          <label className="text-[10.5px] font-bold text-gray-600 block mb-1">
-                            Select variant to remove:
-                          </label>
-                          <select
-                            value={selectedVariantToDelete?.id || selectedVariantToDelete?.name || ''}
-                            onChange={(e) => {
-                              const found = productToDelete.shades.find(s => (s.id || s.name) === e.target.value);
-                              if (found) setSelectedVariantToDelete(found);
-                            }}
-                            className="w-full p-2 bg-white rounded-xl border border-gray-300 text-xs font-medium text-gray-900 outline-none focus:border-[#D81B60]"
-                          >
-                            {productToDelete.shades.map((s, idx) => (
-                              <option key={s.id || idx} value={s.id || s.name}>
-                                {s.name} {s.code ? `(${s.code})` : ''} - ₹{s.mrp || productToDelete.mrp}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Warning Notification Banner */}
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-medium mb-5 space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-rose-900">
-                      <AlertCircle size={13} />
-                      <span>Permanent Deletion Warning</span>
-                    </div>
-                    <p>
-                      {deleteModeChoice === 'full'
-                        ? 'This will immediately purge this product and all associated images stored in cloud storage. The item will disappear from user search, categories, and catalogs immediately.'
-                        : 'This variant will be permanently removed from this product and its dedicated image files will be purged from storage.'}
-                    </p>
-                  </div>
-
-                  {/* Actions Button */}
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      disabled={isDeletingProduct}
-                      onClick={() => {
-                        setIsDeleteProductModalOpen(false);
-                        setProductToDelete(null);
-                      }}
-                      className="w-1/2 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isDeletingProduct}
-                      onClick={handleConfirmDeleteProduct}
-                      className="w-1/2 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-center gap-1.5 cursor-pointer text-xs disabled:opacity-50"
-                    >
-                      {isDeletingProduct ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin" />
-                          <span>Deleting...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Trash2 size={14} />
-                          <span>Yes, Delete</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
+          <DeleteProductDrawer
+            isOpen={isDeleteProductModalOpen}
+            productToDelete={productToDelete}
+            deleteModeChoice={deleteModeChoice}
+            setDeleteModeChoice={setDeleteModeChoice}
+            selectedVariantToDelete={selectedVariantToDelete}
+            setSelectedVariantToDelete={setSelectedVariantToDelete}
+            isDeletingProduct={isDeletingProduct}
+            onClose={() => {
+              setIsDeleteProductModalOpen(false);
+              setProductToDelete(null);
+            }}
+            onConfirm={handleConfirmDeleteProduct}
+          />
             </>
           )}
         </React.Suspense>
