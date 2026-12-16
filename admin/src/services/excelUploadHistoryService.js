@@ -15,10 +15,11 @@ const readLocalHistory = () => {
 
 const writeLocalHistory = (list) => {
   try {
-    // Keep base64 only on recent items in localStorage to avoid quota overflow
-    const trimmed = (list || []).slice(0, 30).map((item, idx) =>
-      idx > 5 && item.file_base64 ? { ...item, file_base64: null } : item
-    );
+    // Never store base64 blobs in localStorage; keep metadata + storage URL only to prevent QuotaExceededError
+    const trimmed = (list || []).slice(0, 20).map(({ file_base64, ...rest }) => ({
+      ...rest,
+      file_base64: ''
+    }));
     localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(trimmed));
   } catch {
     // ignore storage quota errors
@@ -76,9 +77,9 @@ export async function uploadOriginalExcelFile(file, client) {
     }
   }
 
-  // Always keep base64 for files <= 3MB so original file download/preview works even if bucket is unavailable
+  // Only keep a tiny fallback base64 (<= 256KB) if storage upload failed, preventing 413 Payload Too Large & DB bloat
   let fileBase64 = '';
-  if ((file.size || 0) <= 3 * 1024 * 1024) {
+  if (!fileUrl && (file.size || 0) <= 256 * 1024) {
     fileBase64 = await fileToBase64(file);
   }
 
@@ -103,7 +104,8 @@ export async function recordExcelUploadHistory(entry, client) {
     storage_bucket: entry.storage_bucket || EXCEL_BUCKET,
     storage_path: entry.storage_path || '',
     file_url: entry.file_url || '',
-    file_base64: entry.file_base64 || '',
+    // Omit base64 from DB when file is already in Supabase Storage
+    file_base64: entry.file_url ? '' : (entry.file_base64 || ''),
     total_products: Number(entry.total_products || 0),
     imported_count: Number(entry.imported_count || 0),
     failed_count: Number(entry.failed_count || 0),
@@ -136,7 +138,7 @@ export async function fetchExcelUploadHistory(client) {
   try {
     const { data, error } = await client
       .from('excel_upload_history')
-      .select('*')
+      .select('id, file_name, brand_name, file_size_bytes, storage_bucket, storage_path, file_url, total_products, imported_count, failed_count, duplicate_count, upload_status, uploaded_by_id, uploaded_by_name, import_details, error_rows, created_at')
       .order('created_at', { ascending: false })
       .limit(100);
     if (!error && Array.isArray(data)) {

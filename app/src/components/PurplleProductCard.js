@@ -201,7 +201,7 @@ export const PurplleProductCard = React.memo(({
         activeOpacity={0.88}
         onPress={() => onPressProduct?.(product, selectedShade)}
       >
-        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-[#FAFAFA] items-center justify-center p-2">
+        <View className="relative w-full aspect-square rounded-xl overflow-hidden mb-2 bg-transparent items-center justify-center p-2">
           <ProgressiveProductImage
             source={imageSource}
             uri={displayImage}
@@ -259,38 +259,35 @@ export const PurplleProductCard = React.memo(({
         </Text>
       </TouchableOpacity>
 
-      {/* 3. SHADE DOTS / CHIPS OR UNIFORM BADGE (Exact Same 38px Height across all products) */}
-      <View style={{ height: 38, justifyContent: 'center', marginBottom: 6 }}>
+      {/* 3. CLICKABLE SHADE NAME PILLS (Shown only when active variants exist; uniform height for alignment) */}
+      <View style={{ minHeight: 38, justifyContent: 'center', marginBottom: 6 }}>
         {hasShades ? (
           <View>
-            <TouchableOpacity
-              onPress={handleOpenShades}
-              activeOpacity={0.7}
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <TouchableOpacity
+                onPress={handleOpenShades}
+                activeOpacity={0.7}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              >
                 <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#D81B60' }} numberOfLines={1}>
                   {shades.length > 1 ? `${shades.length} Shades` : '1 Shade'}
                 </Text>
                 <Ionicons name="chevron-down" size={9} color="#D81B60" />
-              </View>
-              <Text style={{ fontSize: 8.5, fontWeight: '700', color: '#8C7078', maxWidth: 85 }} numberOfLines={1}>
-                {resolveShadeDisplayName(selectedShade)}
-              </Text>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
 
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ alignItems: 'center' }}
+              contentContainerStyle={{ alignItems: 'center', gap: 5 }}
             >
               {shades.map((shade, idx) => {
                 const isSelected = selectedShade && (
                   (selectedShade.id && shade.id && selectedShade.id === shade.id) ||
                   (selectedShade.name && shade.name && selectedShade.name === shade.name)
                 );
-                const colorHex = shade.hexColor || shade.hex_color || '#D81B60';
+                const shadeName = resolveShadeDisplayName(shade, idx + 1);
 
                 return (
                   <TouchableOpacity
@@ -304,42 +301,35 @@ export const PurplleProductCard = React.memo(({
                       if (setGlobalSelectedShade) {
                         setGlobalSelectedShade(shade);
                       }
+                      onPressProduct?.(product, shade);
                     }}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                     hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-                    style={{ marginRight: 5, padding: 1 }}
+                    style={{
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                      backgroundColor: isSelected ? '#FFF0F5' : '#F9FAFB',
+                      borderColor: isSelected ? '#D81B60' : '#E5E7EB',
+                      borderWidth: 1,
+                    }}
                   >
-                    <View
+                    <Text
                       style={{
-                        width: 16,
-                        height: 16,
-                        borderRadius: 8,
-                        backgroundColor: colorHex,
-                        borderColor: isSelected ? '#D81B60' : '#E5E7EB',
-                        borderWidth: isSelected ? 2 : 1,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transform: [{ scale: isSelected ? 1.15 : 1.0 }]
+                        fontSize: 9,
+                        fontWeight: isSelected ? '800' : '600',
+                        color: isSelected ? '#D81B60' : '#374151',
                       }}
+                      numberOfLines={1}
                     >
-                      {isSelected && (
-                        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-                      )}
-                    </View>
+                      {shadeName}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
           </View>
-        ) : (
-          <View style={{ justifyContent: 'center' }}>
-            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: '#FFF0F5' }}>
-              <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#D81B60', textTransform: 'uppercase', letterSpacing: 0.5 }} numberOfLines={1}>
-                {detailBadgeText}
-              </Text>
-            </View>
-          </View>
-        )}
+        ) : null}
       </View>
 
       {/* 4. PRICE & SELECTED SHADE CART STEPPER / ADD BUTTON */}

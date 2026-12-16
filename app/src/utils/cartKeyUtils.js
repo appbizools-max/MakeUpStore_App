@@ -73,6 +73,40 @@ export const getSafeProductShadesList = (product) => {
     }
   }
   if (!Array.isArray(raw)) return [];
-  return raw.filter(s => s && s.active !== false && !s.isDeleted && !isPlaceholderShade(s));
+
+  const prodId = product.id || product.parentProductId ? String(product.id || product.parentProductId) : null;
+  const prodBrandId = product.brandId || product.brand_id ? String(product.brandId || product.brand_id) : null;
+  const seenKeys = new Set();
+  const validated = [];
+
+  for (const s of raw) {
+    if (!s || typeof s !== 'object') continue;
+    if (
+      s.active === false ||
+      s.variantActive === false ||
+      s.enabled === false ||
+      s.isDeleted === true ||
+      s.is_deleted === true ||
+      s.inStock === false ||
+      s.available === false
+    ) {
+      continue;
+    }
+    if (isPlaceholderShade(s)) continue;
+
+    // Validate variant belongs to this product and brand when relational IDs exist
+    const varProdId = s.productId || s.product_id;
+    if (prodId && varProdId && String(varProdId) !== prodId) continue;
+    const varBrandId = s.brandId || s.brand_id;
+    if (prodBrandId && varBrandId && String(varBrandId) !== prodBrandId) continue;
+
+    const normName = String(s.color_name || s.name || s.title || s.shade || '').trim().toLowerCase();
+    const dedupeKey = normName || (s.id ? `id:${s.id}` : '') || (s.sku ? `sku:${s.sku}` : '');
+    if (!dedupeKey || seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+    validated.push(s);
+  }
+
+  return validated;
 };
 

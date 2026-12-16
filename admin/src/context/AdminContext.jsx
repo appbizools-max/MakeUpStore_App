@@ -963,7 +963,7 @@ export const AdminProvider = ({ children }) => {
       const saved = localStorage.getItem('salbeau_auth_session');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.id && parsed.email) {
+        if (parsed && parsed.id && (parsed.email || parsed.employeeCode || parsed.employee_code || parsed.phone || parsed.role)) {
           return parsed;
         }
       }
@@ -1351,22 +1351,16 @@ export const AdminProvider = ({ children }) => {
         console.warn('General settings fetch note:', err);
       }
 
-      // Process Branches from Supabase & Cloud Backup
+      // Process Branches from parallel Supabase & Cloud Backup fetch (no duplicate queries)
       try {
         let loadedBranches = [];
-        // Check if branches table returned records
-        const branchesRes = await safeDbFetch(adminClient.from('branches').select('*').order('created_at', { ascending: false }));
         if (branchesRes && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
           loadedBranches = branchesRes.data;
-        } else {
-          // Check persistent cloud backup in brands row
-          const backupRes = await safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_branches_master').limit(1));
-          if (backupRes?.data?.[0]?.logo) {
-            try {
-              const parsed = JSON.parse(backupRes.data[0].logo);
-              if (Array.isArray(parsed)) loadedBranches = parsed;
-            } catch (e) { }
-          }
+        } else if (branchesBackupRes?.data?.[0]?.logo) {
+          try {
+            const parsed = JSON.parse(branchesBackupRes.data[0].logo);
+            if (Array.isArray(parsed)) loadedBranches = parsed;
+          } catch (e) { }
         }
         setBranches(loadedBranches);
         setCachedData('salbeau_admin_cache_branches', loadedBranches);
@@ -1374,9 +1368,8 @@ export const AdminProvider = ({ children }) => {
         console.warn('Branch fetch note:', err);
       }
 
-      // Process UPI Payment Verifications
+      // Process UPI Payment Verifications from parallel fetch (no duplicate query)
       try {
-        const upiRes = await safeDbFetch(adminClient.from('upi_payment_verifications').select('*').order('submission_date', { ascending: false }));
         if (upiRes && Array.isArray(upiRes.data)) {
           setUpiVerifications(upiRes.data);
           setCachedData('salbeau_admin_cache_upi_verifications', upiRes.data);

@@ -455,7 +455,7 @@ const HomeProductCard = React.memo(({
     >
       {/* 1. Product Image Box with Badge & Wishlist Heart */}
       <View
-        style={{ width: '100%', height: 126, borderColor: '#F3F4F6', borderWidth: 1 }} className="relative rounded-xl overflow-hidden mb-2 bg-white items-center justify-center"
+        style={{ width: '100%', height: 126 }} className="relative rounded-xl overflow-hidden mb-2 bg-transparent items-center justify-center"
       >
         <ProgressiveProductImage
           source={getSafeImageSource(displayImage, product?.image || '')}
@@ -513,19 +513,24 @@ const HomeProductCard = React.memo(({
         {cleanProductDisplayName(product.name)}
       </Text>
 
-      {/* 4. Shade Selection / Swatches */}
+      {/* 4. Shade Selection (Clickable Shade Names — only when variants exist) */}
       {hasShades ? (
-        <View className="mb-1">
-          <Text className="text-[9.5px] font-medium text-[#6B7280] mb-1" numberOfLines={1}>
-            Choose Shade: {selectedShade?.name || selectedShade?.title || 'Rose Pink'}
+        <View className="mb-1.5" style={{ minHeight: 36, justifyContent: 'center' }}>
+          <Text className="text-[9px] font-bold text-[#D81B60] mb-1" numberOfLines={1}>
+            {shades.length > 1 ? `${shades.length} Shades` : '1 Shade'}
           </Text>
-          <View className="flex-row items-center gap-1.5">
-            {shades.slice(0, 4).map((shade, idx) => {
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ alignItems: 'center', gap: 5 }}
+          >
+            {shades.map((shade, idx) => {
               const isSelected = selectedShade && (
                 (selectedShade.id && shade.id && selectedShade.id === shade.id) ||
                 (selectedShade.name && shade.name && selectedShade.name === shade.name)
               );
-              const colorHex = shade.hexColor || shade.hex_color || '#D81B60';
+              const shadeLabel = shade?.color_name || shade?.name || shade?.title || shade?.shade || `Shade ${idx + 1}`;
 
               return (
                 <TouchableOpacity
@@ -533,42 +538,36 @@ const HomeProductCard = React.memo(({
                   onPress={(e) => {
                     e?.stopPropagation?.();
                     setSelectedShade(shade);
+                    onSelectProduct(product, shade);
                   }}
-                  activeOpacity={0.8}
+                  activeOpacity={0.75}
                   hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                  style={{
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    backgroundColor: isSelected ? '#FFF0F5' : '#F9FAFB',
+                    borderColor: isSelected ? '#D81B60' : '#E5E7EB',
+                    borderWidth: 1,
+                  }}
                 >
-                  <View
+                  <Text
                     style={{
-                      backgroundColor: colorHex,
-                      borderColor: isSelected ? '#1F2937' : '#E5E7EB',
-                      borderWidth: isSelected ? 2 : 1,
-                      width: 17,
-                      height: 17,
-                      borderRadius: 8.5,
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      fontSize: 9,
+                      fontWeight: isSelected ? '800' : '600',
+                      color: isSelected ? '#D81B60' : '#374151',
                     }}
+                    numberOfLines={1}
                   >
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={10} color="#FFFFFF" />
-                    )}
-                  </View>
+                    {shadeLabel}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
-            {shades.length > 4 && (
-              <Text className="text-[9.5px] font-bold text-[#8C7078] ml-0.5">
-                +{shades.length - 4}
-              </Text>
-            )}
-          </View>
+          </ScrollView>
         </View>
       ) : (
-        <View style={{ height: 28 }} className="justify-center">
-          <Text className="text-[9.5px] font-medium text-[#9CA3AF]">
-            Standard formulation
-          </Text>
-        </View>
+        <View style={{ minHeight: 36 }} />
       )}
 
 

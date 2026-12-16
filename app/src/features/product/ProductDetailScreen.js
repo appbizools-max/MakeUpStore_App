@@ -161,7 +161,7 @@ export const ProductDetailScreen = () => {
   const galleryScrollRef = useRef(null);
   const [addedToastMessage, setAddedToastMessage] = useState(null);
 
-  // Sync selected shade ONLY when switching to a DIFFERENT product
+  // Sync selected shade when switching products OR when a specific shade is clicked from Home/Listing
   useEffect(() => {
     if (activeProductIdRef.current !== effectiveProduct?.id) {
       activeProductIdRef.current = effectiveProduct?.id;
@@ -170,6 +170,14 @@ export const ProductDetailScreen = () => {
       const firstOpt = visiblePurchaseOptions[0] || null;
       setSelectedPurchaseOption(firstOpt);
       setSelectedQty(Math.max(1, firstOpt?.minPurchaseQty || 1));
+    } else if (contextSelectedShade && allSubProducts.length > 0) {
+      const matched = allSubProducts.find(s =>
+        (s.id && contextSelectedShade.id && String(s.id) === String(contextSelectedShade.id)) ||
+        (s.name && contextSelectedShade.name && s.name.toLowerCase() === contextSelectedShade.name.toLowerCase())
+      );
+      if (matched && matched !== selectedShade) {
+        setSelectedShade(matched);
+      }
     } else if (selectedPurchaseOption && visiblePurchaseOptions.length > 0) {
       // Keep selectedPurchaseOption synced with live catalog price/unit updates
       const liveOpt = visiblePurchaseOptions.find(
@@ -392,7 +400,7 @@ export const ProductDetailScreen = () => {
         className="flex-1 bg-white"
       >
         {/* 2. LARGE PRODUCT IMAGE CAROUSEL */}
-        <View className="relative bg-white border-b border-[#F5F5F5] items-center">
+        <View className="relative bg-transparent border-b border-[#F5F5F5] items-center">
           {/* Top-Left Discount Badge */}
           {discountPercent > 0 && (
             <View className="absolute top-3.5 left-4 z-20 bg-[#16834A] px-2.5 py-1 rounded-md shadow-xs">
@@ -413,13 +421,13 @@ export const ProductDetailScreen = () => {
               const idx = Math.round(offsetX / SCREEN_WIDTH);
               setCurrentImageIndex(idx);
             }}
-            className="w-full bg-white"
+            className="w-full bg-transparent"
           >
             {productImages.map((imgUri, idx) => (
               <View
                 key={idx}
                 style={{ width: SCREEN_WIDTH, height: 350 }}
-                className="items-center justify-center bg-white p-4"
+                className="items-center justify-center bg-transparent p-4"
               >
                 <ProgressiveProductImage
                   uri={imgUri}
@@ -442,22 +450,43 @@ export const ProductDetailScreen = () => {
                     setCurrentImageIndex(idx);
                     galleryScrollRef.current?.scrollTo({ x: idx * SCREEN_WIDTH, animated: true });
                   }}
-                  className={`rounded-full transition-all ${
-                    idx === currentImageIndex
-                      ? 'w-6 h-1.5 bg-[#D81B60]'
-                      : 'w-1.5 h-1.5 bg-slate-300'
-                  }`}
+                  className={`rounded-full transition-all ${idx === currentImageIndex
+                    ? 'w-6 h-1.5 bg-[#D81B60]'
+                    : 'w-1.5 h-1.5 bg-slate-300'
+                    }`}
                 />
               ))}
             </View>
           )}
         </View>
 
-        {/* 3. PRODUCT TITLE AND DESCRIPTION */}
+        {/* 3. PRODUCT TITLE, VARIANT SKU & STOCK AVAILABILITY */}
         <View className="px-4 pt-3.5 pb-2.5 bg-white">
           <Text className="text-[15px] font-bold text-[#171717] leading-snug">
             {fullTitle}
           </Text>
+          {(() => {
+            const activeSku = selectedShade?.sku || selectedShade?.variantSku || effectiveProduct?.sku || selectedProduct?.sku || '';
+            const rawStock = selectedShade?.stock ?? selectedShade?.stockQty ?? effectiveProduct?.stock ?? selectedProduct?.stock;
+            const hasStockNum = rawStock !== undefined && rawStock !== null && rawStock !== '';
+            const stockNum = hasStockNum ? Number(rawStock) : null;
+            const inStock = stockNum === null ? (selectedShade?.inStock !== false) : stockNum > 0;
+            if (!activeSku && stockNum === null) return null;
+            return (
+              <View className="flex-row items-center flex-wrap gap-2 mt-1.5">
+                {activeSku ? (
+                  <Text className="text-[10.5px] font-semibold text-[#6B7280]">
+                    SKU: <Text className="text-[#171717] font-bold">{activeSku}</Text>
+                  </Text>
+                ) : null}
+                <View className={`px-2 py-0.5 rounded-md ${inStock ? 'bg-emerald-50' : 'bg-rose-50'}`}>
+                  <Text className={`text-[10px] font-bold ${inStock ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    {inStock ? (stockNum !== null ? `In Stock (${stockNum})` : 'In Stock') : 'Out of Stock'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })()}
         </View>
 
         {/* 4. PRICE AND DISCOUNT LAYOUT */}
@@ -577,11 +606,10 @@ export const ProductDetailScreen = () => {
                           setSelectedQty(Math.max(1, opt.minPurchaseQty || 1));
                         }}
                         activeOpacity={0.8}
-                        className={`mr-2 px-3 py-2 rounded-xl border ${
-                          isActive
-                            ? 'bg-[#FFF0F5] border-[#D81B60]'
-                            : 'bg-white border-[#E5E7EB]'
-                        }`}
+                        className={`mr-2 px-3 py-2 rounded-xl border ${isActive
+                          ? 'bg-[#FFF0F5] border-[#D81B60]'
+                          : 'bg-white border-[#E5E7EB]'
+                          }`}
                       >
                         <Text className={`text-xs font-extrabold ${isActive ? 'text-[#D81B60]' : 'text-[#1F2937]'}`}>
                           {opt.optionName}
@@ -661,26 +689,151 @@ export const ProductDetailScreen = () => {
           );
         })()}
 
-        {/* Dynamic Master Attributes */}
+        {/* Dynamic Master Attributes / Product Specifications */}
         {(() => {
-          const rawAttrs = effectiveProduct?.attributes || selectedProduct?.attributes || selectedShade?.attributes;
-          if (!rawAttrs || typeof rawAttrs !== 'object' || Object.keys(rawAttrs).length === 0) return null;
-          const validEntries = Object.entries(rawAttrs).filter(([_, v]) => v !== undefined && v !== null && String(v).trim().length > 0);
-          if (validEntries.length === 0) return null;
+          const mergedAttrs = {
+            ...(effectiveProduct?.attributes && typeof effectiveProduct.attributes === 'object' ? effectiveProduct.attributes : {}),
+            ...(selectedProduct?.attributes && typeof selectedProduct.attributes === 'object' ? selectedProduct.attributes : {}),
+            ...(selectedShade?.attributes && typeof selectedShade.attributes === 'object' ? selectedShade.attributes : {}),
+          };
+
+          const isExcludedSpecKey = (rawKey) => {
+            const norm = String(rawKey || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (!norm) return true;
+            // Remove all GST-related fields (GST Percentage, GST Amount, GST, CGST, SGST, IGST) and Final MRP
+            if (norm.includes('gst') || norm === 'finalmrp') return true;
+            return false;
+          };
+
+          const isHexColorValue = (val) => /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/.test(String(val || '').trim());
+          const isColorKey = (rawKey) => {
+            const norm = String(rawKey || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            return norm.includes('hex') || norm === 'colorcode' || norm === 'colourcode' || norm === 'rgb';
+          };
+          const isShadeCodeKey = (rawKey) => {
+            const norm = String(rawKey || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            return norm === 'shadecode' || norm === 'variantcode';
+          };
+
+          const validEntries = Object.entries(mergedAttrs).filter(([k, v]) => {
+            if (isExcludedSpecKey(k)) return false;
+            if (v === undefined || v === null || String(v).trim().length === 0) return false;
+            // When product has multiple shades, omit redundant single shade-code chip in favor of the full shade color previews below
+            if (shadeList.length > 1 && isShadeCodeKey(k)) return false;
+            return true;
+          });
+
+          const activeShadeColor = selectedShade?.hexColor || selectedShade?.hex_color || mergedAttrs.hexColor || mergedAttrs.hex_color;
+          const hasMultipleShades = shadeList.length > 1;
+
+          if (validEntries.length === 0 && !hasMultipleShades) return null;
 
           return (
             <View className="px-4 py-3 bg-white border-b border-[#F0F0F0]">
               <Text className="text-[10px] font-black uppercase text-gray-400 tracking-wider mb-2">
                 Product Specifications
               </Text>
-              <View className="flex-row flex-wrap gap-1.5">
-                {validEntries.map(([k, v]) => (
-                  <View key={k} className="px-2.5 py-1 rounded-lg bg-pink-50/70 border border-pink-100 flex-row items-center gap-1">
-                    <Text className="text-[10px] font-bold text-gray-500 uppercase">{k}:</Text>
-                    <Text className="text-[10.5px] font-black text-[#D81B60]">{String(v)}</Text>
+              {validEntries.length > 0 && (
+                <View className="flex-row flex-wrap gap-1.5">
+                  {validEntries.map(([k, v]) => {
+                    const strVal = String(v).trim();
+                    const showHexSwatch = isHexColorValue(strVal) || isColorKey(k);
+                    const showShadeColorSwatch = isShadeCodeKey(k);
+
+                    if (showHexSwatch || showShadeColorSwatch) {
+                      const resolvedColor = isHexColorValue(strVal)
+                        ? strVal
+                        : (isHexColorValue(activeShadeColor) ? String(activeShadeColor).trim() : null);
+
+                      if (!resolvedColor) {
+                        // Do not display raw shade/hex code if no valid color is available
+                        return showShadeColorSwatch && selectedShade?.name ? (
+                          <View key={k} className="px-2.5 py-1 rounded-lg bg-pink-50/70 border border-pink-100 flex-row items-center gap-1.5">
+                            <Text className="text-[10px] font-bold text-gray-500 uppercase">Shade:</Text>
+                            <Text className="text-[10.5px] font-black text-[#D81B60]">{selectedShade.name}</Text>
+                          </View>
+                        ) : null;
+                      }
+
+                      return (
+                        <View key={k} className="px-2.5 py-1 rounded-lg bg-pink-50/70 border border-pink-100 flex-row items-center gap-1.5">
+                          <Text className="text-[10px] font-bold text-gray-500 uppercase">
+                            Shade:
+                          </Text>
+                          <View
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: 7,
+                              backgroundColor: resolvedColor,
+                              borderWidth: 1,
+                              borderColor: '#D1D5DB',
+                            }}
+                          />
+                          {showShadeColorSwatch && selectedShade?.name ? (
+                            <Text className="text-[10.5px] font-black text-[#D81B60]">{selectedShade.name}</Text>
+                          ) : null}
+                        </View>
+                      );
+                    }
+
+                    return (
+                      <View key={k} className="px-2.5 py-1 rounded-lg bg-pink-50/70 border border-pink-100 flex-row items-center gap-1">
+                        <Text className="text-[10px] font-bold text-gray-500 uppercase">{k}:</Text>
+                        <Text className="text-[10.5px] font-black text-[#D81B60]">{strVal}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Multiple Shades: Display each shade with its actual color preview instead of shade code */}
+              {hasMultipleShades && (
+                <View className={validEntries.length > 0 ? 'mt-2.5 pt-2.5 border-t border-pink-100/70' : ''}>
+                  <Text className="text-[10px] font-bold text-gray-500 uppercase mb-1.5">
+                    Available Shades ({shadeList.length})
+                  </Text>
+                  <View className="flex-row flex-wrap gap-1.5">
+                    {shadeList.map((shade, sIdx) => {
+                      const swatchColor = shade.hexColor || shade.hex_color || '#D81B60';
+                      const shadeLabel = resolveShadeDisplayName(shade, sIdx + 1);
+                      const isCurrentShade = selectedShade && (
+                        (selectedShade.id && shade.id && selectedShade.id === shade.id) ||
+                        (selectedShade.name && shade.name && selectedShade.name === shade.name)
+                      );
+                      return (
+                        <TouchableOpacity
+                          key={shade.id || shade.name || sIdx}
+                          onPress={() => handleSelectSubProduct(shade)}
+                          activeOpacity={0.8}
+                          className={`px-2.5 py-1 rounded-lg border flex-row items-center gap-1.5 ${isCurrentShade
+                            ? 'bg-[#FFF0F5] border-[#D81B60]'
+                            : 'bg-pink-50/40 border-pink-100'
+                            }`}
+                        >
+                          <View
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: 7,
+                              backgroundColor: swatchColor,
+                              borderWidth: 1,
+                              borderColor: isCurrentShade ? '#D81B60' : '#D1D5DB',
+                            }}
+                          />
+                          <Text
+                            className={`text-[10.5px] font-bold ${isCurrentShade ? 'text-[#D81B60]' : 'text-gray-700'
+                              }`}
+                            numberOfLines={1}
+                          >
+                            {shadeLabel}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
-                ))}
-              </View>
+                </View>
+              )}
             </View>
           );
         })()}
@@ -758,9 +911,8 @@ export const ProductDetailScreen = () => {
                   return (
                     <View
                       key={tier.id || tIdx}
-                      className={`p-2 rounded-xl border items-center min-w-[70px] ${
-                        isActive ? 'bg-white border-[#D81B60]' : 'bg-white border-slate-200'
-                      }`}
+                      className={`p-2 rounded-xl border items-center min-w-[70px] ${isActive ? 'bg-white border-[#D81B60]' : 'bg-white border-slate-200'
+                        }`}
                     >
                       <Text className="text-[10px] font-bold text-gray-800">{tier.minQty}+ units</Text>
                       <Text className="text-xs font-black text-gray-900 mt-0.5">₹{tierUnitPrice}</Text>

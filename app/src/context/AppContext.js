@@ -366,7 +366,11 @@ const getCachedData = (key, fallback) => {
 
 const setCachedData = (key, val) => {
   try {
-    storage.setItem(key, JSON.stringify(val));
+    const serialized = JSON.stringify(val);
+    // Guard AsyncStorage against oversized (> 1.5MB) cache payloads that cause startup lag
+    if (serialized && serialized.length <= 1500000) {
+      storage.setItem(key, serialized);
+    }
   } catch (e) { }
 };
 
@@ -845,10 +849,16 @@ export const AppProvider = ({ children }) => {
   // Strict rule: once any user logs into the app, they remain logged in indefinitely until explicit logout
   useEffect(() => {
     let isMounted = true;
-    // Hard cap on splash/session restoration so splash screen is strictly <= 1.5s
+    // Keep splash fast (<= 1.0s) while still resolving auth session cleanly
     const splashCapTimer = setTimeout(() => {
-      if (isMounted) setIsRestoringSession(false);
-    }, 1200);
+      if (isMounted) {
+        if (currentScreenRef.current === 'splash') {
+          const fallbackSess = getInitialAuthSession();
+          _setCurrentScreen(fallbackSess?.phone ? 'home' : 'login');
+        }
+        setIsRestoringSession(false);
+      }
+    }, 1000);
 
     const restoreSession = async () => {
       try {
@@ -876,13 +886,17 @@ export const AppProvider = ({ children }) => {
               )
         );
 
-        // Start heavy catalog/banner cache read in parallel without blocking session route resolution
-        const cachePromise = readKeys(cacheKeys).catch(() => ({}));
-
-        // Phase 1: Tiny session keys resolve in <30ms (capped at 600ms) so splash transitions immediately
+        // Phase 1: Read tiny sessionKeys FIRST so AsyncStorage SQLite queue is never blocked by large catalog caches
         const sessionMap = await Promise.race([
           readKeys(sessionKeys),
-          new Promise(resolve => setTimeout(() => resolve({}), 600))
+          new Promise(resolve => setTimeout(() => resolve({}), 800))
+        ]);
+
+        // Phase 1b: Fast 150ms cache peek so Home renders cached items if ready without holding Splash
+        const cachePromise = readKeys(cacheKeys).catch(() => ({}));
+        const fastCacheMap = await Promise.race([
+          cachePromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 150))
         ]);
         const savedAuth = sessionMap[AUTH_SESSION_KEY] || null;
         const savedProfile = sessionMap['salbeau_user_profile'] || null;
@@ -973,11 +987,39 @@ export const AppProvider = ({ children }) => {
             _setCurrentScreen('login');
             setNavigationHistory(['login']);
           }
+          // Hydrate cached products/categories/brands/banners BEFORE exiting splash if available within 500ms
+          if (fastCacheMap) {
+            try {
+              if (fastCacheMap['salbeau_cache_products']) {
+                const parsedProds = JSON.parse(fastCacheMap['salbeau_cache_products']);
+                if (Array.isArray(parsedProds) && parsedProds.length > 0) {
+                  setProducts(prev => (prev.length === 0 ? parsedProds : prev));
+                  setIsCatalogLoading(false);
+                }
+              }
+              if (fastCacheMap['salbeau_cache_categories']) {
+                const parsedCats = JSON.parse(fastCacheMap['salbeau_cache_categories']);
+                if (Array.isArray(parsedCats) && parsedCats.length > 0) setRawCategories(parsedCats);
+              }
+              if (fastCacheMap['salbeau_cache_brands']) {
+                const parsedBrands = JSON.parse(fastCacheMap['salbeau_cache_brands']);
+                if (Array.isArray(parsedBrands) && parsedBrands.length > 0) setBrands(prev => (prev.length === 0 ? parsedBrands : prev));
+              }
+              if (fastCacheMap['salbeau_home_banners']) {
+                const parsedHome = JSON.parse(fastCacheMap['salbeau_home_banners']);
+                if (Array.isArray(parsedHome) && parsedHome.length > 0) {
+                  const clean = parsedHome.filter(b => b && b.id !== 'banner_1' && b.title !== 'Glow Your Own Way');
+                  if (clean.length > 0) setHomeBanners(prev => (prev.length === 0 || prev === DEFAULT_HOME_BANNERS ? clean : prev));
+                }
+              }
+            } catch (_) { }
+          }
+
           setIsRestoringSession(false);
         }
 
-        // Phase 2: Hydrate cached catalog, categories, brands & banners without delaying splash exit
-        const cacheMap = await cachePromise;
+        // Phase 2: Complete any remaining cache hydration & image prefetch if fastCacheMap timed out at 500ms
+        const cacheMap = fastCacheMap || await cachePromise;
         if (isMounted && cacheMap) {
           const savedProds = cacheMap['salbeau_cache_products'] || null;
           const savedCats = cacheMap['salbeau_cache_categories'] || null;
@@ -2902,8 +2944,7 @@ export const AppProvider = ({ children }) => {
         }
 
         if (!dbUser) {
-          // User was definitively removed from database: auto-clean local session
-          await logout();
+          // Maintain local authenticated session across refreshes/reopens until user explicitly clicks Logout
           return;
         }
 
@@ -3552,7 +3593,8 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     const prev = prevB2BVerifiedRef.current;
     prevB2BVerifiedRef.current = isB2BVerified;
-    if (prev === isB2BVerified && products.length > 0) return;
+    // Only re-fetch when B2B verification status actually changes (avoid duplicate cold-start fetch)
+    if (prev === isB2BVerified) return;
 
     let cancelled = false;
     (async () => {

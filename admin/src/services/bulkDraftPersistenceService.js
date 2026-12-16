@@ -10,7 +10,7 @@ const IDB_NAME = 'salbeau_bulk_workspace_db';
 const IDB_VERSION = 1;
 const STORE_DRAFTS = 'drafts';
 const STORE_CHUNKS = 'draft_chunks';
-const CHUNK_SIZE = 500;
+const CHUNK_SIZE = 150;
 const ACTIVE_DRAFT_KEY = 'salbeau_active_bulk_draft_id';
 
 // In-memory fallback for Node.js tests or restricted environments
@@ -163,10 +163,12 @@ export async function syncDraftToServer(meta, chunks = []) {
       .gte('chunk_index', chunks.length);
 
     if (chunks.length > 0) {
-      // Upsert chunks in small batches of 5 chunks (2,500 rows per request)
-      for (let i = 0; i < chunks.length; i += 5) {
-        const batch = chunks.slice(i, i + 5);
-        await client.from('bulk_product_draft_chunks').upsert(batch, { onConflict: 'id' });
+      // Upsert 1 chunk at a time (150 rows max per request) to prevent HTTP 413 Payload Too Large & timeouts
+      for (let i = 0; i < chunks.length; i += 1) {
+        const { error: chunkErr } = await client.from('bulk_product_draft_chunks').upsert([chunks[i]], { onConflict: 'id' });
+        if (chunkErr) {
+          console.warn(`Draft chunk ${i} sync warning:`, chunkErr.message || chunkErr);
+        }
       }
     }
 

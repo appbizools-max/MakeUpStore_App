@@ -157,7 +157,7 @@ export async function runStartupHealthCheck({
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const { error } = await withTimeout(
-          () => supabaseClient.from('brands').select('id', { count: 'exact', head: true }),
+          () => supabaseClient.from('brands').select('id').limit(1),
           timeoutMs
         );
         if (!error) {

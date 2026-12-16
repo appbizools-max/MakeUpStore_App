@@ -101,7 +101,7 @@ export const storage = {
       try {
         const val = await Promise.race([
           asyncStorageInstance.getItem(key),
-          new Promise(resolve => setTimeout(() => resolve(null), 1500))
+          new Promise(resolve => setTimeout(() => resolve(null), 500))
         ]);
         if (val !== null && val !== undefined) {
           memoryCache.set(key, val);
@@ -165,16 +165,20 @@ export const storage = {
       try {
         const pairs = await Promise.race([
           asyncStorageInstance.multiGet(missing),
-          new Promise(resolve => setTimeout(() => resolve([]), 300))
+          // Resolve null (not []) on timeout so we fall through to getItem / FileSystem fallback without stalling Splash
+          new Promise(resolve => setTimeout(() => resolve(null), 700))
         ]);
-        if (Array.isArray(pairs)) {
+        if (Array.isArray(pairs) && pairs.length > 0) {
           for (const [k, v] of pairs) {
             if (v !== null && v !== undefined) {
               memoryCache.set(k, v);
               out[k] = v;
             }
           }
-          return out;
+          // Only return early if we found values or all keys were checked cleanly
+          if (Object.keys(out).length > 0 || pairs.length === missing.length) {
+            return out;
+          }
         }
       } catch (_) {}
     }
@@ -196,6 +200,9 @@ export const storage = {
     if (asyncStorageInstance && typeof asyncStorageInstance.setItem === 'function') {
       try {
         await asyncStorageInstance.setItem(key, strVal);
+        if (key === 'salbeau_auth_session' || key === 'salbeau_user_profile' || key === 'salbeau_staff_session' || key === 'salbeau_last_screen') {
+          syncFsToFile().catch(() => {});
+        }
         return;
       } catch (_) {}
     }

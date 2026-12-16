@@ -346,6 +346,16 @@ const AdminDashboard = () => {
       ) {
         return 'admin';
       }
+      // Restore authenticated portal automatically on '/' refresh/reopen until explicit Logout
+      try {
+        const saved = localStorage.getItem('salbeau_auth_session');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.id && (parsed.email || parsed.employeeCode || parsed.employee_code || parsed.phone || parsed.role)) {
+            return isEmployeeUser(parsed) ? 'staff' : 'admin';
+          }
+        }
+      } catch (e) { }
     }
     return 'landing';
   };

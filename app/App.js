@@ -11,33 +11,47 @@ import {
 import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
-import { RoleSelectionScreen } from './src/features/auth/RoleSelectionScreen';
-import { MobileLoginScreen } from './src/features/auth/MobileLoginScreen';
-import { OtpScreen } from './src/features/auth/OtpScreen';
-import { CompleteProfileScreen } from './src/features/auth/CompleteProfileScreen';
-import { B2BRegistrationForm } from './src/features/auth/B2BRegistrationForm';
 import { SplashScreen } from './src/features/splash/SplashScreen';
 import { HomeScreen } from './src/features/home/HomeScreen';
-import { CategoryScreen } from './src/features/category/CategoryScreen';
-import { ProductDetailScreen } from './src/features/product/ProductDetailScreen';
-import { CartScreen } from './src/features/cart/CartScreen';
-import { PlaceOrderScreen } from './src/features/cart/PlaceOrderScreen';
-import { OrderHistoryScreen } from './src/features/orders/OrderHistoryScreen';
-import { OrderDetailsScreen } from './src/features/orders/OrderDetailsScreen';
-import { ProfileScreen } from './src/features/profile/ProfileScreen';
-import { SearchScreen } from './src/features/search/SearchScreen';
-import { WishlistScreen } from './src/features/wishlist/WishlistScreen';
-import { B2BVerificationScreen } from './src/features/auth/B2BVerificationScreen';
-import { VerificationStatusScreen } from './src/features/auth/VerificationStatusScreen';
-import { SelectShadeBottomSheet } from './src/components/SelectShadeBottomSheet';
-import { StaffLoginScreen } from './src/features/staff/StaffLoginScreen';
-import { DeliveryPartnerDashboard } from './src/features/staff/DeliveryPartnerDashboard';
-import { CustomerUpiPaymentStatusScreen } from './src/features/cart/CustomerUpiPaymentStatusScreen';
-import { BogoOffersScreen } from './src/features/offers/BogoOffersScreen';
+import { MobileLoginScreen } from './src/features/auth/MobileLoginScreen';
 import { FloatingCenterTabBar } from './src/components/navigation/FloatingCenterTabBar';
 import { FloatingViewCartBar } from './src/components/navigation/FloatingViewCartBar';
 import { NetworkStatusBanner } from './src/components/common/NetworkStatusBanner';
-import { StartupDiagnosticScreen } from './src/components/common/StartupDiagnosticScreen';
+
+// Defer evaluation of secondary screens until first navigation for instant Nykaa-style cold start
+const lazyScreen = (loader, exportName) => {
+  let Cached = null;
+  return function DeferredScreen(props) {
+    if (!Cached) {
+      const mod = loader();
+      Cached = mod[exportName] || mod.default;
+    }
+    const Comp = Cached;
+    return <Comp {...props} />;
+  };
+};
+
+const RoleSelectionScreen = lazyScreen(() => require('./src/features/auth/RoleSelectionScreen'), 'RoleSelectionScreen');
+const OtpScreen = lazyScreen(() => require('./src/features/auth/OtpScreen'), 'OtpScreen');
+const CompleteProfileScreen = lazyScreen(() => require('./src/features/auth/CompleteProfileScreen'), 'CompleteProfileScreen');
+const B2BRegistrationForm = lazyScreen(() => require('./src/features/auth/B2BRegistrationForm'), 'B2BRegistrationForm');
+const CategoryScreen = lazyScreen(() => require('./src/features/category/CategoryScreen'), 'CategoryScreen');
+const ProductDetailScreen = lazyScreen(() => require('./src/features/product/ProductDetailScreen'), 'ProductDetailScreen');
+const CartScreen = lazyScreen(() => require('./src/features/cart/CartScreen'), 'CartScreen');
+const PlaceOrderScreen = lazyScreen(() => require('./src/features/cart/PlaceOrderScreen'), 'PlaceOrderScreen');
+const OrderHistoryScreen = lazyScreen(() => require('./src/features/orders/OrderHistoryScreen'), 'OrderHistoryScreen');
+const OrderDetailsScreen = lazyScreen(() => require('./src/features/orders/OrderDetailsScreen'), 'OrderDetailsScreen');
+const ProfileScreen = lazyScreen(() => require('./src/features/profile/ProfileScreen'), 'ProfileScreen');
+const SearchScreen = lazyScreen(() => require('./src/features/search/SearchScreen'), 'SearchScreen');
+const WishlistScreen = lazyScreen(() => require('./src/features/wishlist/WishlistScreen'), 'WishlistScreen');
+const B2BVerificationScreen = lazyScreen(() => require('./src/features/auth/B2BVerificationScreen'), 'B2BVerificationScreen');
+const VerificationStatusScreen = lazyScreen(() => require('./src/features/auth/VerificationStatusScreen'), 'VerificationStatusScreen');
+const SelectShadeBottomSheet = lazyScreen(() => require('./src/components/SelectShadeBottomSheet'), 'SelectShadeBottomSheet');
+const StaffLoginScreen = lazyScreen(() => require('./src/features/staff/StaffLoginScreen'), 'StaffLoginScreen');
+const DeliveryPartnerDashboard = lazyScreen(() => require('./src/features/staff/DeliveryPartnerDashboard'), 'DeliveryPartnerDashboard');
+const CustomerUpiPaymentStatusScreen = lazyScreen(() => require('./src/features/cart/CustomerUpiPaymentStatusScreen'), 'CustomerUpiPaymentStatusScreen');
+const BogoOffersScreen = lazyScreen(() => require('./src/features/offers/BogoOffersScreen'), 'BogoOffersScreen');
+const StartupDiagnosticScreen = lazyScreen(() => require('./src/components/common/StartupDiagnosticScreen'), 'StartupDiagnosticScreen');
 import { runStartupHealthCheck } from './src/utils/startupHealthCheck';
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './src/config/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -140,7 +154,7 @@ const MainShell = () => {
       supabaseClient: supabase,
       storage: AsyncStorage,
       retries: 1,
-      timeoutMs: 10000
+      timeoutMs: 15000
     });
     setStartupHealth({
       status: res.canStart || res.networkUnavailable ? 'ready' : 'blocked',
@@ -150,7 +164,7 @@ const MainShell = () => {
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setFontTimeoutPassed(true), 250);
+    const t = setTimeout(() => setFontTimeoutPassed(true), 120);
     return () => clearTimeout(t);
   }, []);
 
@@ -159,7 +173,7 @@ const MainShell = () => {
       executeStartupCheck().catch(() => {
         setStartupHealth({ status: 'ready', result: null, bypassedOffline: false });
       });
-    }, 1500);
+    }, 3000);
     return () => clearTimeout(timer);
   }, []);
 

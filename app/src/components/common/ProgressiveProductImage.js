@@ -22,7 +22,7 @@ export const ProgressiveProductImage = React.memo(({
   fallbackUri = '',
   style,
   resizeMode = 'contain',
-  placeholderColor = '#F3F4F6',
+  placeholderColor = 'transparent',
   fallbackIconSize = 26,
 }) => {
   const [retryCount, setRetryCount] = useState(0);

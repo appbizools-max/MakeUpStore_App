@@ -1013,7 +1013,7 @@ export default function DynamicVariantBuilder({
                         <div className="sm:col-span-2 md:col-span-2 lg:col-span-1">
                           <div className="flex items-center justify-between mb-1">
                             <label className="text-gray-700 font-bold text-[11px] truncate">
-                              Color Name <span className="text-[#E11D48]">*</span>
+                              Shade Name <span className="text-[#E11D48]">*</span>
                             </label>
                             {v.hexColor && (
                               <span
