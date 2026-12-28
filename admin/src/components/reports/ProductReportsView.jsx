@@ -371,14 +371,14 @@ export default function ProductReportsView({
                 <div className="flex items-center gap-2 text-xs">
                   <input
                     type="text"
-                    placeholder="Filter by Customer..."
+                    placeholder=""
                     value={txCustomerFilter}
                     onChange={(e) => setTxCustomerFilter(e.target.value)}
                     className="border border-pink-100 rounded-lg px-2.5 py-1.5"
                   />
                   <input
                     type="text"
-                    placeholder="Filter by Order ID..."
+                    placeholder=""
                     value={txOrderFilter}
                     onChange={(e) => setTxOrderFilter(e.target.value)}
                     className="border border-pink-100 rounded-lg px-2.5 py-1.5"
@@ -668,7 +668,7 @@ export default function ProductReportsView({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search by Product Name, SKU, or Barcode..."
+            placeholder=""
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none focus:border-gray-400"

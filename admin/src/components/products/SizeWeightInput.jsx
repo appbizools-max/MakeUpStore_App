@@ -173,7 +173,7 @@ export default function SizeWeightInput({
         onChange={handleNumericChange}
         onPaste={handleNumericPaste}
         onKeyDown={onKeyDown}
-        placeholder="e.g. 5.6"
+        placeholder=""
         aria-label="Size or weight value"
         className="w-[68px] shrink-0 h-9 px-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 text-right outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 placeholder:text-slate-400 placeholder:font-normal"
       />
@@ -211,7 +211,7 @@ export default function SizeWeightInput({
           data-no-uppercase="true"
           value={parsed.custom_size_unit}
           onChange={(e) => emitChange(parsed.size_value, 'custom', e.target.value)}
-          placeholder="unit"
+          placeholder=""
           aria-label="Custom size unit"
           className="w-[68px] shrink-0 h-9 px-2 bg-pink-50/40 border border-pink-300 rounded-lg text-xs font-bold text-pink-900 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 placeholder:text-pink-400"
         />

@@ -1,41 +1,30 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, Animated, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../config/supabase';
+import { API_BASE_URL, IS_POSTGRES_API_MODE } from '../../config/api';
 import { updateNetworkFromProbe } from '../../utils/networkOptimizer';
 
 /**
- * Universal Network Status Top Banner for Mobile & Web
- * - Works reliably even on 3 Mbps connections without false positives.
- * - Probes Supabase health endpoint (CORS-safe) with 3-strike hysteresis before showing Slow/Offline.
+ * Centered Offline Popup Modal for Mobile & Web
+ * - Never renders a top-of-header bar.
+ * - Probes PostgreSQL Next.js /api/health when IS_POSTGRES_API_MODE is active.
+ * - Displays a centered "You are offline" popup with an X close button.
  */
 export const NetworkStatusBanner = () => {
-  const [networkStatus, setNetworkStatus] = useState('online'); // 'online' | 'slow' | 'offline' | 'restored'
-  const wasOfflineRef = useRef(false);
-  const restoreTimerRef = useRef(null);
-  const slowStreakRef = useRef(0);
+  const [networkStatus, setNetworkStatus] = useState('online'); // 'online' | 'offline'
+  const [dismissed, setDismissed] = useState(false);
   const failStreakRef = useRef(0);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const markOnline = (rttMs = null) => {
-    slowStreakRef.current = 0;
     failStreakRef.current = 0;
+    setDismissed(false);
     updateNetworkFromProbe({ ok: true, rttMs });
-    if (wasOfflineRef.current) {
-      setNetworkStatus('restored');
-      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
-      restoreTimerRef.current = setTimeout(() => {
-        setNetworkStatus('online');
-        wasOfflineRef.current = false;
-      }, 3000);
-    } else {
-      setNetworkStatus('online');
-    }
+    setNetworkStatus('online');
   };
 
   const probeConnection = async () => {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      wasOfflineRef.current = true;
       setNetworkStatus('offline');
       updateNetworkFromProbe({ ok: false });
       return;
@@ -46,21 +35,18 @@ export const NetworkStatusBanner = () => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-      const probeUrl = `${SUPABASE_URL}/auth/v1/health?_t=${startTime}`;
-      const probeOpts = {
-        method: 'GET',
-        headers: { apikey: SUPABASE_ANON_KEY },
-        cache: 'no-store',
-        signal: controller.signal
-      };
+      const probeUrl = IS_POSTGRES_API_MODE
+        ? `${API_BASE_URL}/api/health?_t=${startTime}`
+        : `${SUPABASE_URL}/auth/v1/health?_t=${startTime}`;
+      const probeOpts = IS_POSTGRES_API_MODE
+        ? { method: 'GET', cache: 'no-store', signal: controller.signal }
+        : { method: 'GET', headers: { apikey: SUPABASE_ANON_KEY }, cache: 'no-store', signal: controller.signal };
 
       await fetch(probeUrl, probeOpts);
       clearTimeout(timeoutId);
-      const rttMs = Date.now() - startTime;
-      markOnline(rttMs);
+      markOnline(Date.now() - startTime);
     } catch (err) {
       if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
-        wasOfflineRef.current = true;
         setNetworkStatus('offline');
         updateNetworkFromProbe({ ok: false });
         return;
@@ -68,7 +54,6 @@ export const NetworkStatusBanner = () => {
       if (err?.name !== 'AbortError') {
         failStreakRef.current += 1;
         if (failStreakRef.current >= 3) {
-          wasOfflineRef.current = true;
           setNetworkStatus('offline');
           updateNetworkFromProbe({ ok: false });
         }
@@ -78,17 +63,14 @@ export const NetworkStatusBanner = () => {
 
   useEffect(() => {
     probeConnection();
-
-    const interval = setInterval(() => {
-      probeConnection();
-    }, 30000);
+    const interval = setInterval(probeConnection, 30000);
 
     let onWebOnline = null;
     let onWebOffline = null;
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       onWebOnline = () => markOnline();
       onWebOffline = () => {
-        wasOfflineRef.current = true;
+        setDismissed(false);
         setNetworkStatus('offline');
       };
       window.addEventListener('online', onWebOnline);
@@ -97,7 +79,6 @@ export const NetworkStatusBanner = () => {
 
     return () => {
       clearInterval(interval);
-      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
       if (Platform.OS === 'web' && typeof window !== 'undefined' && onWebOnline && onWebOffline) {
         window.removeEventListener('online', onWebOnline);
         window.removeEventListener('offline', onWebOffline);
@@ -105,89 +86,104 @@ export const NetworkStatusBanner = () => {
     };
   }, []);
 
-  // Smooth slide and fade animation when status changes
-  useEffect(() => {
-    if (networkStatus !== 'online') {
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 250,
-        useNativeDriver: true
-      }).start();
-    } else {
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true
-      }).start();
-    }
-  }, [networkStatus]);
-
-  // When connection is normal (or never show 'slow'), don't show anything
-  if (networkStatus === 'online' || networkStatus === 'slow') {
+  if (networkStatus !== 'offline' || dismissed) {
     return null;
   }
 
-  const isOffline = networkStatus === 'offline';
-  const bgColor = isOffline ? '#E11D48' : '#059669';
-
   return (
-    <Animated.View
-      style={{
-        backgroundColor: bgColor,
-        opacity: fadeAnim,
-        transform: [
-          {
-            translateY: fadeAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [-10, 0]
-            })
-          }
-        ],
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        width: '100%',
-        zIndex: 9999,
-        elevation: 5,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 3
-      }}
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={() => setDismissed(true)}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-        <Ionicons
-          name={isOffline ? 'cloud-offline-outline' : 'checkmark-circle-outline'}
-          size={16}
-          color="#FFFFFF"
-          style={{ marginRight: 6 }}
-        />
-        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700', flexShrink: 1 }}>
-          {isOffline
-            ? 'You are offline. Please check your internet.'
-            : 'Back online! Connection restored.'}
-        </Text>
-      </View>
-
-      {isOffline && (
-        <TouchableOpacity
-          onPress={probeConnection}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.45)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 24,
+        }}
+      >
+        <View
           style={{
-            backgroundColor: 'rgba(255,255,255,0.25)',
-            paddingVertical: 3,
-            paddingHorizontal: 8,
-            borderRadius: 6,
-            flexDirection: 'row',
-            alignItems: 'center'
+            width: '100%',
+            maxWidth: 340,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 20,
+            padding: 22,
+            alignItems: 'center',
+            position: 'relative',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.2,
+            shadowRadius: 16,
+            elevation: 8,
           }}
-          activeOpacity={0.7}
         >
-          <Ionicons name="refresh-outline" size={12} color="#FFFFFF" style={{ marginRight: 3 }} />
-          <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>Retry</Text>
-        </TouchableOpacity>
-      )}
-    </Animated.View>
+          <TouchableOpacity
+            onPress={() => setDismissed(true)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
+              backgroundColor: '#F3F4F6',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            accessibilityLabel="Close offline popup"
+          >
+            <Ionicons name="close" size={18} color="#374151" />
+          </TouchableOpacity>
+
+          <View
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: 26,
+              backgroundColor: '#FFF1F2',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 12,
+            }}
+          >
+            <Ionicons name="cloud-offline-outline" size={26} color="#E11D48" />
+          </View>
+
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#111827', textAlign: 'center' }}>
+            You are offline
+          </Text>
+          <Text style={{ fontSize: 12, color: '#6B7280', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+            Please check your internet connection and try again.
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => {
+              setDismissed(false);
+              probeConnection();
+            }}
+            activeOpacity={0.8}
+            style={{
+              marginTop: 16,
+              backgroundColor: '#D81B60',
+              paddingVertical: 10,
+              paddingHorizontal: 22,
+              borderRadius: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
   );
 };

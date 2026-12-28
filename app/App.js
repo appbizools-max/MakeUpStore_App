@@ -70,7 +70,6 @@ try {
   Text.defaultProps.style = [{ fontFamily: defaultFont }, Text.defaultProps.style];
   if (TextInput.defaultProps == null) TextInput.defaultProps = {};
   TextInput.defaultProps.style = [{ fontFamily: defaultFont }, TextInput.defaultProps.style];
-  TextInput.defaultProps.autoCapitalize = 'characters';
   if (Image.defaultProps == null) Image.defaultProps = {};
   Image.defaultProps.fadeDuration = 0;
   if (typeof TouchableOpacity?.render === 'function' && !TouchableOpacity.__salbeauHapticPatched) {
@@ -202,6 +201,11 @@ const MainShell = () => {
     const onBackPress = () => {
       if (currentScreen === 'splash') return false;
 
+      if (isKeyboardVisible) {
+        Keyboard.dismiss();
+        return true;
+      }
+
       // Root screen double-tap exit check
       const isCustomerLoggedIn = Boolean(userProfile?.phone && (userProfile?.isProfileComplete || userProfile?.name));
       const isRootScreen =
@@ -254,7 +258,7 @@ const MainShell = () => {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [currentScreen, userProfile?.phone, userProfile?.isProfileComplete, userProfile?.name, navigationHistory, goBack, setCurrentScreen]);
+  }, [currentScreen, isKeyboardVisible, userProfile?.phone, userProfile?.isProfileComplete, userProfile?.name, navigationHistory, goBack, setCurrentScreen]);
 
   // Persistent Tab Navigation: Keep visited primary tab screens alive in memory
   // This eliminates the 400-800ms unmount/remount freeze, making tab switching 0ms instantaneous.

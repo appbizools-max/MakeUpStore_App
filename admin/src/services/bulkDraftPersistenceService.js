@@ -1,7 +1,7 @@
 /**
  * Multi-Layer Auto-Save Draft Persistence Engine
  * Layer 1: IndexedDB (handles 10,000+ rows locally with chunked storage & zero 5MB quota crash)
- * Layer 2: Supabase PostgreSQL (debounced background sync + offline retry queue)
+ * Layer 2: PostgreSQL PostgreSQL (debounced background sync + offline retry queue)
  * Fallback: In-memory / localStorage for environments without IndexedDB
  */
 import { supabase, supabaseAdmin } from '../config/supabase.js';
@@ -142,7 +142,7 @@ export async function saveDraftLocally(draftMeta, rows = []) {
 }
 
 /**
- * Layer 2: Synchronizes local draft & chunks to Supabase PostgreSQL
+ * Layer 2: Synchronizes local draft & chunks to PostgreSQL PostgreSQL
  */
 export async function syncDraftToServer(meta, chunks = []) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {

@@ -53,7 +53,7 @@ export const loginStaffWithCredentials = async (identifier, password) => {
   let employee = null;
 
   try {
-    // 1. Query Supabase employees table with schema resilience
+    // 1. Query PostgreSQL employees table with schema resilience
     let query = supabase.from('employees').select('*, employee_permissions(*)');
     if (phoneDigits.length === 10) {
       const formatted = formatIndianPhone(phoneDigits);
@@ -81,7 +81,7 @@ export const loginStaffWithCredentials = async (identifier, password) => {
       employee = data[0];
     }
 
-    // 2. Fallback to Supabase System Backup if employees table returned empty
+    // 2. Fallback to PostgreSQL System Backup if employees table returned empty
     if (!employee) {
       try {
         const { data: backupRow } = await supabase
@@ -671,7 +671,7 @@ export const clearStaffSession = async () => {
 
 /**
  * Submit UPI Payment Proof by Delivery Partner
- * Uploads receipt photograph to 'payment-proofs' Supabase Storage bucket
+ * Uploads receipt photograph to 'payment-proofs' PostgreSQL Storage bucket
  * Saves record to 'upi_payment_verifications' table and syncs orders.shipments
  * Sets paymentStatus to 'PENDING_VERIFICATION' (never auto-marked successful)
  */
@@ -688,7 +688,7 @@ export const submitUpiPaymentProof = async (orderId, staffProfile, {
   const nowIso = new Date().toISOString();
 
   try {
-    // 1. Fetch current order from Supabase
+    // 1. Fetch current order from PostgreSQL
     const { data: orderData, error: fetchErr } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
     const targetOrder = orderData && orderData[0] ? orderData[0] : null;
     if (!targetOrder) throw new Error('Order not found in database.');
@@ -698,7 +698,7 @@ export const submitUpiPaymentProof = async (orderId, staffProfile, {
 
     let finalProofUrl = proofUrl || '';
 
-    // 2. Upload proof image to Supabase Storage bucket 'payment-proofs' if base64 provided
+    // 2. Upload proof image to PostgreSQL Storage bucket 'payment-proofs' if base64 provided
     if (proofBase64 && !finalProofUrl.startsWith('http')) {
       try {
         const cleanBase64 = proofBase64.replace(/^data:image\/\w+;base64,/, '');

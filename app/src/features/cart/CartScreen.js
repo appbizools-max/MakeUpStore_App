@@ -194,10 +194,10 @@ export const CartScreen = () => {
           return (
             <View
               key={cartItemId}
-              className="bg-white rounded-3xl border border-[#FCE4EC] p-3 mb-3.5 flex-row items-center gap-3 shadow-2xs"
+              className="bg-white rounded-3xl p-3 mb-3.5 flex-row items-center gap-3 shadow-2xs"
             >
               {/* Product Image Stage */}
-              <View className="w-20 h-20 rounded-2xl overflow-hidden bg-white border border-[#F0E3EA] justify-center items-center p-1.5">
+              <View className="w-20 h-20 rounded-2xl overflow-hidden bg-gray-50 justify-center items-center p-1.5">
                 <Image
                   source={getSafeImageSource(item.shade?.image || product.image, '')}
                   style={{ width: '90%', height: '90%' }}
@@ -257,12 +257,12 @@ export const CartScreen = () => {
                   </View>
 
                   {/* Non-Overlapping Stepper Pill */}
-                  <View className="flex-row items-center border border-[#F5A8C0] rounded-full px-2 py-1 bg-white gap-1 shadow-2xs">
+                  <View className="flex-row items-center border border-gray-200 rounded-full px-2 py-1 bg-white gap-1 shadow-2xs">
                     <TouchableOpacity
                       onPress={() => updateCartQuantity(cartItemId, quantity - 1)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       activeOpacity={0.65}
-                      className="w-6 h-6 rounded-full bg-white items-center justify-center border border-[#FCE4EC]"
+                      className="w-6 h-6 rounded-full bg-gray-50 items-center justify-center"
                     >
                       <Ionicons name="remove" size={12} color="#D81B60" />
                     </TouchableOpacity>
@@ -275,7 +275,7 @@ export const CartScreen = () => {
                       onPress={() => updateCartQuantity(cartItemId, quantity + 1)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       activeOpacity={0.65}
-                      className="w-6 h-6 rounded-full bg-white items-center justify-center border border-[#FCE4EC]"
+                      className="w-6 h-6 rounded-full bg-gray-50 items-center justify-center"
                     >
                       <Ionicons name="add" size={12} color="#D81B60" />
                     </TouchableOpacity>
@@ -288,10 +288,10 @@ export const CartScreen = () => {
 
         {/* ── COMPLETE YOUR ORDER ✨ (AUTOMATIC ADD-ONS) ── */}
         {cartAddOns.length > 0 && (
-          <View className="bg-white rounded-3xl border border-[#FCE4EC] py-4 mb-4 shadow-2xs">
+          <View className="bg-white rounded-3xl py-4 mb-4 shadow-2xs">
             <View className="px-4 flex-row items-center justify-between mb-3">
               <View className="flex-row items-center gap-1.5">
-                <View className="w-6 h-6 rounded-lg bg-white items-center justify-center border border-[#FCE4EC]">
+                <View className="w-6 h-6 rounded-lg bg-gray-50 items-center justify-center">
                   <Ionicons name="sparkles" size={13} color="#D81B60" />
                 </View>
                 <View>
@@ -303,7 +303,7 @@ export const CartScreen = () => {
                   </Text>
                 </View>
               </View>
-              <View className="bg-white px-2 py-0.5 rounded-full border border-[#FCE4EC]">
+              <View className="bg-gray-50 px-2 py-0.5 rounded-full">
                 <Text className="text-[10px] font-bold text-[#D81B60]">{cartAddOns.length}</Text>
               </View>
             </View>
@@ -322,7 +322,7 @@ export const CartScreen = () => {
                 return (
                   <View
                     key={p.id}
-                    className="w-36 mr-3 bg-white border border-[#FCE4EC] rounded-2xl p-2.5 shadow-2xs flex-col justify-between"
+                    className="w-36 mr-3 bg-white border border-gray-100 rounded-2xl p-2.5 shadow-2xs flex-col justify-between"
                   >
                     <TouchableOpacity
                       activeOpacity={0.85}
@@ -330,7 +330,7 @@ export const CartScreen = () => {
                         setSelectedProduct(p);
                         setCurrentScreen('product');
                       }}
-                      className="relative w-full h-24 rounded-xl overflow-hidden mb-1.5 bg-white border border-[#F0E3EA] items-center justify-center p-1.5"
+                      className="relative w-full h-24 rounded-xl overflow-hidden mb-1.5 bg-gray-50 items-center justify-center p-1.5"
                     >
                       <Image
                         source={getSafeImageSource(subItems[0]?.image || p.image, '')}
@@ -402,7 +402,7 @@ export const CartScreen = () => {
         )}
 
         {/* Order Payment Details Summary Card */}
-        <View className="bg-white rounded-3xl border border-[#FCE4EC] p-4 mb-4 shadow-2xs">
+        <View className="bg-white rounded-3xl p-4 mb-4 shadow-2xs">
           <Text className="text-sm font-extrabold text-[#3A2430] mb-3">
             Order Payment Details
           </Text>
@@ -433,7 +433,7 @@ export const CartScreen = () => {
               </Text>
             </View>
 
-            <View className="border-b border-[#FCE4EC] my-1" />
+            <View className="border-b border-gray-100 my-1" />
 
             <View className="flex-row justify-between items-center pt-1">
               <Text className="text-sm font-extrabold text-[#3A2430]">Total Payable</Text>
@@ -442,7 +442,7 @@ export const CartScreen = () => {
 
             {/* Savings Banner Pill */}
             {totalSavings > 0 && (
-              <View className="bg-white border border-[#FCE4EC] p-2.5 rounded-2xl items-center justify-center mt-3">
+              <View className="bg-gray-50 p-2.5 rounded-2xl items-center justify-center mt-3">
                 <Text className="text-xs font-extrabold text-[#D81B60]">
                   🎉 You are saving ₹{totalSavings} on this order!
                 </Text>
@@ -453,7 +453,7 @@ export const CartScreen = () => {
       </ScrollView>
 
       {/* Sticky Bottom Action Bar */}
-      <View className="absolute bottom-12 left-0 right-0 bg-white border-t border-[#FCE4EC] px-4 py-3 flex-row items-center justify-between shadow-lg">
+      <View className="absolute bottom-12 left-0 right-0 bg-white border-t border-gray-100 px-4 py-3 flex-row items-center justify-between shadow-lg">
         <View className="flex-col">
           <Text className="text-[10px] font-bold text-[#8C7078]">Grand Total</Text>
           <Text className="text-base font-black text-[#D81B60]">₹{totalPayable}</Text>

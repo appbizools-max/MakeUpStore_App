@@ -1087,7 +1087,7 @@ const ATTR_MASTER_STORAGE_KEY = 'salbeau_universal_attribute_master';
 const CAT_ATTR_STORAGE_KEY = 'salbeau_category_attributes_map';
 
 /**
- * Load Attribute Master from Supabase (fallback to localStorage, fallback to default)
+ * Load Attribute Master from PostgreSQL (fallback to localStorage, fallback to default)
  */
 export async function loadAttributeMasterFromDb() {
   try {
@@ -1105,7 +1105,7 @@ export async function loadAttributeMasterFromDb() {
       }
     }
   } catch (e) {
-    console.warn('Error fetching attribute master from Supabase:', e);
+    console.warn('Error fetching attribute master from PostgreSQL:', e);
   }
 
   try {
@@ -1120,7 +1120,7 @@ export async function loadAttributeMasterFromDb() {
 }
 
 /**
- * Save Attribute Master to Supabase & localStorage
+ * Save Attribute Master to PostgreSQL & localStorage
  */
 export async function saveAttributeMasterToDb(attributesList) {
   try {
@@ -1143,13 +1143,13 @@ export async function saveAttributeMasterToDb(attributesList) {
     await supabase.from('brands').upsert(payload);
     return { success: true };
   } catch (e) {
-    console.warn('Error saving attribute master to Supabase:', e);
+    console.warn('Error saving attribute master to PostgreSQL:', e);
     return { success: false, error: e.message };
   }
 }
 
 /**
- * Load Category Attributes Map from Supabase (fallback to localStorage, fallback to default)
+ * Load Category Attributes Map from PostgreSQL (fallback to localStorage, fallback to default)
  */
 export async function loadCategoryAttributeMapFromDb() {
   try {
@@ -1167,7 +1167,7 @@ export async function loadCategoryAttributeMapFromDb() {
       }
     }
   } catch (e) {
-    console.warn('Error fetching category attribute mapping from Supabase:', e);
+    console.warn('Error fetching category attribute mapping from PostgreSQL:', e);
   }
 
   try {
@@ -1182,7 +1182,7 @@ export async function loadCategoryAttributeMapFromDb() {
 }
 
 /**
- * Save Category Attributes Map to Supabase & localStorage
+ * Save Category Attributes Map to PostgreSQL & localStorage
  */
 /**
  * Synchronous getter for Universal Attribute Master (from localStorage, fallback to DEFAULT_ATTRIBUTES)
@@ -1315,7 +1315,7 @@ export async function saveCategoryAttributeMapToDb(categoryMap) {
     await supabase.from('brands').upsert(payload);
     return { success: true };
   } catch (e) {
-    console.warn('Error saving category attributes map to Supabase:', e);
+    console.warn('Error saving category attributes map to PostgreSQL:', e);
     return { success: false, error: e.message };
   }
 }

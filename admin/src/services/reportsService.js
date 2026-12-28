@@ -1,6 +1,6 @@
 /**
  * Salbeau Enterprise Reports & Follow-up Service
- * Provides historical transaction aggregation, server-side Supabase queries,
+ * Provides historical transaction aggregation, server-side PostgreSQL queries,
  * smart repeat-purchase follow-ups, and exact employee fulfillment attribution.
  */
 import { supabase } from '../config/supabase.js';
@@ -505,8 +505,11 @@ export function buildCustomerReportRows(users = [], transactions = [], dateRange
     const cid = String(tx.customerId);
     if (!byCustomer.has(cid)) {
       const u = userMap.get(cid) || userMap.get(tx.customerPhone);
+      const displayUserId = u?.user_code || u?.userCode || cid;
       byCustomer.set(cid, {
-        customerId: cid,
+        customerId: displayUserId,
+        rawCustomerId: cid,
+        userCode: u?.user_code || u?.userCode || '',
         customerName: u?.full_name || u?.name || tx.customerName || 'Customer',
         phone: u?.phone || tx.customerPhone || '',
         role: u?.role || 'general',
@@ -848,7 +851,7 @@ export async function saveFollowupRecord(payload) {
     await supabase.from('customer_followups').upsert(currentRecord, { onConflict: 'customer_id,product_id' });
     await supabase.from('customer_followup_history').insert(historyEntry);
   } catch (e) {
-    console.warn('Supabase followup save note (persisting locally):', e);
+    console.warn('PostgreSQL followup save note (persisting locally):', e);
   }
 
   // Also persist locally for instant UI & offline resilience

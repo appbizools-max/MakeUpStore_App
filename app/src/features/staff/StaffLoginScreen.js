@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ export const StaffLoginScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [errorReason, setErrorReason] = useState('');
+  const passwordInputRef = useRef(null);
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password.trim() || isSubmitting) return;
@@ -136,6 +137,9 @@ export const StaffLoginScreen = () => {
                 if (errorMessage) setErrorMessage('');
               }}
               autoCapitalize="none"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
               className="flex-1 text-sm font-bold text-[#3A2430] p-0"
               placeholder="e.g. EMP-DEL-01 or 10-digit mobile"
               placeholderTextColor="#8C7078"
@@ -155,6 +159,7 @@ export const StaffLoginScreen = () => {
           <View className="border border-[#FCE4EC] focus:border-[#D81B60] bg-white rounded-2xl py-3.5 px-4 flex-row items-center shadow-2xs">
             <Ionicons name="lock-closed-outline" size={18} color="#8C7078" style={{ marginRight: 10 }} />
             <TextInput
+              ref={passwordInputRef}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -162,7 +167,8 @@ export const StaffLoginScreen = () => {
               }}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
-              autoCapitalize="none"
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
               className="flex-1 text-sm font-bold text-[#3A2430] p-0"
               placeholder="Enter password assigned by admin"
               placeholderTextColor="#8C7078"

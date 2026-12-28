@@ -515,7 +515,7 @@ export default function AddEmployeePage({ onNavigate }) {
                     const val = e.target.value;
                     setFormData((prev) => ({ ...prev, fullName: val }));
                   }}
-                  placeholder="Enter employee full name"
+                  placeholder=""
                   className="w-full p-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 outline-none bg-white transition-all shadow-2xs"
                 />
               </div>
@@ -540,7 +540,7 @@ export default function AddEmployeePage({ onNavigate }) {
                   autoComplete="off"
                   value={formData.employeeCode}
                   onChange={(e) => setFormData({ ...formData, employeeCode: e.target.value.toUpperCase() })}
-                  placeholder="EMP-0001"
+                  placeholder=""
                   className={`w-full p-3.5 rounded-xl border text-xs font-mono font-bold outline-none bg-white transition-all shadow-2xs ${
                     isDuplicateCode
                       ? 'border-rose-400 text-rose-700 bg-rose-50/30'
@@ -571,7 +571,7 @@ export default function AddEmployeePage({ onNavigate }) {
                     const val = e.target.value;
                     setFormData((prev) => ({ ...prev, password: val }));
                   }}
-                  placeholder="Enter password manually"
+                  placeholder=""
                   className="w-full p-3.5 pl-10 pr-10 rounded-xl border border-gray-200 text-xs font-mono font-bold text-gray-900 focus:border-[#D81B60] outline-none bg-white shadow-2xs"
                 />
                 <Key size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -607,7 +607,7 @@ export default function AddEmployeePage({ onNavigate }) {
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9]/g, '') })}
-                    placeholder="Enter 10-digit mobile number"
+                    placeholder=""
                     className="w-full p-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 focus:border-[#D81B60] outline-none bg-white shadow-2xs"
                   />
                 </div>
@@ -770,7 +770,7 @@ export default function AddEmployeePage({ onNavigate }) {
                 type="text"
                 value={permissionSearchTerm}
                 onChange={(e) => setPermissionSearchTerm(e.target.value)}
-                placeholder="Search modules or specific actions (e.g. Products, Orders, Delete)..."
+                placeholder=""
                 className="w-full p-3 pl-10 rounded-xl border border-gray-200 text-xs font-medium text-gray-900 focus:border-[#D81B60] outline-none bg-white shadow-2xs"
               />
               <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />

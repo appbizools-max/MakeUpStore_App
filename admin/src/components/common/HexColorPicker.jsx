@@ -199,7 +199,7 @@ export default function HexColorPicker({
         <input
           type="text"
           maxLength={7}
-          placeholder="#D81B60"
+          placeholder=""
           value={rawText}
           onChange={handleTextChange}
           onFocus={() => setIsOpen(true)}

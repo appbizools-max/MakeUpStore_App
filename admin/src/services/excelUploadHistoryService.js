@@ -215,3 +215,50 @@ export async function parseOriginalExcelWorkbook(record, client) {
   });
   return { sheets };
 }
+
+/**
+ * Deletes ONLY the upload history log entry (and stored Excel copy) to save storage.
+ * Never touches or deletes any imported products.
+ */
+export async function deleteExcelUploadHistoryEntry(id, client) {
+  if (!id) return;
+  const existingLocal = readLocalHistory();
+  writeLocalHistory(existingLocal.filter((r) => r.id !== id));
+
+  if (client) {
+    const { error } = await client.from('excel_upload_history').delete().eq('id', id);
+    if (error) {
+      throw new Error(error.message || 'Failed to delete Excel upload history entry.');
+    }
+  }
+}
+
+export async function deleteMultipleExcelUploadHistoryEntries(ids, client) {
+  const cleanIds = Array.isArray(ids) ? ids.filter(Boolean) : [];
+  if (cleanIds.length === 0) return;
+  const idSet = new Set(cleanIds);
+  const existingLocal = readLocalHistory();
+  writeLocalHistory(existingLocal.filter((r) => !idSet.has(r.id)));
+
+  if (client) {
+    const { error } = await client.from('excel_upload_history').delete().in('id', cleanIds);
+    if (error) {
+      throw new Error(error.message || 'Failed to delete selected Excel upload history entries.');
+    }
+  }
+}
+
+/**
+ * Clears all Excel upload history log entries to free storage.
+ * Never touches or deletes any imported products.
+ */
+export async function clearAllExcelUploadHistory(client) {
+  writeLocalHistory([]);
+
+  if (client) {
+    const { error } = await client.from('excel_upload_history').delete().neq('id', '');
+    if (error) {
+      throw new Error(error.message || 'Failed to clear Excel upload history.');
+    }
+  }
+}

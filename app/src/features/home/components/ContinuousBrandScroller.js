@@ -259,6 +259,24 @@ export const ContinuousBrandScroller = React.memo(({
     return result.slice(0, 30);
   }, [brands]);
 
+  const brandsSignature = useMemo(
+    () => normalizedBrands.map((b) => (b.id || b.name || '').toString()).join('|'),
+    [normalizedBrands]
+  );
+
+  // Reset scroll offset and measured width cleanly when category/brand list changes
+  useEffect(() => {
+    if (loopAnimRef.current) {
+      loopAnimRef.current.stop();
+    }
+    if (resumeTimeoutRef.current) {
+      clearTimeout(resumeTimeoutRef.current);
+    }
+    currentOffsetRef.current = 0;
+    animX.setValue(0);
+    setMeasuredSetWidth(0);
+  }, [brandsSignature, animX]);
+
   const shouldMarquee = normalizedBrands.length >= 4;
 
   // Approximate item width per wordmark for smooth linear looping
@@ -319,8 +337,8 @@ export const ContinuousBrandScroller = React.memo(({
     });
   }, [animX, singleSetWidth, wrapOffset]);
 
-  // Schedule auto-scroll resume with grace period
-  const scheduleResume = useCallback((delayMs = 1200) => {
+  // Schedule auto-scroll resume with 1.5s grace period (1-2s requirement)
+  const scheduleResume = useCallback((delayMs = 1500) => {
     if (resumeTimeoutRef.current) {
       clearTimeout(resumeTimeoutRef.current);
     }
@@ -331,9 +349,9 @@ export const ContinuousBrandScroller = React.memo(({
     }, delayMs);
   }, [startAnimation]);
 
-  // Start scrolling once base items are loaded (only when marquee is active)
+  // Start scrolling once exact set width is measured (prevents layout jump / restart flicker)
   useEffect(() => {
-    if (shouldMarquee && singleSetWidth > 0 && !isInteractingRef.current && isAppActiveRef.current) {
+    if (shouldMarquee && measuredSetWidth > 20 && !isInteractingRef.current && isAppActiveRef.current) {
       startAnimation(currentOffsetRef.current);
     } else if (!shouldMarquee && loopAnimRef.current) {
       loopAnimRef.current.stop();
@@ -343,7 +361,7 @@ export const ContinuousBrandScroller = React.memo(({
       if (loopAnimRef.current) loopAnimRef.current.stop();
       if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
     };
-  }, [shouldMarquee, singleSetWidth, startAnimation, animX]);
+  }, [shouldMarquee, measuredSetWidth, startAnimation, animX]);
 
   // Battery & CPU optimization: pause when backgrounded, resume when active
   useEffect(() => {
@@ -389,11 +407,11 @@ export const ContinuousBrandScroller = React.memo(({
       },
       onPanResponderRelease: () => {
         isInteractingRef.current = false;
-        scheduleResume(1200);
+        scheduleResume(1500);
       },
       onPanResponderTerminate: () => {
         isInteractingRef.current = false;
-        scheduleResume(1200);
+        scheduleResume(1500);
       },
     });
   }, [animX, singleSetWidth, scheduleResume, wrapOffset]);
@@ -406,7 +424,7 @@ export const ContinuousBrandScroller = React.memo(({
   }, []);
 
   const handleTouchEnd = useCallback(() => {
-    scheduleResume(1200);
+    scheduleResume(1500);
   }, [scheduleResume]);
 
   if (loopItems.length === 0) {
@@ -457,6 +475,7 @@ export const ContinuousBrandScroller = React.memo(({
           }}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
           {...panResponder.panHandlers}
         >
           <Animated.View

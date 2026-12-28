@@ -27,11 +27,11 @@ import { useAdmin } from '../../context/AdminContext';
 import { calculateDeliveryCharge, DELIVERY_MODELS, DEFAULT_DELIVERY_CONFIG } from '../../utils/deliveryChargeCalculator';
 
 export const DEFAULT_GENERAL_SETTINGS = {
-  storeName: 'Salbeau MakeUpStore',
-  tagline: 'Luxury Beauty & Salon Cosmetics Store',
-  supportEmail: 'contact@salbeau.com',
+  storeName: '',
+  tagline: '',
+  supportEmail: '',
   supportPhone: '',
-  headquartersAddress: 'The Makeup Store, Vishakapatnam',
+  headquartersAddress: '',
   gstin: '',
   currency: '₹',
   delivery: {
@@ -53,7 +53,7 @@ export const DEFAULT_GENERAL_SETTINGS = {
   },
   payments: {
     upiId: '',
-    upiName: 'Salbeau MakeUpStore',
+    upiName: '',
     upiQrCodeUrl: '',
     acceptUpi: true,
     acceptCod: true,
@@ -62,7 +62,7 @@ export const DEFAULT_GENERAL_SETTINGS = {
   storeOpen: true,
   announcement: {
     enabled: false,
-    message: '✨ Welcome to Salbeau Luxury Cosmetics! Enjoy Free Shipping on orders above ₹499.',
+    message: '',
   },
   policies: {
     graceWindowMinutes: 30,
@@ -71,28 +71,28 @@ export const DEFAULT_GENERAL_SETTINGS = {
     requireB2BVerification: true,
   },
   landingPage: {
-    heroBadge: 'SALBEAU BEAUTY PLATFORM',
-    heroTitleLine1: 'Your Beauty.',
-    heroTitleLine2: 'Your Choice.',
-    heroTitleHighlight: 'Your Salbeau.',
-    heroSubtitle: 'Discover a world of beauty, skincare, makeup and personal care products in one convenient destination.',
+    heroBadge: '',
+    heroTitleLine1: '',
+    heroTitleLine2: '',
+    heroTitleHighlight: '',
+    heroSubtitle: '',
     heroImage: '/landing/hero_showcase.png',
     aboutImage: '/landing/about_products.png',
-    aboutTitle: 'Beauty Meets Convenience.',
-    aboutDescription1: 'Salbeau is a beauty and personal care shopping platform designed to make discovering and purchasing beauty products easier.',
-    aboutDescription2: 'We bring together makeup, skincare, haircare, fragrance and everyday personal care products in one convenient platform.',
-    downloadTitle: 'Beauty Shopping, Now at Your Fingertips.',
-    downloadSubtitle: 'Take your beauty shopping experience wherever you go with the Salbeau mobile application.',
+    aboutTitle: '',
+    aboutDescription1: '',
+    aboutDescription2: '',
+    downloadTitle: '',
+    downloadSubtitle: '',
     downloadPhonesImage: '/landing/download_phones.png',
-    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.Salbeau',
+    playStoreUrl: '',
     appStoreUrl: '',
-    contactEmail: 'support@salbeau.example',
-    contactPhone: '0891 356 1138',
-    businessAddress: 'Salbeau Beauty Studio, Visakhapatnam',
+    contactEmail: '',
+    contactPhone: '',
+    businessAddress: '',
     whatsappNumber: '',
-    instagramUrl: 'https://www.instagram.com/themakeupstore_vizag/',
-    facebookUrl: 'https://www.facebook.com',
-    youtubeUrl: 'https://www.youtube.com',
+    instagramUrl: '',
+    facebookUrl: '',
+    youtubeUrl: '',
     showServicesSection: true,
     showBrandsSection: true,
     showContactSection: true
@@ -476,7 +476,7 @@ export default function GeneralSettingsPage() {
                   type="text"
                   value={currentData?.storeName || ''}
                   onChange={e => handleChange('storeName', e.target.value)}
-                  placeholder="e.g. Salbeau MakeUpStore"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -487,7 +487,7 @@ export default function GeneralSettingsPage() {
                   type="text"
                   value={currentData?.tagline || ''}
                   onChange={e => handleChange('tagline', e.target.value)}
-                  placeholder="e.g. Luxury Beauty & Professional Cosmetics"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -498,7 +498,7 @@ export default function GeneralSettingsPage() {
                   type="email"
                   value={currentData?.supportEmail || ''}
                   onChange={e => handleChange('supportEmail', e.target.value)}
-                  placeholder="contact@salbeau.com"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -509,7 +509,7 @@ export default function GeneralSettingsPage() {
                   type="text"
                   value={currentData?.supportPhone || ''}
                   onChange={e => handleChange('supportPhone', e.target.value)}
-                  placeholder="Enter store helpline (e.g. +91 80197 94556)"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -520,7 +520,7 @@ export default function GeneralSettingsPage() {
                   rows={2}
                   value={currentData?.headquartersAddress || ''}
                   onChange={e => handleChange('headquartersAddress', e.target.value)}
-                  placeholder="Enter corporate / central store address"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60] resize-none"
                 />
               </div>
@@ -531,7 +531,7 @@ export default function GeneralSettingsPage() {
                   type="text"
                   value={currentData?.gstin || ''}
                   onChange={e => handleChange('gstin', e.target.value.toUpperCase())}
-                  placeholder="Enter GSTIN Number (Optional)"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -542,7 +542,7 @@ export default function GeneralSettingsPage() {
                   type="text"
                   value={currentData?.currency || '₹'}
                   onChange={e => handleChange('currency', e.target.value)}
-                  placeholder="₹"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -1108,7 +1108,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.delivery?.estimatedTimeText || ''}
                     onChange={e => handleNestedChange('delivery', 'estimatedTimeText', e.target.value)}
-                    placeholder="e.g. Same Day / 24-48 Hours"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1120,7 +1120,7 @@ export default function GeneralSettingsPage() {
                     min="0"
                     value={currentData?.delivery?.minOrderAmount ?? 0}
                     onChange={e => handleNestedChange('delivery', 'minOrderAmount', Number(e.target.value))}
-                    placeholder="0 for no minimum"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1171,7 +1171,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.payments?.upiName || ''}
                     onChange={e => handleNestedChange('payments', 'upiName', e.target.value)}
-                    placeholder="e.g. Salbeau MakeUpStore or SALBEAU ENTERPRISES"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-purple-200 text-xs font-bold text-purple-900 outline-none focus:border-purple-600 shadow-2xs"
                   />
                   <span className="text-[10px] text-purple-700 font-medium mt-1 block">
@@ -1185,7 +1185,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.payments?.upiId || ''}
                     onChange={e => handleNestedChange('payments', 'upiId', e.target.value.trim())}
-                    placeholder="Enter store UPI ID (e.g. merchant@upi)"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-purple-200 text-xs font-mono font-bold text-purple-900 outline-none focus:border-purple-600 shadow-2xs"
                   />
                   <span className="text-[10px] text-purple-700 font-medium mt-1 block">
@@ -1309,7 +1309,7 @@ export default function GeneralSettingsPage() {
                   rows={2}
                   value={currentData?.announcement?.message || ''}
                   onChange={e => handleNestedChange('announcement', 'message', e.target.value)}
-                  placeholder="e.g. ✨ Grand Festive Sale! Flat 20% off on all luxury lipstick shades this week."
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60] resize-none"
                 />
               </div>
@@ -1423,7 +1423,7 @@ export default function GeneralSettingsPage() {
                     type="email"
                     value={currentData?.landingPage?.contactEmail ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'contactEmail', e.target.value)}
-                    placeholder="support@salbeau.example"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1433,7 +1433,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.landingPage?.contactPhone ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'contactPhone', e.target.value)}
-                    placeholder="+91 00000 00000"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1443,7 +1443,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.landingPage?.businessAddress ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'businessAddress', e.target.value)}
-                    placeholder="Salbeau Beauty Studio, Visakhapatnam"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1453,7 +1453,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.landingPage?.whatsappNumber ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'whatsappNumber', e.target.value)}
-                    placeholder="e.g. +91 98765 43210"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1481,7 +1481,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.landingPage?.heroImage ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'heroImage', e.target.value)}
-                    placeholder="/landing/hero_showcase.png"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1518,7 +1518,7 @@ export default function GeneralSettingsPage() {
                     type="text"
                     value={currentData?.landingPage?.aboutImage ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'aboutImage', e.target.value)}
-                    placeholder="/landing/about_products.png"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1575,7 +1575,7 @@ export default function GeneralSettingsPage() {
                     type="url"
                     value={currentData?.landingPage?.appStoreUrl ?? ''}
                     onChange={e => handleNestedChange('landingPage', 'appStoreUrl', e.target.value)}
-                    placeholder="Leave blank until published"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                   />
                 </div>

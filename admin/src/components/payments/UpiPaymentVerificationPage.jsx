@@ -68,7 +68,7 @@ export default function UpiPaymentVerificationPage() {
   const allVerificationRecords = useMemo(() => {
     const listMap = new Map();
 
-    // 1. Direct upiVerifications from Supabase
+    // 1. Direct upiVerifications from PostgreSQL
     (upiVerifications || []).forEach(v => {
       listMap.set(v.id || v.order_id, {
         id: v.id || `upi_${v.order_id}`,
@@ -377,7 +377,7 @@ export default function UpiPaymentVerificationPage() {
             type="text"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search by Order ID, Customer, Rider, or UTR..."
+            placeholder=""
             className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#D81B60] focus:bg-white"
           />
         </div>
@@ -689,7 +689,7 @@ export default function UpiPaymentVerificationPage() {
                   type="text"
                   value={actionNotes}
                   onChange={e => setActionNotes(e.target.value)}
-                  placeholder="e.g. Verified via Bank Statement / Razorpay"
+                  placeholder=""
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -778,7 +778,7 @@ export default function UpiPaymentVerificationPage() {
                   rows={3}
                   value={rejectionReason}
                   onChange={e => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Transaction receipt is blurry / Amount does not match bank credits / Invalid UTR reference"
+                  placeholder=""
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -789,7 +789,7 @@ export default function UpiPaymentVerificationPage() {
                   type="text"
                   value={actionNotes}
                   onChange={e => setActionNotes(e.target.value)}
-                  placeholder="Additional audit note"
+                  placeholder=""
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>

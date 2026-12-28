@@ -226,7 +226,7 @@ export default function BarcodeScannerModal({
       return;
     }
 
-    // 2. Validate uniqueness against Supabase & Catalog
+    // 2. Validate uniqueness against PostgreSQL & Catalog
     setIsCheckingDuplicate(true);
     let isDuplicate = false;
     let existingItem = null;

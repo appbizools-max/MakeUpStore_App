@@ -55,21 +55,21 @@ export const isValidImageUri = (uri) => {
   );
 };
 
-// Canonical Supabase Storage beauty category fallbacks
+// Canonical PostgreSQL Storage beauty category fallbacks
 export const DEFAULT_CATEGORY_FALLBACKS = {
-  makeup: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_7.png?v=2',
-  skincare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_8.png?v=2',
-  hairCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_9.png?v=2',
-  hairStylingTools: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_hair_styling.png?v=2',
-  bathBody: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_11.png?v=2',
-  fragrance: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_fragrance.png?v=2',
-  mensGrooming: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_mens_grooming.png?v=2',
-  nailCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_14.png?v=2',
-  salonProducts: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_salon_professional.png?v=2',
-  beautyTools: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_beauty_accessories.png?v=2',
-  personalCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_personal_care.png?v=2',
-  beautyKits: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_18.png?v=2',
-  default: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_7.png?v=2'
+  makeup: '',
+  skincare: '',
+  hairCare: '',
+  hairStylingTools: '',
+  bathBody: '',
+  fragrance: '',
+  mensGrooming: '',
+  nailCare: '',
+  salonProducts: '',
+  beautyTools: '',
+  personalCare: '',
+  beautyKits: '',
+  default: ''
 };
 
 export const getSafeImageUri = (input, fallback = '') => {
@@ -131,7 +131,7 @@ export const getSafeImageUri = (input, fallback = '') => {
       return trimmed;
     }
 
-    // If it's a Supabase storage path (e.g., "products/xyz.jpg" or "categories/abc.png")
+    // If it's a PostgreSQL storage path (e.g., "products/xyz.jpg" or "categories/abc.png")
     if (trimmed.includes('/') && !trimmed.startsWith('file://')) {
       const parts = trimmed.split('/');
       const bucket = parts[0];
@@ -210,7 +210,7 @@ export const getResponsiveImageUri = (input, variant = 'medium', fallback = '') 
 
 /**
  * Optimizes image URLs for display dimensions and active network tier (2G/3G/4G/5G/Wi-Fi)
- * while preserving Supabase /object/public URLs intact.
+ * while preserving PostgreSQL /object/public URLs intact.
  */
 export const getOptimizedImageUri = (input, { variant, width, fallback = '', isBanner = false } = {}) => {
   const profile = getActiveNetworkProfile();

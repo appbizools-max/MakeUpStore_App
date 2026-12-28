@@ -34,7 +34,7 @@ import {
  *    - [✓] Import Select Categories (with parent Main & Subcategory selectors)
  * 4. Missing levels/columns are skipped without blocking the import.
  * 5. Instant preview table showing what will be imported.
- * 6. Direct Supabase database persistence with instant product form reflection.
+ * 6. Direct PostgreSQL database persistence with instant product form reflection.
  */
 export default function CategoryImportModal({
   isOpen,
@@ -789,7 +789,7 @@ export default function CategoryImportModal({
                 <>
                   <Check size={16} />
                   <span>
-                    Import & Save to Supabase ({importPlan?.totalToImport || 0} records)
+                    Import & Save to PostgreSQL ({importPlan?.totalToImport || 0} records)
                   </span>
                 </>
               )}

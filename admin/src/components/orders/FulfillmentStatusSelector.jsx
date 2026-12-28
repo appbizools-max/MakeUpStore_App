@@ -237,7 +237,7 @@ export default function FulfillmentStatusSelector({
       await onUpdateStatus(order.id, targetStatus, finalReason, customItems);
 
       if (onSuccessToast) {
-        onSuccessToast(`Order #${order.id} status updated to "${targetCfg.label}"`);
+        onSuccessToast(`Order #${order.orderNumber || order.order_number || order.id} status updated to "${targetCfg.label}"`);
       }
       setIsOpen(false);
     } catch (err) {
@@ -255,7 +255,7 @@ export default function FulfillmentStatusSelector({
         type="button"
         onClick={() => setIsOpen(true)}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 group ${currentCfg.badgeClass}`}
-        title={`Click to update fulfillment status for Order #${order.id}`}
+        title={`Click to update fulfillment status for Order #${order.orderNumber || order.order_number || order.id}`}
       >
         <span className={`w-2 h-2 rounded-full shrink-0 ${currentCfg.dotColor} group-hover:animate-ping`} />
         <span>{currentCfg.label}</span>
@@ -277,7 +277,7 @@ export default function FulfillmentStatusSelector({
                     Update Fulfillment Status
                   </h3>
                   <span className="font-mono text-xs font-bold text-[#D81B60] bg-white px-2 py-0.5 rounded-md border border-pink-100">
-                    #{order.id}
+                    #{order.orderNumber || order.order_number || order.id}
                   </span>
                 </div>
                 <p className="text-[11px] text-gray-500 font-medium mt-0.5">
@@ -400,7 +400,7 @@ export default function FulfillmentStatusSelector({
                   <span>Special Status Outcomes / Exceptions</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5">
                   {[
                     'partially_delivered',
                     'partially_delivered_rejected',
@@ -417,7 +417,7 @@ export default function FulfillmentStatusSelector({
                         key={stKey}
                         type="button"
                         onClick={() => setTargetStatus(stKey)}
-                        className={`w-full min-w-0 text-left p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-start gap-1.5 ${isSelected
+                        className={`w-full min-w-0 h-auto whitespace-normal text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col items-stretch justify-start gap-1.5 ${isSelected
                           ? 'border-violet-500 bg-violet-50/70 shadow-xs'
                           : isCurrentOrderState
                             ? 'border-[#D81B60]/40 bg-white'
@@ -487,7 +487,7 @@ export default function FulfillmentStatusSelector({
 
                       {selectedRejectionReason === 'Other' && (
                         <textarea
-                          placeholder="Enter specific rejection reason for customer..."
+                          placeholder=""
                           value={customRejectionText}
                           onChange={(e) => setCustomRejectionText(e.target.value)}
                           rows={2}

@@ -166,7 +166,7 @@ export default function SalesReportsView({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search Order ID, Customer, Phone, Product, SKU, Barcode..."
+            placeholder=""
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none"

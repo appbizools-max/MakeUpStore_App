@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { apiRequest, IS_POSTGRES_API_MODE } from '../config/api.js';
 
 // In-memory debounce cache to prevent duplicate logs within a short session window
 const recentSearchLogTimes = new Map();
@@ -58,7 +59,73 @@ export async function trackCustomerSearch({
         }))
       : [];
 
-    // 1. Try dedicated Supabase table `customer_search_requests`
+    // 1. PostgreSQL API mode (writes directly to /api/pg/customer_search_requests)
+    if (IS_POSTGRES_API_MODE) {
+      try {
+        const existingRes = await apiRequest('/api/pg/customer_search_requests', {
+          method: 'POST',
+          body: {
+            op: 'select',
+            columns: '*',
+            filters: [{ type: 'eq', col: 'normalized_query', val: normQuery }],
+            limitVal: 1
+          }
+        });
+        const existing = Array.isArray(existingRes?.data) ? existingRes.data : [];
+        if (existing.length > 0) {
+          const rec = existing[0];
+          const updatedRes = await apiRequest('/api/pg/customer_search_requests', {
+            method: 'POST',
+            body: {
+              op: 'update',
+              filters: [{ type: 'eq', col: 'id', val: rec.id }],
+              payload: {
+                search_count: (Number(rec.search_count) || 1) + 1,
+                latest_searched_at: nowIso,
+                is_found: Boolean(isFound),
+                matched_count: matchedCount,
+                matched_products: matchedSummaries.length > 0 ? matchedSummaries : (rec.matched_products || []),
+                barcode: barcode || rec.barcode || '',
+                user_id: user?.id || rec.user_id || '',
+                user_name: user?.name || user?.fullName || rec.user_name || 'Guest User',
+                user_phone: user?.phone || rec.user_phone || '',
+                user_role: user?.role || rec.user_role || 'Customer'
+              }
+            }
+          });
+          return updatedRes?.data?.[0] || rec;
+        } else {
+          const newId = `sr_${now}_${Math.random().toString(36).substring(2, 7)}`;
+          const newRecord = {
+            id: newId,
+            query: trimmed,
+            normalized_query: normQuery,
+            barcode: barcode || '',
+            is_found: Boolean(isFound),
+            matched_count: matchedCount,
+            matched_products: matchedSummaries,
+            search_count: 1,
+            status: isFound ? 'resolved' : 'pending',
+            created_at: nowIso,
+            latest_searched_at: nowIso,
+            user_id: user?.id || '',
+            user_name: user?.name || user?.fullName || 'Guest User',
+            user_phone: user?.phone || '',
+            user_role: user?.role || 'Customer'
+          };
+          const insertedRes = await apiRequest('/api/pg/customer_search_requests', {
+            method: 'POST',
+            body: { op: 'insert', payload: newRecord }
+          });
+          return insertedRes?.data?.[0] || newRecord;
+        }
+      } catch (pgErr) {
+        console.warn('trackCustomerSearch PG error:', pgErr?.message || pgErr);
+        return null;
+      }
+    }
+
+    // 2. Legacy Supabase table fallback `customer_search_requests`
     try {
       const { data: existing, error: selectErr } = await supabase
         .from('customer_search_requests')
@@ -120,7 +187,7 @@ export async function trackCustomerSearch({
       // Table fallback
     }
 
-    // 2. Real Supabase Fallback via `brands` table ('salbeau_customer_search_requests')
+    // 2. Real PostgreSQL Fallback via `brands` table ('salbeau_customer_search_requests')
     const { data: brandRows, error: brandFetchErr } = await supabase
       .from('brands')
       .select('id, logo')
@@ -211,7 +278,7 @@ export async function recordSearchNotFound(rawQuery, user = null) {
 }
 
 /**
- * Fetches all customer search requests and activity from Supabase
+ * Fetches all customer search requests and activity from PostgreSQL
  */
 export async function fetchCustomerSearchRequests() {
   try {
@@ -225,7 +292,7 @@ export async function fetchCustomerSearchRequests() {
       return tableData;
     }
 
-    // 2. Fallback to Supabase brands table storage
+    // 2. Fallback to PostgreSQL brands table storage
     const { data: brandRows, error: brandErr } = await supabase
       .from('brands')
       .select('id, logo')

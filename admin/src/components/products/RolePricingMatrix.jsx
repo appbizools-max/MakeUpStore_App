@@ -223,7 +223,7 @@ export default function RolePricingMatrix({
               type="number"
               min="0"
               required
-              placeholder="e.g. 1000"
+              placeholder=""
               value={basePrice !== undefined && basePrice !== null ? basePrice : ''}
               onChange={handleBaseChange}
               className="w-full pl-7 pr-3 py-2 rounded-xl border border-pink-300 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-black text-gray-900 text-xs shadow-2xs text-center"

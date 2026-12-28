@@ -51,7 +51,7 @@ export const getISTDateParts = (dateInput = new Date()) => {
 
 /**
  * Generates an Order ID in exact DDMMYYYY-CC-OOOOO format.
- * Checks both local orders and Supabase database to ensure global uniqueness and accurate sequence.
+ * Checks both local orders and PostgreSQL database to ensure global uniqueness and accurate sequence.
  */
 export const generateSalbeauOrderId = async ({
   customerPhone,
@@ -78,7 +78,7 @@ export const generateSalbeauOrderId = async ({
         lifetimeCount = Math.max(lifetimeCount, dbCount);
       }
     } catch (e) {
-      console.warn('Could not query customer lifetime orders from Supabase:', e);
+      console.warn('Could not query customer lifetime orders from PostgreSQL:', e);
     }
   }
 
@@ -95,7 +95,7 @@ export const generateSalbeauOrderId = async ({
   // 2. Calculate Global Sequence for that day (OOOOO)
   let maxDaySeq = 0;
 
-  // Check Supabase for orders matching today's DDMMYYYY prefix
+  // Check PostgreSQL for orders matching today's DDMMYYYY prefix
   if (supabaseClient) {
     try {
       const { data, error } = await supabaseClient
@@ -117,7 +117,7 @@ export const generateSalbeauOrderId = async ({
         }
       }
     } catch (e) {
-      console.warn('Could not query daily order sequence from Supabase:', e);
+      console.warn('Could not query daily order sequence from PostgreSQL:', e);
     }
   }
 

@@ -143,7 +143,7 @@ export default function InPanelImageBrowserDrawer({
     }
   };
 
-  // Add an image: downloads, optimizes to HD WebP, uploads to Supabase Storage 'products' bucket
+  // Add an image: downloads, optimizes to HD WebP, uploads to PostgreSQL Storage 'products' bucket
   const handleAddImage = async (imageUrl, title = '') => {
     if (!row?._id || !imageUrl) return;
 
@@ -156,7 +156,7 @@ export default function InPanelImageBrowserDrawer({
       setIsProcessingUrl(true);
       let finalUrl = imageUrl;
 
-      // 1. Try uploading to configured Supabase Storage bucket ('products')
+      // 1. Try uploading to configured PostgreSQL Storage bucket ('products')
       try {
         if (onUploadProductImage) {
           const blob = await fetchImageUrlAsBlob(imageUrl);
@@ -165,7 +165,7 @@ export default function InPanelImageBrowserDrawer({
             if (uploaded) finalUrl = uploaded;
           }
         } else {
-          // Use enterprise imageStorageService with downloadRemote to persist in Supabase bucket
+          // Use enterprise imageStorageService with downloadRemote to persist in PostgreSQL bucket
           const uploadRes = await uploadOptimizedImage(imageUrl, 'PRODUCT', {
             downloadRemote: true,
             folder: 'products',
@@ -542,7 +542,7 @@ export default function InPanelImageBrowserDrawer({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search cosmetics, brand, packshot, or shade..."
+                      placeholder=""
                       className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:bg-white focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] outline-none transition-all"
                     />
                   </div>
@@ -586,7 +586,7 @@ export default function InPanelImageBrowserDrawer({
                     </span>
                   </div>
                   <span className="text-[10px] text-indigo-600 font-medium">
-                    Uploads directly to Supabase storage bucket: <code className="font-mono font-bold">products</code>
+                    Uploads directly to PostgreSQL storage bucket: <code className="font-mono font-bold">products</code>
                   </span>
                 </div>
               )}
@@ -733,7 +733,7 @@ export default function InPanelImageBrowserDrawer({
                           setUrlPreview(null);
                         }
                       }}
-                      placeholder="https://images.example.com/product-packshot.jpg"
+                      placeholder=""
                       className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:bg-white focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] outline-none"
                     />
                     <button

@@ -737,7 +737,7 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by Name, Phone, Business Name, or City..."
+              placeholder=""
               className="w-full pl-10 pr-9 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-hidden focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] transition-all"
             />
             {searchTerm && (
@@ -1990,7 +1990,7 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                 type="text"
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
-                placeholder="e.g. Verified trade license via phone with owner on 7th Oct"
+                placeholder=""
                 className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-hidden focus:border-[#D81B60]"
               />
             </div>
@@ -2142,7 +2142,7 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                   type="text"
                   value={specSearchQuery}
                   onChange={(e) => setSpecSearchQuery(e.target.value)}
-                  placeholder="Filter specializations..."
+                  placeholder=""
                   className="w-full pl-8 pr-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:outline-hidden focus:border-[#D81B60]"
                 />
               </div>
@@ -2366,7 +2366,7 @@ export default function B2BVerificationPage({ initialSubTab = 'all', rolePreset 
                   type="text"
                   value={newSpecName}
                   onChange={(e) => setNewSpecName(e.target.value)}
-                  placeholder="e.g. Bridal HD Airbrush, Korean Glass Skin..."
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-900 focus:outline-hidden focus:border-[#D81B60]"
                 />
                 <p className="text-[11px] text-gray-400 mt-1">

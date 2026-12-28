@@ -94,7 +94,7 @@ const setCachedData = (key, val) => {
   } catch (e) { }
 };
 
-const AdminContext = createContext();
+const AdminContext = globalThis.__SALBEAU_ADMIN_CONTEXT__ || (globalThis.__SALBEAU_ADMIN_CONTEXT__ = createContext({}));
 
 const initialCancelFeeSettings = {
   feeAmount: 250,
@@ -201,14 +201,18 @@ const mapOrderFromDb = (o) => {
 
   return {
     id: o.id,
-    userName: o.user_name || o.userName,
-    phone: o.phone,
+    orderNumber: o.order_number || o.orderNumber || o.id,
+    userName: o.customer_name || o.user_name || o.userName,
+    phone: o.customer_phone || o.phone,
     avatar: o.avatar,
     itemDescription: o.item_description || o.itemDescription,
     userRole: o.user_role || o.userRole,
     branch: o.branch,
     deliveryType: o.delivery_type || o.deliveryType,
     deliveryAddress: o.delivery_address || o.deliveryAddress,
+    shippingAddress: o.shipping_address || o.shippingAddress || null,
+    subtotal: Number(o.subtotal || 0),
+    deliveryFee: Number(o.delivery_fee || o.deliveryFee || 0),
     totalAmount: Number(o.total_amount || o.totalAmount || 0),
     status: computedStatus,
     internalStatus: paymentStatus,
@@ -220,8 +224,8 @@ const mapOrderFromDb = (o) => {
     verificationStatus,
     verification_status: verificationStatus,
     rejectionReason: o.rejection_reason || o.rejectionReason || '',
-    placedAt: o.placed_at || o.placedAt || o.date,
-    date: o.date || o.placed_at,
+    placedAt: o.placed_at || o.placedAt || o.created_at || o.date,
+    date: o.created_at || o.date || o.placed_at,
     deliveryInstructions: o.delivery_instructions || o.deliveryInstructions || '',
     items: itemsWithStatus,
     statusHistory: parsedHistory,
@@ -797,19 +801,19 @@ export const mapLogFromDb = (log) => {
 
 
 export const DEFAULT_GENERAL_SETTINGS = {
-  storeName: 'Salbeau MakeUpStore',
-  tagline: 'Luxury Beauty & Salon Cosmetics Store',
-  supportEmail: 'contact@salbeau.com',
+  storeName: '',
+  tagline: '',
+  supportEmail: '',
   supportPhone: '',
-  headquartersAddress: 'The Makeup Store, Vishakapatnam',
+  headquartersAddress: '',
   gstin: '',
   currency: '₹',
   identity: {
-    storeName: 'Salbeau MakeUpStore',
-    tagline: 'Luxury Beauty & Salon Cosmetics Store',
-    contactEmail: 'contact@salbeau.com',
+    storeName: '',
+    tagline: '',
+    contactEmail: '',
     supportPhone: '',
-    hqAddress: 'The Makeup Store, Vishakapatnam',
+    hqAddress: '',
     gstin: '',
     currencyCode: 'INR',
     currencySymbol: '₹'
@@ -893,9 +897,9 @@ export const DEFAULT_GENERAL_SETTINGS = {
 };
 
 export const AdminProvider = ({ children }) => {
-  const [brands, setBrands] = useState(() => getCachedData('salbeau_admin_cache_brands', INITIAL_SEED_BRANDS));
-  const [products, setProducts] = useState(() => getCachedData('salbeau_admin_cache_products', INITIAL_SEED_PRODUCTS));
-  const [categories, setCategories] = useState(() => getCachedData('salbeau_admin_cache_categories', INITIAL_SEED_CATEGORIES));
+  const [brands, setBrands] = useState(() => getCachedData('salbeau_admin_cache_brands', []));
+  const [products, setProducts] = useState(() => getCachedData('salbeau_admin_cache_products', []));
+  const [categories, setCategories] = useState(() => getCachedData('salbeau_admin_cache_categories', []));
   const [subcategories, setSubcategories] = useState(() => getCachedData('salbeau_admin_cache_subcategories', []));
   const [orders, setOrders] = useState(() => getCachedData('salbeau_admin_cache_orders', []));
   const [users, setUsers] = useState(() => getCachedData('salbeau_admin_cache_users', []));
@@ -955,7 +959,7 @@ export const AdminProvider = ({ children }) => {
   const [branches, setBranches] = useState(() => getCachedData('salbeau_admin_cache_branches', []));
   // UPI Payment Verifications
   const [upiVerifications, setUpiVerifications] = useState(() => getCachedData('salbeau_admin_cache_upi_verifications', []));
-  const [employees, setEmployees] = useState(() => getCachedData('salbeau_admin_cache_employees', INITIAL_SEED_EMPLOYEES));
+  const [employees, setEmployees] = useState(() => getCachedData('salbeau_admin_cache_employees', []));
   const [employeeActivityLogs, setEmployeeActivityLogs] = useState([]);
   const [employeeOperations, setEmployeeOperations] = useState([]);
   const [currentAuthUser, setCurrentAuthUser] = useState(() => {
@@ -970,10 +974,7 @@ export const AdminProvider = ({ children }) => {
     } catch (e) { }
     return null;
   });
-  const [isLoading, setIsLoading] = useState(() => {
-    const cached = getCachedData('salbeau_admin_cache_products', null);
-    return !cached || (Array.isArray(cached) && cached.length === 0);
-  });
+  const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [recycleBinEntries, setRecycleBinEntries] = useState([]);
   const [recycleBinLoading, setRecycleBinLoading] = useState(false);
@@ -996,7 +997,7 @@ export const AdminProvider = ({ children }) => {
     } catch (_) { }
   }, []);
 
-  // Track whether products have been synced from Supabase in this session
+  // Track whether products have been synced from PostgreSQL in this session
   const hasSyncedProductsRef = React.useRef(false);
 
   // Keep products state continuously synchronized to persistent storage cache (including empty [] after deleting all)
@@ -1006,7 +1007,7 @@ export const AdminProvider = ({ children }) => {
     }
   }, [products]);
 
-  // Fetch initial data and subscribe to real-time updates via Supabase
+  // Fetch initial data and subscribe to real-time updates via PostgreSQL
   const inFlightAdminFetchRef = useRef(null);
   const fetchData = async () => {
     if (inFlightAdminFetchRef.current) {
@@ -1056,7 +1057,7 @@ export const AdminProvider = ({ children }) => {
         branchesBackupRes,
         upiRes
       ] = await Promise.all([
-        safeDbFetch(adminClient.from('orders').select('*').order('date', { ascending: false }).limit(300)),
+        safeDbFetch(adminClient.from('orders').select('*').order('created_at', { ascending: false }).limit(300)),
         safeDbFetch(adminClient.from('users').select('*').limit(500)),
         safeDbFetch(adminClient.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%')),
         safeDbFetch(adminClient.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%')),
@@ -1079,7 +1080,7 @@ export const AdminProvider = ({ children }) => {
         if (missingItemOrderIds.length > 0) {
           try {
             const histRes = await safeDbFetch(
-              adminClient.from('order_items_history').select('*').in('order_id', missingItemOrderIds)
+              adminClient.from('order_items').select('*').in('order_id', missingItemOrderIds)
             );
             if (histRes?.data && Array.isArray(histRes.data) && histRes.data.length > 0) {
               const byOrder = new Map();
@@ -1087,13 +1088,22 @@ export const AdminProvider = ({ children }) => {
                 if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
                 byOrder.get(row.order_id).push({
                   productId: row.product_id,
+                  product: {
+                    id: row.product_id,
+                    name: row.product_name || 'Cosmetic Item',
+                    brandName: row.brand_name || '',
+                    image: row.product_image || '',
+                    sku: row.sku || ''
+                  },
                   name: row.product_name || 'Cosmetic Item',
                   brandName: row.brand_name || '',
+                  image: row.product_image || '',
                   shadeName: row.shade_name || '',
                   shade: row.shade_name ? { name: row.shade_name } : null,
                   sku: row.sku || '',
                   quantity: Number(row.quantity || 1),
                   unitPrice: Number(row.unit_price || 0),
+                  lineTotal: Number(row.line_total || 0),
                   status: 'placed'
                 });
               });
@@ -1300,7 +1310,7 @@ export const AdminProvider = ({ children }) => {
       }
 
 
-      // Process General Store Settings from Supabase
+      // Process General Store Settings from PostgreSQL
       try {
         const settingsRes = await safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_store_settings').limit(1));
         if (settingsRes?.data?.[0]?.logo) {
@@ -1351,7 +1361,7 @@ export const AdminProvider = ({ children }) => {
         console.warn('General settings fetch note:', err);
       }
 
-      // Process Branches from parallel Supabase & Cloud Backup fetch (no duplicate queries)
+      // Process Branches from parallel PostgreSQL & Cloud Backup fetch (no duplicate queries)
       try {
         let loadedBranches = [];
         if (branchesRes && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
@@ -1404,7 +1414,7 @@ export const AdminProvider = ({ children }) => {
           } catch (e) { }
         }
 
-        // 3. Incorporate live Supabase employees table (highest priority)
+        // 3. Incorporate live PostgreSQL employees table (highest priority)
         if (Array.isArray(empRes.data) && empRes.data.length > 0) {
           empRes.data.forEach(e => {
             const mapped = mapEmployeeFromDb(e);
@@ -1441,16 +1451,16 @@ export const AdminProvider = ({ children }) => {
         console.warn('B2B Verifications fetch note:', b2bFetchErr);
       }
     } catch (err) {
-      console.warn('Supabase initial fetch note (operating with offline resilient cache):', err);
+      console.warn('PostgreSQL initial fetch note (operating with offline resilient cache):', err);
       setFetchError(null);
       // Ensure state is populated with offline seed cache (preserving user-created products)
-      setBrands(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_brands', INITIAL_SEED_BRANDS));
-      setCategories(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_categories', INITIAL_SEED_CATEGORIES));
-      setProducts(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_products', INITIAL_SEED_PRODUCTS));
+      setBrands(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_brands', []));
+      setCategories(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_categories', []));
+      setProducts(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_products', []));
       setOrders(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_orders', []));
       setUsers(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_users', []));
       setB2BVerifications(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_b2b', []));
-      setEmployees(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_employees', INITIAL_SEED_EMPLOYEES));
+      setEmployees(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_employees', []));
     } finally {
       setIsLoading(false);
     }
@@ -1464,7 +1474,7 @@ export const AdminProvider = ({ children }) => {
   useEffect(() => {
     fetchData();
 
-    // Subscribe to Supabase Realtime Channels
+    // Subscribe to PostgreSQL Realtime Channels
     // Channel 1: Core operational tables (always present in database)
     const coreChannel = supabase
       .channel('admin-core-realtime')
@@ -1665,7 +1675,7 @@ export const AdminProvider = ({ children }) => {
         } catch (e) { }
       })
       .subscribe((status, err) => {
-        if (err && status !== 'CHANNEL_ERROR') console.warn('Supabase core realtime channel status:', status, err);
+        if (err && status !== 'CHANNEL_ERROR') console.warn('PostgreSQL core realtime channel status:', status, err);
       });
 
     // Channel 2: Extended tables (categories & abandoned carts)
@@ -1706,7 +1716,7 @@ export const AdminProvider = ({ children }) => {
         }
       })
       .subscribe((status, err) => {
-        if (err && status !== 'CHANNEL_ERROR') console.warn('Supabase extended realtime channel status:', status, err);
+        if (err && status !== 'CHANNEL_ERROR') console.warn('PostgreSQL extended realtime channel status:', status, err);
       });
 
     // Channel 3: Employees, Permissions & Activity Logs Realtime
@@ -1760,7 +1770,7 @@ export const AdminProvider = ({ children }) => {
         }
       })
       .subscribe((status, err) => {
-        if (err && status !== 'CHANNEL_ERROR') console.warn('Supabase employee realtime channel status:', status, err);
+        if (err && status !== 'CHANNEL_ERROR') console.warn('PostgreSQL employee realtime channel status:', status, err);
       });
 
     return () => {
@@ -1780,7 +1790,7 @@ export const AdminProvider = ({ children }) => {
         enabled: newStatus
       }).eq('id', brandId);
     } catch (e) {
-      console.warn('Error toggling brand in Supabase:', e);
+      console.warn('Error toggling brand in PostgreSQL:', e);
     }
   };
 
@@ -1822,6 +1832,7 @@ export const AdminProvider = ({ children }) => {
       const updatedFields = {
         category: (newBrand.categories && newBrand.categories.length > 0) ? newBrand.categories[0] : (newBrand.category || brandRes.brand.category || ''),
         categories: (newBrand.categories && newBrand.categories.length > 0) ? newBrand.categories : (brandRes.brand.categories || []),
+        subcategories: (newBrand.subcategories && newBrand.subcategories.length > 0) ? newBrand.subcategories : (brandRes.brand.subcategories || []),
         logo: finalLogo || brandRes.brand.logo || '',
         enabled: newBrand.enabled !== undefined ? newBrand.enabled : brandRes.brand.enabled,
         description: newBrand.description !== undefined ? newBrand.description : brandRes.brand.description,
@@ -1910,6 +1921,9 @@ export const AdminProvider = ({ children }) => {
         const categoriesList = updatedFields.categories !== undefined
           ? (Array.isArray(updatedFields.categories) ? updatedFields.categories : [updatedFields.categories])
           : b.categories;
+        const subcategoriesList = updatedFields.subcategories !== undefined
+          ? (Array.isArray(updatedFields.subcategories) ? updatedFields.subcategories : [updatedFields.subcategories])
+          : (b.subcategories || []);
 
         updatedBrandObj = {
           ...b,
@@ -1918,6 +1932,7 @@ export const AdminProvider = ({ children }) => {
           brandNumber: preservedBrandNumber,
           brand_number: preservedBrandNumber,
           categories: categoriesList,
+          subcategories: subcategoriesList,
           category: (categoriesList && categoriesList.length > 0) ? categoriesList[0] : (updatedFields.category !== undefined ? updatedFields.category : (b.category || '')),
           ...(isEnabled !== undefined ? { enabled: isEnabled } : {})
         };
@@ -1933,6 +1948,8 @@ export const AdminProvider = ({ children }) => {
       if (isEnabled !== undefined) payload.enabled = isEnabled;
       if (updatedBrandObj?.sortOrder !== undefined) payload.sort_order = updatedBrandObj.sortOrder;
       if (updatedBrandObj?.category !== undefined) payload.category = updatedBrandObj.category;
+      if (updatedBrandObj?.categories !== undefined) payload.categories = updatedBrandObj.categories;
+      if (updatedBrandObj?.subcategories !== undefined) payload.subcategories = updatedBrandObj.subcategories;
 
       await supabase.from('brands').update(payload).eq('id', brandId);
 
@@ -1947,6 +1964,7 @@ export const AdminProvider = ({ children }) => {
           currentMeta[brandId] = {
             brandNumber: updatedBrandObj.brandNumber,
             categories: updatedBrandObj.categories,
+            subcategories: updatedBrandObj.subcategories || [],
             description: updatedBrandObj.description,
             internalNotes: updatedBrandObj.internalNotes,
             sortOrder: updatedBrandObj.sortOrder
@@ -1985,10 +2003,10 @@ export const AdminProvider = ({ children }) => {
           }
         }
       } catch (mErr) {
-        console.warn('Error updating brand metadata in Supabase:', mErr);
+        console.warn('Error updating brand metadata in PostgreSQL:', mErr);
       }
     } catch (e) {
-      console.warn('Error updating brand in Supabase:', e);
+      console.warn('Error updating brand in PostgreSQL:', e);
     }
 
     return updatedBrandObj;
@@ -2148,6 +2166,7 @@ export const AdminProvider = ({ children }) => {
             id: existing.id,
             name: row.brandName,
             categories: row.categories && row.categories.length > 0 ? row.categories : existing.categories,
+            subcategories: row.subcategories && row.subcategories.length > 0 ? row.subcategories : (existing.subcategories || []),
             logo: row.logoUrl || existing.logo,
             enabled: row.enabled,
             description: row.description || existing.description,
@@ -2177,6 +2196,7 @@ export const AdminProvider = ({ children }) => {
           brandNumber,
           brand_number: brandNumber,
           categories: row.categories || [],
+          subcategories: row.subcategories || [],
           category: (row.categories && row.categories.length > 0) ? row.categories[0] : '',
           logo: finalImportLogo,
           enabled: row.enabled,
@@ -2215,13 +2235,15 @@ export const AdminProvider = ({ children }) => {
           id: b.id,
           name: b.name,
           category: (b.categories && b.categories[0]) || b.category || null,
+          categories: b.categories || [],
+          subcategories: b.subcategories || [],
           sort_order: parseBrandNumberSeq(b.brandNumber) || 0,
           enabled: b.enabled !== false,
           logo: b.logo || ''
         }));
         const { error: insErr } = await db.from('brands').upsert(insertPayloads, { onConflict: 'id' });
         if (insErr) {
-          console.error('Supabase bulk brand upsert error:', insErr);
+          console.warn('PostgreSQL bulk brand upsert error:', insErr?.message || insErr);
           throw new Error(`Failed to save brands to database: ${insErr.message || insErr.details || 'Database error'}`);
         }
 
@@ -2234,6 +2256,7 @@ export const AdminProvider = ({ children }) => {
           currentMeta[b.id] = {
             brandNumber: b.brandNumber,
             categories: b.categories,
+            subcategories: b.subcategories || [],
             description: b.description,
             internalNotes: b.internalNotes,
             sortOrder: parseBrandNumberSeq(b.brandNumber) || 0
@@ -2297,7 +2320,7 @@ export const AdminProvider = ({ children }) => {
           }
         }
       } catch (e) {
-        console.warn('Error bulk inserting brands to Supabase:', e);
+        console.warn('Error bulk inserting brands to PostgreSQL:', e);
         throw e;
       }
     }
@@ -2376,7 +2399,7 @@ export const AdminProvider = ({ children }) => {
       setCachedBarcodeLookup(cacheKey, notFoundResult);
       return notFoundResult;
     } catch (err) {
-      console.warn('Error validating barcode in Supabase:', err);
+      console.warn('Error validating barcode in PostgreSQL:', err);
       const localMatch = products.find(p =>
         (excludeProductId ? p.id !== excludeProductId : true) &&
         ((p.barcode && p.barcode.trim().toLowerCase() === cleanBarcode.toLowerCase()) ||
@@ -2387,11 +2410,11 @@ export const AdminProvider = ({ children }) => {
   };
 
   /**
-   * searchProductByBarcode — optimized live Supabase lookup with instant in-memory cache.
+   * searchProductByBarcode — optimized live PostgreSQL lookup with instant in-memory cache.
    * Checks:
    *   1. In-memory LRU cache (0ms)
    *   2. Local products state (parent + variant barcodes) (<1ms)
-   *   3. Indexed products.barcode column query in Supabase
+   *   3. Indexed products.barcode column query in PostgreSQL
    *
    * Returns:
    *   { exists: boolean, product: FullProductObj|null, matchType: 'parent'|'variant',
@@ -2446,7 +2469,7 @@ export const AdminProvider = ({ children }) => {
         return res;
       }
 
-      // 3. Check parent barcode column in Supabase (indexed lookup with limit 1)
+      // 3. Check parent barcode column in PostgreSQL (indexed lookup with limit 1)
       const { data: parentMatches, error: pErr } = await supabase
         .from('products')
         .select('*')
@@ -2527,7 +2550,7 @@ export const AdminProvider = ({ children }) => {
   };
 
   // Centralized helper to guarantee product images and variant shade images are HD compressed
-  // before hitting the PostgreSQL database (saving database memory and Supabase quota)
+  // before hitting the PostgreSQL database (saving database memory and PostgreSQL quota)
   const optimizeProductImageSet = async (primaryImage, imagesList, shadesList, prefix = 'prod') => {
     let finalPrimary = primaryImage || '';
     let finalImages = Array.isArray(imagesList) ? [...imagesList] : [];
@@ -2760,12 +2783,12 @@ export const AdminProvider = ({ children }) => {
       };
       const writeRes = await safeProductDbWrite('insert', fullInsertPayload);
       if (!writeRes.success && !writeRes.duplicate) {
-        console.warn('Note on Supabase product insert:', writeRes.error);
+        console.warn('Note on PostgreSQL product insert:', writeRes.error);
       }
 
       // ── Background rich-data auto-generation ──────────────────────────────
       // Fire-and-forget: generate keywords, aliases, keyPoints, benefits,
-      // highlights, SEO fields and upsert them back to Supabase.
+      // highlights, SEO fields and upsert them back to PostgreSQL.
       // Does NOT block the UI — runs after the page has already navigated away.
       setTimeout(async () => {
         try {
@@ -2780,7 +2803,7 @@ export const AdminProvider = ({ children }) => {
             meta_description: patch.metaDescription || undefined,
             url_slug: patch.urlSlug || undefined,
           };
-          // Remove undefined keys so Supabase doesn't complain
+          // Remove undefined keys so PostgreSQL doesn't complain
           Object.keys(richPayload).forEach(k => richPayload[k] === undefined && delete richPayload[k]);
           await supabase.from('products').update(richPayload).eq('id', productId);
           // Reflect in local state so the details panel shows it immediately
@@ -2805,7 +2828,7 @@ export const AdminProvider = ({ children }) => {
 
       return { success: true, product: productObj };
     } catch (e) {
-      console.warn('Error adding product to Supabase:', e);
+      console.warn('Error adding product to PostgreSQL:', e);
       throw e;
     }
   };
@@ -2902,7 +2925,7 @@ export const AdminProvider = ({ children }) => {
       return merged;
     });
 
-    // 2. Refresh from Supabase and merge seamlessly
+    // 2. Refresh from PostgreSQL and merge seamlessly
     try {
       const { data: freshProducts } = await supabase
         .from("products")
@@ -2927,7 +2950,7 @@ export const AdminProvider = ({ children }) => {
         });
       }
     } catch (err) {
-      console.warn("Could not refresh products after bulk save from Supabase:", err);
+      console.warn("Could not refresh products after bulk save from PostgreSQL:", err);
     }
     return {
       ...res,
@@ -3213,7 +3236,7 @@ export const AdminProvider = ({ children }) => {
         }).eq('id', orderId);
       }
 
-      // Dispatch In-App Supabase Realtime + FCM Push Notification
+      // Dispatch In-App PostgreSQL Realtime + FCM Push Notification
       try {
         await dispatchOrderNotification({
           eventType: computedOverall,
@@ -3245,7 +3268,7 @@ export const AdminProvider = ({ children }) => {
         console.warn('order_status_history insert non-fatal notice:', histErr);
       }
     } catch (e) {
-      console.warn('Error updating order status in Supabase:', e);
+      console.warn('Error updating order status in PostgreSQL:', e);
       throw e;
     }
   };
@@ -3308,7 +3331,7 @@ export const AdminProvider = ({ children }) => {
         });
       } catch (histErr) { }
     } catch (e) {
-      console.warn('Error updating item status in Supabase:', e);
+      console.warn('Error updating item status in PostgreSQL:', e);
     }
   };
 
@@ -3364,7 +3387,7 @@ export const AdminProvider = ({ children }) => {
         }).eq('id', orderId);
       }
     } catch (err) {
-      console.warn('Error updating payment method in Supabase:', err);
+      console.warn('Error updating payment method in PostgreSQL:', err);
     }
   };
 
@@ -3518,7 +3541,7 @@ export const AdminProvider = ({ children }) => {
         }
       }
     } catch (err) {
-      console.warn('Error updating order payment status in Supabase:', err);
+      console.warn('Error updating order payment status in PostgreSQL:', err);
     }
   };
 
@@ -3986,7 +4009,7 @@ export const AdminProvider = ({ children }) => {
         await supabase.from('products').update(fallbackPayload).eq('id', productId);
       }
     } catch (e) {
-      console.warn('Error updating product role prices in Supabase:', e);
+      console.warn('Error updating product role prices in PostgreSQL:', e);
     }
   };
 
@@ -4383,7 +4406,7 @@ export const AdminProvider = ({ children }) => {
 
       const writeRes = await safeProductDbWrite('update', { ...payload, id: productId }, 'id');
       if (!writeRes.success) {
-        console.warn('Note on Supabase product update:', writeRes.error);
+        console.warn('Note on PostgreSQL product update:', writeRes.error);
       }
 
       // ── Background rich-data regeneration on update ───────────────────────
@@ -4446,7 +4469,7 @@ export const AdminProvider = ({ children }) => {
 
       return { success: true };
     } catch (e) {
-      console.warn('Error updating product in Supabase:', e);
+      console.warn('Error updating product in PostgreSQL:', e);
       throw e;
     }
   };
@@ -4458,10 +4481,10 @@ export const AdminProvider = ({ children }) => {
       const { error } = await supabase.from('products').update({ shades }).eq('id', productId);
       if (error) {
         // If shades column doesn't exist yet, log but don't crash
-        console.warn('Could not update shades in Supabase (column may not exist yet):', error.message);
+        console.warn('Could not update shades in PostgreSQL (column may not exist yet):', error.message);
       }
     } catch (e) {
-      console.warn('Error updating product shades in Supabase:', e);
+      console.warn('Error updating product shades in PostgreSQL:', e);
     }
   };
 
@@ -4472,17 +4495,17 @@ export const AdminProvider = ({ children }) => {
     try {
       const { error } = await supabase.from('products').update({ quantity_tiers: normalized }).eq('id', productId);
       if (error) {
-        console.warn('Could not update quantity_tiers in Supabase (column may not exist yet):', error.message);
+        console.warn('Could not update quantity_tiers in PostgreSQL (column may not exist yet):', error.message);
       }
     } catch (e) {
-      console.warn('Error updating product quantity tiers in Supabase:', e);
+      console.warn('Error updating product quantity tiers in PostgreSQL:', e);
     }
   };
 
   const deleteProductImageFromStorage = async (imageUrl) => {
     if (!imageUrl || typeof imageUrl !== 'string') return;
     try {
-      // Check if image URL belongs to Supabase Storage
+      // Check if image URL belongs to PostgreSQL Storage
       if (imageUrl.includes('/storage/v1/object/public/')) {
         const parts = imageUrl.split('/storage/v1/object/public/')[1];
         if (parts) {
@@ -4668,7 +4691,7 @@ export const AdminProvider = ({ children }) => {
     try {
       await supabase.from('users').update({ verification_status: newStatus, b2b_verified: isApproved }).eq('id', userId);
     } catch (e) {
-      console.warn('Error toggling user verification in Supabase:', e);
+      console.warn('Error toggling user verification in PostgreSQL:', e);
     }
   };
 
@@ -4858,10 +4881,10 @@ export const AdminProvider = ({ children }) => {
         sort_order: cat.sort_order,
         enabled: cat.enabled !== false
       })));
-      if (error) console.warn('Supabase categories order upsert error:', error);
+      if (error) console.warn('PostgreSQL categories order upsert error:', error);
       return { success: true };
     } catch (e) {
-      console.warn('Error updating categories order in Supabase:', e);
+      console.warn('Error updating categories order in PostgreSQL:', e);
       throw e;
     }
   };
@@ -4889,7 +4912,7 @@ export const AdminProvider = ({ children }) => {
         enabled: newEnabled
       }).catch(() => { });
     } catch (e) {
-      console.warn('Error toggling category status in Supabase:', e);
+      console.warn('Error toggling category status in PostgreSQL:', e);
     }
   };
 
@@ -4930,10 +4953,10 @@ export const AdminProvider = ({ children }) => {
         enabled: true
       });
       const { error } = await supabase.from('categories').upsert(newCategoryObj);
-      if (error) console.warn('Supabase categories insert error:', error);
+      if (error) console.warn('PostgreSQL categories insert error:', error);
       return { success: true, category: newCategoryObj };
     } catch (e) {
-      console.warn('Error adding category to Supabase:', e);
+      console.warn('Error adding category to PostgreSQL:', e);
       throw e;
     }
   };
@@ -5027,7 +5050,7 @@ export const AdminProvider = ({ children }) => {
 
       return { success: true };
     } catch (e) {
-      console.error('Error permanently deleting category from Supabase:', e);
+      console.error('Error permanently deleting category from PostgreSQL:', e);
       throw e;
     }
   };
@@ -5197,11 +5220,11 @@ export const AdminProvider = ({ children }) => {
           sort_order: target.sort_order,
           enabled: target.enabled !== false
         });
-        if (error) console.warn('Supabase categories update error:', error);
+        if (error) console.warn('PostgreSQL categories update error:', error);
       }
       return { success: true };
     } catch (e) {
-      console.warn('Error updating category in Supabase:', e);
+      console.warn('Error updating category in PostgreSQL:', e);
       throw e;
     }
   };
@@ -5226,7 +5249,7 @@ export const AdminProvider = ({ children }) => {
         enabled: true
       });
     } catch (e) {
-      console.warn('Error saving pricing rules to Supabase:', e);
+      console.warn('Error saving pricing rules to PostgreSQL:', e);
     }
     return merged;
   };
@@ -5246,7 +5269,7 @@ export const AdminProvider = ({ children }) => {
         name: 'Home Section Visibility Config',
         logo: JSON.stringify(updated),
         enabled: true
-      }).catch(err => console.warn('Error saving section visibility to Supabase:', err));
+      }).catch(err => console.warn('Error saving section visibility to PostgreSQL:', err));
 
       return updated;
     });
@@ -5266,7 +5289,7 @@ export const AdminProvider = ({ children }) => {
         enabled: true
       });
     } catch (e) {
-      console.warn('Error resetting section visibility in Supabase:', e);
+      console.warn('Error resetting section visibility in PostgreSQL:', e);
     }
   };
 
@@ -5288,7 +5311,7 @@ export const AdminProvider = ({ children }) => {
         enabled: true
       });
     } catch (e) {
-      console.warn('Error updating recommendation config in Supabase:', e);
+      console.warn('Error updating recommendation config in PostgreSQL:', e);
     }
     return updated;
   };
@@ -5307,7 +5330,7 @@ export const AdminProvider = ({ children }) => {
         enabled: true
       });
     } catch (e) {
-      console.warn('Error resetting recommendation config in Supabase:', e);
+      console.warn('Error resetting recommendation config in PostgreSQL:', e);
     }
     return DEFAULT_RECOMMENDATION_CONFIG;
   };
@@ -5455,12 +5478,12 @@ export const AdminProvider = ({ children }) => {
       try {
         const { error: opErr } = await db.from('employee_operations').insert([newOp]);
         if (opErr) {
-          console.warn('Supabase employee_operations insert note:', opErr.message || opErr);
+          console.warn('PostgreSQL employee_operations insert note:', opErr.message || opErr);
         } else {
           opTableOk = true;
         }
       } catch (err) {
-        console.warn('Supabase employee_operations insert exception:', err);
+        console.warn('PostgreSQL employee_operations insert exception:', err);
       }
 
       // Always sync into salbeau_employee_operations fallback as well, merging with existing DB list
@@ -5860,7 +5883,7 @@ export const AdminProvider = ({ children }) => {
               authUserId = authData?.user?.id;
             }
           } catch (authErr) {
-            console.warn('Supabase Auth user creation note:', authErr);
+            console.warn('PostgreSQL Auth user creation note:', authErr);
             authUserId = authUserId || 'auth_' + Date.now();
           }
         } else {
@@ -5927,7 +5950,7 @@ export const AdminProvider = ({ children }) => {
       } catch (err) {
         // Fallback to compatible base columns
         const { error: minErr } = await supabase.from('employees').insert([dbEmployeeRow]);
-        if (minErr) console.warn('Supabase employees insert note:', minErr);
+        if (minErr) console.warn('PostgreSQL employees insert note:', minErr);
       }
 
       // 5. Insert permissions and metadata into employee_permissions table
@@ -5943,7 +5966,7 @@ export const AdminProvider = ({ children }) => {
       const { error: permError } = await supabase
         .from('employee_permissions')
         .upsert([permRow], { onConflict: 'id' });
-      if (permError) console.warn('Supabase employee_permissions insert note:', permError);
+      if (permError) console.warn('PostgreSQL employee_permissions insert note:', permError);
 
       const completeEmployee = mapEmployeeFromDb({
         ...dbEmployeeRow,
@@ -6105,7 +6128,7 @@ export const AdminProvider = ({ children }) => {
         ? updates.employeeCode
         : (updates.employee_code !== undefined ? updates.employee_code : prevEmp.employee_code);
 
-      // Safe update for Supabase employees table (only compatible columns)
+      // Safe update for PostgreSQL employees table (only compatible columns)
       const dbEmpUpdates = {
         name: targetName,
         phone: targetPhone,
@@ -6121,12 +6144,12 @@ export const AdminProvider = ({ children }) => {
           try {
             await supabaseAdmin.auth.admin.updateUserById(prevEmp.user_id, { password: updates.password });
           } catch (authErr) {
-            console.warn('Supabase auth password update note:', authErr.message);
+            console.warn('PostgreSQL auth password update note:', authErr.message);
           }
         }
       }
       const { error: empError } = await db.from('employees').update(dbEmpUpdates).eq('id', prevEmp.id);
-      if (empError) console.warn('Supabase employees update note:', empError);
+      if (empError) console.warn('PostgreSQL employees update note:', empError);
 
       // Update employee_permissions with updated metadata
       const existingMeta = prevEmp.permissions?._metadata || {};
@@ -6159,7 +6182,7 @@ export const AdminProvider = ({ children }) => {
             updated_at: new Date().toISOString()
           }], { onConflict: 'id' });
       } catch (permError) {
-        console.warn('Supabase permissions update error:', permError);
+        console.warn('PostgreSQL permissions update error:', permError);
       }
 
       setEmployees(prev => {
@@ -6238,7 +6261,7 @@ export const AdminProvider = ({ children }) => {
           updated_at: new Date().toISOString()
         }], { onConflict: 'id' });
 
-      if (error) console.warn('Supabase updateEmployeePermissions error:', error);
+      if (error) console.warn('PostgreSQL updateEmployeePermissions error:', error);
 
       setEmployees(prev => {
         const nextList = prev.map(e => e.id === employeeId ? { ...e, permissions: newPermissions } : e);
@@ -6282,7 +6305,7 @@ export const AdminProvider = ({ children }) => {
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', emp.id);
 
-      if (error) console.warn('Supabase toggleEmployeeStatus error:', error);
+      if (error) console.warn('PostgreSQL toggleEmployeeStatus error:', error);
 
       // Update _metadata in employee_permissions
       try {
@@ -6344,7 +6367,7 @@ export const AdminProvider = ({ children }) => {
             password: newPassword
           });
         } catch (authErr) {
-          console.warn('Supabase auth password reset note:', authErr.message);
+          console.warn('PostgreSQL auth password reset note:', authErr.message);
         }
       }
 
@@ -6359,7 +6382,7 @@ export const AdminProvider = ({ children }) => {
           })
           .eq('id', emp.id);
       } catch (empPassErr) {
-        console.warn('Supabase employees password_hash reset note:', empPassErr);
+        console.warn('PostgreSQL employees password_hash reset note:', empPassErr);
       }
 
       try {
@@ -6380,7 +6403,7 @@ export const AdminProvider = ({ children }) => {
             updated_at: new Date().toISOString()
           }], { onConflict: 'id' });
       } catch (permPassErr) {
-        console.warn('Supabase employee_permissions password reset note:', permPassErr);
+        console.warn('PostgreSQL employee_permissions password reset note:', permPassErr);
       }
 
       setEmployees(prev => {
@@ -6582,7 +6605,7 @@ export const AdminProvider = ({ children }) => {
         (e.phone || '').trim() === trimmedEmail
       );
 
-      // Direct Supabase Query Fallback if not found in memory (e.g. fresh browser session)
+      // Direct PostgreSQL Query Fallback if not found in memory (e.g. fresh browser session)
       if (!matchedEmployee) {
         try {
           const { data: dbEmp } = await db
@@ -6663,7 +6686,7 @@ export const AdminProvider = ({ children }) => {
           throw new Error('This employee account is ' + matchedEmployee.status.toUpperCase() + '. Access blocked by Administrator.');
         }
 
-        // Supabase Auth verification
+        // PostgreSQL Auth verification
         let authUser = null;
         let authSuccess = false;
         try {
@@ -6808,7 +6831,7 @@ export const AdminProvider = ({ children }) => {
       };
       await supabase.from('brands').upsert(bannerRow);
     } catch (e) {
-      console.warn('Error saving home banners to Supabase:', e);
+      console.warn('Error saving home banners to PostgreSQL:', e);
     }
   };
 
@@ -6881,7 +6904,7 @@ export const AdminProvider = ({ children }) => {
       localStorage.setItem('salbeau_admin_cache_brands', JSON.stringify(reindexed));
     } catch (_) { }
 
-    // Persist to Supabase in chunks
+    // Persist to PostgreSQL in chunks
     try {
       const payload = reindexed.map(b => ({
         id: b.id,
@@ -6897,7 +6920,7 @@ export const AdminProvider = ({ children }) => {
         await supabase.from('brands').upsert(batch, { onConflict: 'id' });
       }
     } catch (err) {
-      console.warn('Error saving brand order to Supabase:', err);
+      console.warn('Error saving brand order to PostgreSQL:', err);
     }
   };
 
@@ -6940,7 +6963,7 @@ export const AdminProvider = ({ children }) => {
       });
     });
 
-    // Persist to Supabase in background
+    // Persist to PostgreSQL in background
     try {
       for (let i = 0; i < orderedProducts.length; i++) {
         const p = orderedProducts[i];
@@ -6958,7 +6981,7 @@ export const AdminProvider = ({ children }) => {
         await updateProduct(p.id, fieldsToUpdate, true);
       }
     } catch (err) {
-      console.warn('Error saving product order to Supabase:', err);
+      console.warn('Error saving product order to PostgreSQL:', err);
     }
   };
 
@@ -6980,7 +7003,7 @@ export const AdminProvider = ({ children }) => {
 
   /**
    * GENERAL STORE SETTINGS
-   * Persists to Supabase `brands` table as store settings document with multi-tier fallback (Upsert -> Update -> Insert)
+   * Persists to PostgreSQL `brands` table as store settings document with multi-tier fallback (Upsert -> Update -> Insert)
    */
   const updateGeneralSettings = async (partialOrFull) => {
     try {
@@ -7054,7 +7077,7 @@ export const AdminProvider = ({ children }) => {
       setCachedData('salbeau_admin_cache_general_settings', merged);
       setCachedData('salbeau_store_settings_cache', merged);
 
-      // Persist to Supabase brands table as store settings document
+      // Persist to PostgreSQL brands table as store settings document
       // Multi-tier resilience: try service role (supabaseAdmin) then public (supabase)
       // and attempt upsert -> update -> insert
       const clientsToTry = [supabaseAdmin, supabase].filter(Boolean);
@@ -7526,7 +7549,7 @@ export const AdminProvider = ({ children }) => {
   /**
    * Complete Database & Local Caches Purge
    * Wipes users, admins/employees, orders, products, categories, brands, carts, verifications
-   * from local React state, browser localStorage, and Supabase backend.
+   * from local React state, browser localStorage, and PostgreSQL backend.
    */
   const refreshRecycleBin = useCallback(async () => {
     if (!currentAuthUser || isEmployeeUser(currentAuthUser)) return [];
@@ -7611,7 +7634,7 @@ export const AdminProvider = ({ children }) => {
       localStorage.setItem('salbeau_db_clean_slate_purged_v1', 'true');
     }
 
-    // 3. Purge Supabase backend tables if reachable
+    // 3. Purge PostgreSQL backend tables if reachable
     const tables = [
       'verification_documents',
       'verification_history',
@@ -7645,7 +7668,7 @@ export const AdminProvider = ({ children }) => {
       }
     }
 
-    // 4. Purge Supabase Auth users if accessible
+    // 4. Purge PostgreSQL Auth users if accessible
     try {
       if (supabaseAdmin?.auth?.admin) {
         const { data: { users: authUsers } } = await supabaseAdmin.auth.admin.listUsers();
@@ -7815,6 +7838,6 @@ export const AdminProvider = ({ children }) => {
   );
 };
 
-export const useAdmin = () => useContext(AdminContext);
+export const useAdmin = () => useContext(AdminContext) || {};
 
 

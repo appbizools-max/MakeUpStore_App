@@ -208,14 +208,14 @@ export default function CustomerReportsView({
         <div className="bg-white rounded-2xl border border-pink-100 p-3 flex flex-wrap items-center gap-2 text-xs">
           <input
             type="text"
-            placeholder="Product Name..."
+            placeholder=""
             value={detProduct}
             onChange={(e) => setDetProduct(e.target.value)}
             className="border border-pink-100 rounded-lg px-2.5 py-1.5"
           />
           <input
             type="text"
-            placeholder="Order ID..."
+            placeholder=""
             value={detOrderId}
             onChange={(e) => setDetOrderId(e.target.value)}
             className="border border-pink-100 rounded-lg px-2.5 py-1.5"
@@ -230,14 +230,14 @@ export default function CustomerReportsView({
           </select>
           <input
             type="number"
-            placeholder="Min Qty"
+            placeholder=""
             value={detMinQty}
             onChange={(e) => setDetMinQty(e.target.value)}
             className="w-24 border border-pink-100 rounded-lg px-2.5 py-1.5"
           />
           <input
             type="number"
-            placeholder="Max Price ₹"
+            placeholder=""
             value={detMaxPrice}
             onChange={(e) => setDetMaxPrice(e.target.value)}
             className="w-28 border border-pink-100 rounded-lg px-2.5 py-1.5"
@@ -307,7 +307,7 @@ export default function CustomerReportsView({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search by Customer Name, Phone, or ID..."
+            placeholder=""
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none"
@@ -315,14 +315,14 @@ export default function CustomerReportsView({
         </div>
         <input
           type="number"
-          placeholder="Min Spend ₹"
+          placeholder=""
           value={minSpendFilter}
           onChange={(e) => { setMinSpendFilter(e.target.value); setPage(1); }}
           className="w-28 border border-pink-100 rounded-xl px-3 py-2"
         />
         <input
           type="number"
-          placeholder="Min Orders"
+          placeholder=""
           value={minOrdersFilter}
           onChange={(e) => { setMinOrdersFilter(e.target.value); setPage(1); }}
           className="w-28 border border-pink-100 rounded-xl px-3 py-2"

@@ -305,7 +305,7 @@ export default function AttributesMasterPage({ categories = [] }) {
                 <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search attribute name or group..."
+                  placeholder=""
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-[#F8FAFC] border border-pink-100/80 outline-none focus:border-[#D81B60] focus:bg-white font-medium"
@@ -539,7 +539,7 @@ export default function AttributesMasterPage({ categories = [] }) {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Finish, Shade, Coverage, Volume"
+                  placeholder=""
                   value={attrForm.name}
                   onChange={(e) => setAttrForm({ ...attrForm, name: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-gray-200 font-bold text-gray-900 outline-none focus:border-[#D81B60]"
@@ -694,7 +694,7 @@ export default function AttributesMasterPage({ categories = [] }) {
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    placeholder="Value name (e.g. Ruby Red, Matte, 100 ml)..."
+                    placeholder=""
                     value={newValueDraft.name}
                     onChange={(e) => setNewValueDraft({ ...newValueDraft, name: e.target.value })}
                     className="flex-1 p-2 rounded-xl border border-gray-200 text-xs font-bold outline-none focus:border-[#D81B60]"

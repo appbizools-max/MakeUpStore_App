@@ -58,11 +58,19 @@ export default function NetworkStatusBanner() {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-        const res = await fetch(`/?_ping=${startTime}`, {
-          method: 'HEAD',
+        let res = await fetch(`/api/health?_ping=${startTime}`, {
+          method: 'GET',
           cache: 'no-store',
           signal: controller.signal
         });
+        // Vite standalone dev server has no /api/health endpoint; fall back to HEAD /
+        if (res.status === 404) {
+          res = await fetch(`/?_ping=${startTime}`, {
+            method: 'HEAD',
+            cache: 'no-store',
+            signal: controller.signal
+          });
+        }
         clearTimeout(timeoutId);
 
         const latency = Date.now() - startTime;

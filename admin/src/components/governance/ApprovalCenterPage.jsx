@@ -450,7 +450,7 @@ export default function ApprovalCenterPage({ onNavigate }) {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D81B60]" />
             <input
               type="text"
-              placeholder="Search by employee name, operation type, record title, or ID..."
+              placeholder=""
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3.5 py-2 text-xs text-black font-medium bg-white border border-[#FCE4EC] rounded-xl focus:outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/15 placeholder:text-gray-400 transition-all"
@@ -803,7 +803,7 @@ export default function ApprovalCenterPage({ onNavigate }) {
               </label>
               <textarea
                 rows={3}
-                placeholder="e.g. Price too low, Incorrect brand specification, Duplicate SKU..."
+                placeholder=""
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 className="w-full text-xs p-3 border border-[#FCE4EC] rounded-xl focus:border-[#D81B60] focus:outline-none placeholder:text-gray-400"

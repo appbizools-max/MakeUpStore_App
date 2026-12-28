@@ -249,6 +249,15 @@ export const MobileLoginScreen = () => {
             value={mobileNumber}
             onChangeText={handleTextChange}
             keyboardType="phone-pad"
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (!isValid) return;
+              if (registrationStatus === 'unregistered') {
+                handleContinueToRegister();
+              } else {
+                handleContinueToOtp();
+              }
+            }}
             maxLength={11}
             className="flex-1 text-sm font-bold text-[#3A2430] p-0"
             placeholder="Enter 10-digit number"

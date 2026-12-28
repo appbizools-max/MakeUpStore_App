@@ -172,18 +172,18 @@ export default function OrderDeliveryModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex justify-end">
- <div className="bg-white rounded-none border-l border-pink-100/90 shadow-2xl w-full sm:max-w-lg h-full flex flex-col overflow-hidden">
+ <div className="bg-white rounded-none border-l border-pink-100/90 shadow-2xl w-full sm:max-w-2xl h-full flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-pink-100 bg-[#FFF5F8]/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white flex items-center justify-center shadow-sm">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-pink-100 bg-[#FFF5F8]/70">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-[#D81B60] to-[#E25586] text-white flex items-center justify-center shadow-sm shrink-0">
               <Truck size={18} />
             </div>
-            <div>
-              <h3 className="text-base font-extrabold text-gray-900">
-                Delivery Management — #{order.orderNumber || String(order.id).slice(-6).toUpperCase()}
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-extrabold text-gray-900 truncate">
+                Delivery Management — #{order.orderNumber || order.order_number || String(order.id).slice(-6).toUpperCase()}
               </h3>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 truncate">
                 {order.userName} • {order.phone || 'No phone'} • {order.placedAt || 'N/A'}
               </p>
             </div>
@@ -191,7 +191,7 @@ export default function OrderDeliveryModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white border border-pink-100 hover:bg-pink-50 text-gray-500 hover:text-[#D81B60] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white border border-pink-100 hover:bg-pink-50 text-gray-500 hover:text-[#D81B60] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X size={16} />
           </button>
@@ -305,30 +305,34 @@ export default function OrderDeliveryModal({
 
           {/* SUMMARY VIEW: Product-wise Ordered / Delivered / Remaining */}
           {activeMode === 'summary' && (
-            <div className="rounded-2xl border border-pink-100 overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#FFF5F8] text-[#3A2430] font-bold border-b border-pink-100">
+            <div className="rounded-2xl border border-pink-100 overflow-x-auto">
+              <table className="w-full min-w-[540px] text-left text-xs">
+                <thead className="bg-[#FFF5F8] text-[#3A2430] font-bold border-b border-pink-100 whitespace-nowrap">
                   <tr>
-                    <th className="py-2.5 px-3">Product</th>
-                    <th className="py-2.5 px-3 text-center">Ordered</th>
-                    <th className="py-2.5 px-3 text-center">Delivered</th>
-                    <th className="py-2.5 px-3 text-center">Remaining</th>
-                    <th className="py-2.5 px-3">Expected Date</th>
+                    <th className="py-2.5 px-3 min-w-[160px]">Product</th>
+                    <th className="py-2.5 px-2.5 text-center">Ordered</th>
+                    <th className="py-2.5 px-2.5 text-center">Delivered</th>
+                    <th className="py-2.5 px-2.5 text-center">Remaining</th>
+                    <th className="py-2.5 px-2.5">Expected Date</th>
                     <th className="py-2.5 px-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-pink-100/60">
                   {summary.items.map(it => (
                     <tr key={it.index} className="hover:bg-pink-50/30">
-                      <td className="py-2.5 px-3 font-semibold text-gray-900">
+                      <td className="py-2.5 px-3 font-semibold text-gray-900 min-w-[160px]">
                         {it.productName}
                         {it.shadeName && <span className="block text-[10px] text-gray-500">Shade: {it.shadeName}</span>}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-bold">{it.orderedQty}</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-emerald-700">{it.deliveredQty}</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-amber-700">{it.remainingQty}</td>
-                      <td className="py-2.5 px-3">{it.expectedDeliveryDate || '—'}</td>
-                      <td className="py-2.5 px-3 capitalize font-semibold">{it.deliveryStatus.replace(/_/g, ' ')}</td>
+                      <td className="py-2.5 px-2.5 text-center font-bold">{it.orderedQty}</td>
+                      <td className="py-2.5 px-2.5 text-center font-bold text-emerald-700">{it.deliveredQty}</td>
+                      <td className="py-2.5 px-2.5 text-center font-bold text-amber-700">{it.remainingQty}</td>
+                      <td className="py-2.5 px-2.5 whitespace-nowrap">{it.expectedDeliveryDate || '—'}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold capitalize bg-pink-50 text-[#D81B60] border border-pink-100">
+                          {String(it.deliveryStatus || 'placed').replace(/_/g, ' ')}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -349,7 +353,7 @@ export default function OrderDeliveryModal({
                   rows={2}
                   value={completeNotes}
                   onChange={(e) => setCompleteNotes(e.target.value)}
-                  placeholder="e.g., Handed over to customer at reception..."
+                  placeholder=""
                   className="w-full border border-emerald-200 rounded-xl px-3 py-2 bg-white"
                 />
               </div>
@@ -458,7 +462,7 @@ export default function OrderDeliveryModal({
                     type="number"
                     min={1}
                     max={90}
-                    placeholder="e.g. 2"
+                    placeholder=""
                     value={expectedInDays}
                     onChange={(e) => handleDaysChange(e.target.value)}
                     className="w-full border border-pink-200 rounded-xl px-2.5 py-2 bg-white"
@@ -574,7 +578,7 @@ export default function OrderDeliveryModal({
                   rows={2}
                   value={delayNotes}
                   onChange={(e) => setDelayNotes(e.target.value)}
-                  placeholder="Explain delay details..."
+                  placeholder=""
                   className="w-full border border-amber-200 rounded-xl px-3 py-2 bg-white"
                 />
               </div>

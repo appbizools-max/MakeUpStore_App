@@ -34,23 +34,34 @@ export default function BranchManagementPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Form State — strictly 4 user fields:
-  // 1. Branch Name
-  // 2. Branch Location
-  // 3. Contact Person Name
-  // 4. Contact Number
+  const DEFAULT_STORE_EMBED_URL =
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3800.5500649403925!2d83.30886547495545!3d17.71870268322616!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a394315a5b8f7f1%3A0xb451512c0538b1f6!2sThe%20Makeup%20Store%20%E2%80%93%20Cosmetics%2C%20Skincare%2C%20Beauty%20%26%20More!5e0!3m2!1sen!2sin!4v1797662775876!5m2!1sen!2sin';
+
+  const extractCoordsFromEmbed = (input = '') => {
+    const raw = String(input || '');
+    const srcMatch = raw.match(/src=["']([^"']+)["']/i);
+    const url = srcMatch ? srcMatch[1] : raw.trim();
+    const pbLng = url.match(/!2d(-?\d+(?:\.\d+)?)/);
+    const pbLat = url.match(/!3d(-?\d+(?:\.\d+)?)/);
+    if (pbLat && pbLng) {
+      return { url, latitude: Number(pbLat[1]), longitude: Number(pbLng[1]) };
+    }
+    return { url, latitude: 17.71870268322616, longitude: 83.30886547495545 };
+  };
+
+  // Form State — store details & embedded map URL (auto-resolves coordinates without manual lat/lng inputs)
   const initialFormState = {
-    name: '',
-    address: '', // Branch Location
-    latitude: '',
-    longitude: '',
+    name: 'The Makeup Store',
+    address: 'Visakhapatnam, Andhra Pradesh',
+    mapEmbedUrl: DEFAULT_STORE_EMBED_URL,
+    latitude: 17.71870268322616,
+    longitude: 83.30886547495545,
     manager_name: '', // Contact Person Name
     contact_number: '', // Contact Number
     code: '',
     is_active: true
   };
   const [formData, setFormData] = useState(initialFormState);
-  const [geocodingBranch, setGeocodingBranch] = useState(false);
 
   // Filtered branches
   const filteredBranches = useMemo(() => {
@@ -84,8 +95,9 @@ export default function BranchManagementPage() {
     setFormData({
       name: branch.name || '',
       address: branch.address || branch.location || '',
-      latitude: branch.latitude ?? '',
-      longitude: branch.longitude ?? '',
+      mapEmbedUrl: branch.map_embed_url || DEFAULT_STORE_EMBED_URL,
+      latitude: branch.latitude ?? 17.71870268322616,
+      longitude: branch.longitude ?? 83.30886547495545,
       manager_name: branch.manager_name || branch.contact_person || '',
       contact_number: branch.contact_number || '',
       code: branch.code || '',
@@ -241,7 +253,7 @@ export default function BranchManagementPage() {
             type="text"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search branches by name, location, contact..."
+            placeholder=""
             className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#D81B60] focus:bg-white"
           />
         </div>
@@ -414,7 +426,7 @@ export default function BranchManagementPage() {
                   required
                   value={formData.name}
                   onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g. Hyderabad Central Store"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -429,64 +441,41 @@ export default function BranchManagementPage() {
                   required
                   value={formData.address}
                   onChange={e => setFormData(prev => ({ ...prev, address: e.target.value }))}
-                  placeholder="e.g. Road No. 36, Jubilee Hills, Hyderabad"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
 
-              {/* 2B. Branch Latitude & Longitude (for Haversine Distance Delivery Charges) */}
-              <div className="p-3 rounded-xl bg-pink-50/50 border border-pink-100 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold text-[#831843]">
-                    Branch Coordinates (for km distance calculation)
-                  </span>
-                  <button
-                    type="button"
-                    disabled={geocodingBranch}
-                    onClick={async () => {
-                      setGeocodingBranch(true);
-                      try {
-                        if (formData.address.trim()) {
-                          const geo = await geocodeAddressFree({ address: formData.address.trim() });
-                          if (geo) {
-                            setFormData(prev => ({ ...prev, latitude: geo.latitude, longitude: geo.longitude }));
-                            return;
-                          }
-                        }
-                        if (typeof navigator !== 'undefined' && navigator.geolocation) {
-                          navigator.geolocation.getCurrentPosition((pos) => {
-                            setFormData(prev => ({
-                              ...prev,
-                              latitude: Number(pos.coords.latitude.toFixed(6)),
-                              longitude: Number(pos.coords.longitude.toFixed(6))
-                            }));
-                          });
-                        }
-                      } finally {
-                        setGeocodingBranch(false);
-                      }
-                    }}
-                    className="text-[10.5px] font-bold text-[#D81B60] hover:underline cursor-pointer"
-                  >
-                    {geocodingBranch ? 'Detecting...' : 'Auto-Detect Lat/Lng'}
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    step="any"
-                    value={formData.latitude}
-                    onChange={e => setFormData({ ...formData, latitude: e.target.value })}
-                    placeholder="Latitude (e.g. 17.4326)"
-                    className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#D81B60]"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    value={formData.longitude}
-                    onChange={e => setFormData({ ...formData, longitude: e.target.value })}
-                    placeholder="Longitude (e.g. 78.4071)"
-                    className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-xs font-mono font-bold text-gray-800 outline-none focus:border-[#D81B60]"
+              {/* 2B. Embedded Google Map Location (replaces manual latitude/longitude inputs) */}
+              <div className="p-3 rounded-xl bg-pink-50/50 border border-pink-100 space-y-2.5">
+                <span className="text-[11px] font-extrabold text-[#831843] block">
+                  Store Google Maps Embed Location
+                </span>
+                <input
+                  type="text"
+                  value={formData.mapEmbedUrl || DEFAULT_STORE_EMBED_URL}
+                  onChange={e => {
+                    const parsed = extractCoordsFromEmbed(e.target.value);
+                    setFormData(prev => ({
+                      ...prev,
+                      mapEmbedUrl: parsed.url,
+                      latitude: parsed.latitude,
+                      longitude: parsed.longitude
+                    }));
+                  }}
+                  placeholder=""
+                  className="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-[11px] font-mono text-gray-700 outline-none focus:border-[#D81B60]"
+                />
+                <div className="rounded-xl overflow-hidden border border-pink-100 bg-white">
+                  <iframe
+                    src={formData.mapEmbedUrl || DEFAULT_STORE_EMBED_URL}
+                    title="Store Location Map"
+                    width="100%"
+                    height="180"
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
                   />
                 </div>
               </div>
@@ -501,7 +490,7 @@ export default function BranchManagementPage() {
                   required
                   value={formData.manager_name}
                   onChange={e => setFormData(prev => ({ ...prev, manager_name: e.target.value }))}
-                  placeholder="e.g. Rajesh Sharma"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>
@@ -516,7 +505,7 @@ export default function BranchManagementPage() {
                   required
                   value={formData.contact_number}
                   onChange={e => setFormData(prev => ({ ...prev, contact_number: e.target.value }))}
-                  placeholder="e.g. +91 80197 94556 or 10-digit number"
+                  placeholder=""
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60]"
                 />
               </div>

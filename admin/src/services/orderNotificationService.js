@@ -3,7 +3,7 @@
  * 
  * Strict separation of Order Fulfillment Status, Payment Status, and Notification Status.
  * Implements the 25-event makeup e-commerce matrix with professional customer messaging
- * and dual-channel dispatch (Supabase Realtime In-App + FCM Push Notification).
+ * and dual-channel dispatch (PostgreSQL Realtime In-App + FCM Push Notification).
  */
 
 import { supabase } from '../config/supabase.js';
@@ -219,7 +219,7 @@ const DEDUPE_WINDOW_MS = 5000;
 
 /**
  * Dispatches an order event notification to:
- * 1. public.notifications table (picked up instantly by customer app Supabase Realtime)
+ * 1. public.notifications table (picked up instantly by customer app PostgreSQL Realtime)
  * 2. Device FCM Push notification (when customer has registered FCM token)
  */
 export async function dispatchOrderNotification({
@@ -277,7 +277,7 @@ export async function dispatchOrderNotification({
   try {
     const { error } = await supabase.from('notifications').insert(notificationRecord);
     if (error) {
-      console.warn('[dispatchOrderNotification] Supabase insert warning:', error.message);
+      console.warn('[dispatchOrderNotification] PostgreSQL insert warning:', error.message);
     }
   } catch (err) {
     console.warn('[dispatchOrderNotification] Non-fatal notification insert error:', err);
@@ -323,7 +323,7 @@ async function sendFcmPush({ userIdentifier, title, body, data = {} }) {
       return { sent: false, reason: 'no_token' };
     }
 
-    // Deliver via Supabase Edge Function (send-fcm-push) which holds FCM v1 service-account credentials securely
+    // Deliver via PostgreSQL Edge Function (send-fcm-push) which holds FCM v1 service-account credentials securely
     if (typeof supabase?.functions?.invoke === 'function') {
       const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-fcm-push', {
         body: {

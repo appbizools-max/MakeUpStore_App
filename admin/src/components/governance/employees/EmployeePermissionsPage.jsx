@@ -111,7 +111,7 @@ export default function EmployeePermissionsPage({ employeeId, onNavigate }) {
     setActivePreset(presetId);
   };
 
-  // Save permissions to Supabase
+  // Save permissions to PostgreSQL
   const handleSave = async () => {
     if (!employee) return;
     setIsSaving(true);

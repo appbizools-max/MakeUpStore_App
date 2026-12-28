@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AppState, InteractionManager, Keyboard } from 'react-native';
 import { supabase } from '../config/supabase';
+import { apiRequest, API_BASE_URL, IS_POSTGRES_API_MODE, API_JWT_STORAGE_KEY } from '../config/api';
 import { storage } from '../utils/storage';
 import { getSafeImageUri, prefetchImageUrls, DEFAULT_CATEGORY_FALLBACKS } from '../utils/imageUtils';
 import { getActiveNetworkProfile, onNetworkRecovered } from '../utils/networkOptimizer';
@@ -267,8 +268,34 @@ const mapOrderFromDb = (o) => {
     if (!itemSt || itemSt === 'placed') {
       itemSt = dbStatus.includes('partially') ? 'processing' : dbStatus;
     }
+    const resolvedName = item.product?.name || item.product_name || item.name || 'Cosmetic Product';
+    const resolvedBrand = item.product?.brandName || item.brand_name || item.brandName || item.brand || '';
+    const resolvedImage = item.product?.image || item.product_image || item.image || '';
+    const resolvedSku = item.sku || item.product?.sku || '';
+    const resolvedShadeName = item.shade?.name || item.shade_name || item.shadeName || (typeof item.shade === 'string' ? item.shade : '');
+    const resolvedUnitPrice = Number(item.unitPrice ?? item.unit_price ?? item.price ?? 0);
+    const resolvedQty = Number(item.quantity || 1);
+    const resolvedLineTotal = Number(item.lineTotal ?? item.line_total ?? (resolvedUnitPrice * resolvedQty));
+
     return {
       ...item,
+      productId: item.productId || item.product_id || item.product?.id || null,
+      product: item.product || {
+        id: item.product_id || item.productId || null,
+        name: resolvedName,
+        brandName: resolvedBrand,
+        image: resolvedImage,
+        sku: resolvedSku,
+      },
+      name: resolvedName,
+      brandName: resolvedBrand,
+      image: resolvedImage,
+      sku: resolvedSku,
+      shadeName: resolvedShadeName,
+      shade: item.shade || (resolvedShadeName ? { name: resolvedShadeName } : null),
+      quantity: resolvedQty,
+      unitPrice: resolvedUnitPrice,
+      lineTotal: resolvedLineTotal,
       status: itemSt,
       rejectionReason: item.rejectionReason || o.rejection_reason || ''
     };
@@ -308,16 +335,22 @@ const mapOrderFromDb = (o) => {
   }
 
   return {
-    id: o.id,
-    userName: o.user_name || o.userName,
-    phone: o.phone,
+    id: o.order_number || o.orderNumber || o.id,
+    dbId: o.id,
+    orderNumber: o.order_number || o.orderNumber || o.id,
+    userId: o.user_id || o.userId || null,
+    userName: o.customer_name || o.user_name || o.userName,
+    phone: o.customer_phone || o.phone,
     avatar: o.avatar,
     itemDescription: o.item_description || o.itemDescription,
     userRole: o.user_role || o.userRole,
     branch: o.branch,
-    deliveryType: o.delivery_type || o.deliveryType,
+    deliveryType: o.delivery_type || o.deliveryType || 'delivery',
     deliveryAddress: o.delivery_address || o.deliveryAddress,
+    shippingAddress: o.shipping_address || o.shippingAddress || null,
     deliveryInstructions: o.delivery_instructions || o.deliveryInstructions || '',
+    subtotal: Number(o.subtotal || 0),
+    deliveryFee: Number(o.delivery_fee || o.deliveryFee || 0),
     totalAmount: Number(o.total_amount || o.totalAmount || 0),
     status: computedStatus,
     paymentStatus,
@@ -326,8 +359,8 @@ const mapOrderFromDb = (o) => {
     assignedEmployeeName: o.assigned_employee_name || shipmentsMeta.assignedEmployeeName || null,
     statusHistory: parsedHistory,
     rejectionReason: o.rejection_reason || o.rejectionReason || '',
-    placedAt: o.placed_at || o.placedAt || o.date,
-    date: o.date || o.placed_at,
+    placedAt: o.placed_at || o.placedAt || o.created_at || o.date,
+    date: o.created_at || o.date || o.placed_at,
     items: itemsWithStatus,
     shipments: shipmentsMeta
   };
@@ -545,6 +578,9 @@ export const AppProvider = ({ children }) => {
       : newScrOrUpdater;
 
     if (!newScr || typeof newScr !== 'string') return;
+    if (newScr !== prevScreen) {
+      Keyboard.dismiss();
+    }
 
     currentScreenRef.current = newScr;
     _setCurrentScreen(prev => {
@@ -1215,11 +1251,32 @@ export const AppProvider = ({ children }) => {
       city: newAddr.city || '',
       state: newAddr.state || '',
       pincode: newAddr.pincode || '',
+      country: newAddr.country || 'India',
       latitude: newAddr.latitude !== undefined && newAddr.latitude !== null && newAddr.latitude !== '' ? Number(newAddr.latitude) : null,
       longitude: newAddr.longitude !== undefined && newAddr.longitude !== null && newAddr.longitude !== '' ? Number(newAddr.longitude) : null,
       text: newAddr.text || '',
       isDefault: addresses.length === 0,
     };
+
+    const normField = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const duplicateTarget = addresses.find((a) =>
+      normField(a.houseNo) === normField(created.houseNo) &&
+      normField(a.streetArea) === normField(created.streetArea) &&
+      normField(a.pincode) === normField(created.pincode) &&
+      normField(a.city) === normField(created.city) &&
+      normField(a.state) === normField(created.state) &&
+      String(a.phone || '').replace(/\D/g, '').slice(-10) === String(created.phone || '').replace(/\D/g, '').slice(-10)
+    );
+
+    if (duplicateTarget) {
+      const updatedExisting = { ...duplicateTarget, ...created, id: duplicateTarget.id, isDefault: duplicateTarget.isDefault };
+      setAddresses(prev => prev.map(a => a.id === duplicateTarget.id ? updatedExisting : a));
+      if (updatedExisting.isDefault) {
+        setUserProfile(prev => ({ ...prev, address: updatedExisting.text }));
+      }
+      return updatedExisting;
+    }
+
     setAddresses(prev => [...prev, created]);
     setUserProfile(prev => ({ ...prev, address: created.text }));
     return created;
@@ -1227,7 +1284,7 @@ export const AppProvider = ({ children }) => {
 
   const updateAddress = (id, updatedFields) => {
     setAddresses(prev => {
-      const next = prev.map(a => a.id === id ? { ...a, ...updatedFields } : a);
+      const next = prev.map(a => a.id === id ? { ...a, ...updatedFields, country: updatedFields.country || a.country || 'India' } : a);
       const target = next.find(a => a.id === id);
       if (target && (target.isDefault || next[0]?.id === id)) {
         setUserProfile(up => ({ ...up, address: target.text }));
@@ -1237,7 +1294,15 @@ export const AppProvider = ({ children }) => {
   };
 
   const deleteAddress = (id) => {
-    setAddresses(prev => prev.filter(a => a.id !== id));
+    setAddresses(prev => {
+      const remaining = prev.filter(a => a.id !== id);
+      if (remaining.length > 0 && !remaining.some(a => a.isDefault)) {
+        remaining[0] = { ...remaining[0], isDefault: true };
+      }
+      const nextDefault = remaining.find(a => a.isDefault) || remaining[0] || null;
+      setUserProfile(up => ({ ...up, address: nextDefault ? nextDefault.text : '' }));
+      return remaining;
+    });
   };
 
   const setDefaultAddress = (id) => {
@@ -1388,16 +1453,21 @@ export const AppProvider = ({ children }) => {
   const setSelectedProduct = useCallback((productOrUpdater) => {
     _setSelectedProduct(prev => {
       const next = typeof productOrUpdater === 'function' ? productOrUpdater(prev) : productOrUpdater;
-      if (next && next.id) {
-        setRecentlyViewedIds(ids => {
-          const nextIds = [next.id, ...ids.filter(id => id !== next.id)].slice(0, 12);
-          try { setCachedData('salbeau_cache_recently_viewed', nextIds); } catch (_) { }
-          return nextIds;
-        });
-      }
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    const rawId = selectedProduct.parentProduct?.id || selectedProduct.parentProductId || selectedProduct.id;
+    if (!rawId) return;
+    const cleanId = String(rawId).split('__')[0];
+    setRecentlyViewedIds(ids => {
+      const nextIds = [cleanId, ...ids.map(String).filter(id => id !== cleanId && id !== String(rawId))].slice(0, 12);
+      try { setCachedData('salbeau_cache_recently_viewed', nextIds); } catch (_) { }
+      return nextIds;
+    });
+  }, [selectedProduct]);
   const [selectedShade, setSelectedShade] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
@@ -1533,6 +1603,89 @@ export const AppProvider = ({ children }) => {
 
     const fetchPromise = (async () => {
       try {
+        if (IS_POSTGRES_API_MODE) {
+          const pgCatalog = await apiRequest('/api/catalog?limit=100&page=1', { timeoutMs: 45000 });
+          const effRole = getEffectivePricingRole(userProfileRef.current);
+          const mappedProducts = (pgCatalog?.products || [])
+            .map(mapProductFromDb)
+            .filter(Boolean)
+            .map(p => sanitizeProductPricingForRole(p, effRole));
+          setProducts(mappedProducts);
+          setCachedData('salbeau_cache_products', mappedProducts.slice(0, 100));
+          if (Array.isArray(pgCatalog?.categories)) {
+            const mappedCats = pgCatalog.categories.map(mapCategoryFromDb);
+            mappedCats.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+            setRawCategories(mappedCats);
+            setCachedData('salbeau_cache_categories', mappedCats);
+          }
+          if (Array.isArray(pgCatalog?.subcategories)) {
+            const mappedSubs = pgCatalog.subcategories.map(s => ({
+              id: s.id,
+              categoryId: s.category_id || s.categoryId,
+              category_id: s.category_id || s.categoryId,
+              name: s.name,
+              slug: s.slug || '',
+              image: s.image || '',
+              sort_order: Number(s.sort_order || 1),
+              enabled: s.enabled !== false && s.enabled !== 'false' && s.enabled !== 0,
+              leafCategories: []
+            }));
+            mappedSubs.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+            setSubcategories(mappedSubs);
+            setCachedData('salbeau_cache_subcategories', mappedSubs);
+          }
+          if (Array.isArray(pgCatalog?.brands)) {
+            const mappedBrands = pgCatalog.brands.map(b => ({
+              ...b,
+              is_top_brand: Boolean(b.is_top_brand || b.isTopBrand),
+              top_brand_order: Number(b.top_brand_order ?? b.topBrandOrder ?? 0),
+              categories: Array.isArray(b.categories) ? b.categories : (b.category ? [b.category] : []),
+              subcategories: Array.isArray(b.subcategories) ? b.subcategories : []
+            }));
+            setBrands(mappedBrands);
+            setCachedData('salbeau_cache_brands', mappedBrands);
+          }
+          if (Array.isArray(pgCatalog?.banners)) {
+            setAllBanners(pgCatalog.banners);
+            setHomeBanners(pgCatalog.banners.filter(b => b.layer === 'hero'));
+          }
+          if (pgCatalog?.storeSettings && typeof pgCatalog.storeSettings === 'object') {
+            setStoreSettings(prev => {
+              const merged = { ...prev, ...pgCatalog.storeSettings };
+              setCachedData('salbeau_store_settings_cache', merged);
+              return merged;
+            });
+          }
+          lastCatalogSyncAtRef.current = Date.now();
+          setIsCatalogLoading(false);
+
+          // Fetch remaining catalog pages in the background if total > 100
+          const totalCount = Number(pgCatalog?.pagination?.total || 0);
+          if (totalCount > mappedProducts.length) {
+            (async () => {
+              try {
+                let allRows = [...mappedProducts];
+                let pageNum = 2;
+                while (allRows.length < totalCount && pageNum <= 10) {
+                  const nextPage = await apiRequest(`/api/catalog?limit=100&page=${pageNum}`, { timeoutMs: 45000 });
+                  const nextMapped = (nextPage?.products || [])
+                    .map(mapProductFromDb)
+                    .filter(Boolean)
+                    .map(p => sanitizeProductPricingForRole(p, effRole));
+                  if (nextMapped.length === 0) break;
+                  const seenIds = new Set(allRows.map(p => p.id));
+                  for (const item of nextMapped) {
+                    if (!seenIds.has(item.id)) allRows.push(item);
+                  }
+                  pageNum += 1;
+                }
+                setProducts(allRows);
+              } catch (_) { }
+            })();
+          }
+          return;
+        }
+
         // Fetch Store Settings from brands table (low-latency sync; app_home_banners loads in Stage 1 brandConfigsRes without duplicate query)
         fetchStoreSettings();
 
@@ -1707,7 +1860,9 @@ export const AppProvider = ({ children }) => {
               categories: b.category ? [b.category] : [],
               enabled: b.enabled !== false && b.enabled !== 'false' && b.enabled !== 0 && b.status !== 'hidden' && b.status !== 'disabled',
               logo: b.logo,
-              sort_order: Number(b.sort_order ?? b.sortOrder ?? 99999)
+              sort_order: Number(b.sort_order ?? b.sortOrder ?? 99999),
+              is_top_brand: Boolean(b.is_top_brand || b.isTopBrand),
+              top_brand_order: Number(b.top_brand_order ?? b.topBrandOrder ?? 0)
             }))
             .sort((a, b) => ((Number(a.sort_order) || 99999) - (Number(b.sort_order) || 99999)) || (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true }));
 
@@ -1959,7 +2114,11 @@ export const AppProvider = ({ children }) => {
           functionality: 'fetchCatalog',
           error: err
         });
-        console.warn('Supabase catalog fetch error:', err.message || err);
+        const isAbort = err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''));
+        console.warn(
+          'PostgreSQL catalog fetch error:',
+          isAbort ? `Request timed out / aborted reaching ${API_BASE_URL}/api/catalog` : (err.message || err)
+        );
         // Resilient fallback: ensure cached catalog data is rendered so user never sees a blank screen
         try {
           const cachedProds = getCachedData('salbeau_cache_products', []);
@@ -2059,6 +2218,8 @@ export const AppProvider = ({ children }) => {
             }
             return {
               ...prev,
+              user_code: u.user_code || u.userCode || prev.user_code || prev.userCode,
+              userCode: u.user_code || u.userCode || prev.userCode || prev.user_code,
               name: u.full_name || u.name || prev.name,
               role: nextRole,
               verificationStatus: u.verification_status || prev.verificationStatus,
@@ -2594,6 +2755,19 @@ export const AppProvider = ({ children }) => {
     }
 
     try {
+      if (IS_POSTGRES_API_MODE) {
+        const jwt = await storage.getItem(API_JWT_STORAGE_KEY);
+        if (!jwt) {
+          return ordersRef.current;
+        }
+        const pgOrders = await apiRequest('/api/orders');
+        const rows = Array.isArray(pgOrders?.orders) ? pgOrders.orders : [];
+        const mapped = rows.map(mapOrderFromDb).filter(Boolean);
+        setOrders(mapped);
+        setCachedData('salbeau_cache_orders', mapped);
+        return mapped;
+      }
+
       // Automatic 60-Day Cutoff for Customer Order History (Asia/Kolkata / IST)
       // Customers (both B2C Retail & B2B Trade) view only orders from the last 60 days.
       // Database & Admin Panel retain 100% of historical records.
@@ -2637,16 +2811,19 @@ export const AppProvider = ({ children }) => {
         return mapped;
       }
     } catch (err) {
-      console.warn('fetchUserOrders error:', err);
+      const msg = String(err?.message || err || '');
+      if (err?.name !== 'AbortError' && !/unauthorized/i.test(msg)) {
+        console.warn('fetchUserOrders error:', err);
+      }
     }
-    return [];
+    return ordersRef.current;
   }, [userProfile?.phone, userProfile?.id]);
 
   useEffect(() => {
     fetchUserOrders();
   }, [fetchUserOrders]);
 
-  // In-App Notification Center helpers & Supabase queries
+  // In-App Notification Center helpers & PostgreSQL queries
   const fetchNotifications = useCallback(async () => {
     const cleanPhone = (userProfile?.phone || '').trim();
     const cleanId = (userProfile?.id || '').trim();
@@ -2886,7 +3063,7 @@ export const AppProvider = ({ children }) => {
 
     setNotifications(prev => [newNotifItem, ...prev.filter(n => n.type !== 'welcome' || n.id !== newNotifItem.id)]);
 
-    // 4. Persist to Supabase notifications table in background
+    // 4. Persist to PostgreSQL notifications table in background
     try {
       await supabase.from('notifications').insert([{
         user_id: cleanPhone,
@@ -2921,27 +3098,38 @@ export const AppProvider = ({ children }) => {
       const cleanDigits = session.phone.replace(/\D/g, '');
       const last10Digits = cleanDigits.slice(-10);
       try {
-        const candidateFilters = [
-          session.userId ? `id.eq.${session.userId}` : null,
-          `id.eq.u_${cleanDigits}`,
-          `phone.eq.${session.phone}`,
-          last10Digits ? `phone.ilike.%${last10Digits}%` : null
-        ].filter(Boolean).join(',');
+        let dbUser = null;
+        if (IS_POSTGRES_API_MODE) {
+          const lookupPhone = last10Digits || cleanDigits;
+          if (!lookupPhone) return;
+          const res = await apiRequest(`/api/auth/lookup?phone=${encodeURIComponent(lookupPhone)}`);
+          const accounts = Array.isArray(res?.accounts) ? res.accounts : [];
+          dbUser = accounts.find((a) => session.userId && a.id === session.userId) || accounts[0] || null;
+        } else {
+          const candidateFilters = [
+            session.userId ? `id.eq.${session.userId}` : null,
+            `id.eq.u_${cleanDigits}`,
+            `phone.eq.${session.phone}`,
+            last10Digits ? `phone.ilike.%${last10Digits}%` : null
+          ].filter(Boolean).join(',');
 
-        const { data: dbUser, error } = await supabase
-          .from('users')
-          .select('*')
-          .or(candidateFilters)
-          .limit(1)
-          .maybeSingle();
+          const { data, error } = await supabase
+            .from('users')
+            .select('*')
+            .or(candidateFilters)
+            .limit(1)
+            .maybeSingle();
+
+          if (!isMounted) return;
+
+          if (error) {
+            console.warn('Session verification network note:', error.message);
+            return;
+          }
+          dbUser = data;
+        }
 
         if (!isMounted) return;
-
-        if (error) {
-          // Network issue, timeout or offline: preserve local session, do NOT logout
-          console.warn('Session verification network note:', error.message);
-          return;
-        }
 
         if (!dbUser) {
           // Maintain local authenticated session across refreshes/reopens until user explicitly clicks Logout
@@ -3009,7 +3197,9 @@ export const AppProvider = ({ children }) => {
           await storage.setItem('salbeau_user_profile', JSON.stringify(updatedProfile));
         }
       } catch (e) {
-        console.warn('Session verification error:', e);
+        if (e?.name !== 'AbortError') {
+          console.warn('Session verification error:', e);
+        }
       }
     };
 
@@ -3017,7 +3207,7 @@ export const AppProvider = ({ children }) => {
     return () => { isMounted = false; };
   }, []);
 
-  // Hydrate favorites from Supabase on mount or user change
+  // Hydrate favorites from PostgreSQL on mount or user change
   useEffect(() => {
     const loadFavorites = async () => {
       const userId = userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '')) || 'guest_user';
@@ -3244,19 +3434,24 @@ export const AppProvider = ({ children }) => {
     const formattedPhone = `+91 ${last10Digits.slice(0, 5)} ${last10Digits.slice(5)}`;
 
     try {
-      const candidateIds = [`u_${cleanDigits}`, `u_91${last10Digits}`, `u_${last10Digits}`];
+      let rows = [];
+      if (IS_POSTGRES_API_MODE) {
+        const pgRes = await apiRequest(`/api/auth/lookup?phone=${encodeURIComponent(last10Digits)}`);
+        rows = Array.isArray(pgRes?.accounts) ? pgRes.accounts : [];
+      } else {
+        const candidateIds = [`u_${cleanDigits}`, `u_91${last10Digits}`, `u_${last10Digits}`];
 
-      // Query database for all user rows matching this phone
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .or(`phone.eq.${formattedPhone},phone.ilike.%${last10Digits}%,id.in.(${candidateIds.map(id => `"${id}"`).join(',')})`);
+        // Query database for all user rows matching this phone
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .or(`phone.eq.${formattedPhone},phone.ilike.%${last10Digits}%,id.in.(${candidateIds.map(id => `"${id}"`).join(',')})`);
 
-      if (error) {
-        console.warn('lookupUserAccountsByPhone db note:', error.message);
+        if (error) {
+          console.warn('lookupUserAccountsByPhone db note:', error.message);
+        }
+        rows = Array.isArray(data) ? data : [];
       }
-
-      const rows = Array.isArray(data) ? data : [];
       const validAccountsMap = new Map();
 
       rows.forEach(r => {
@@ -3402,7 +3597,7 @@ export const AppProvider = ({ children }) => {
     }));
   };
 
-  // Save completed user profile to Supabase and context, with persistent session
+  // Save completed user profile to PostgreSQL and context, with persistent session
   const saveUserProfile = async (profileInput = {}) => {
     const fullName = (profileInput.fullName || profileInput.name || profileInput.ownerName || userProfile?.name || '').trim();
     const email = (profileInput.email ?? userProfile?.email ?? '').trim();
@@ -3483,7 +3678,32 @@ export const AppProvider = ({ children }) => {
     storage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionData));
     storage.setItem('salbeau_user_profile', JSON.stringify(updatedProfile));
 
-    // Sync to Supabase cleanly without stuffing JSON into business_name
+    // Sync to Next.js + PostgreSQL API when enabled
+    if (IS_POSTGRES_API_MODE) {
+      try {
+        const authRes = await apiRequest('/api/auth/session', {
+          method: 'POST',
+          body: {
+            phone: cleanDigits,
+            name: fullName,
+            role: effectiveRole,
+            businessName: effectiveRole !== 'general' ? (businessName || `${fullName} Studio`) : '',
+            city,
+            state,
+            pincode,
+            address: fullAddress,
+          }
+        });
+        if (authRes?.token) {
+          storage.setItem(API_JWT_STORAGE_KEY, authRes.token);
+        }
+      } catch (err) {
+        console.warn('PostgreSQL profile sync note:', err?.message || err);
+      }
+      return updatedProfile;
+    }
+
+    // Sync to PostgreSQL cleanly without stuffing JSON into business_name
     try {
       const cleanBizName = effectiveRole !== 'general' ? (businessName || `${fullName} Studio`) : null;
 
@@ -3524,7 +3744,7 @@ export const AppProvider = ({ children }) => {
         }
       }
     } catch (err) {
-      console.warn('Error saving user profile to Supabase:', err);
+      console.warn('Error saving user profile to PostgreSQL:', err);
     }
 
     return updatedProfile;
@@ -3845,7 +4065,7 @@ export const AppProvider = ({ children }) => {
     } catch (e) { }
   };
 
-  // Task 4: Real-time Abandoned Cart Sync to Supabase
+  // Task 4: Real-time Abandoned Cart Sync to PostgreSQL
   useEffect(() => {
     const syncAbandonedCart = async () => {
       const userId = userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '')) || 'guest_user';
@@ -4007,6 +4227,7 @@ export const AppProvider = ({ children }) => {
   const placeOrder = async ({
     deliveryType,
     address,
+    addressDetails = null,
     branch,
     notes,
     deliveryInstructions,
@@ -4050,16 +4271,32 @@ export const AppProvider = ({ children }) => {
         };
       });
 
+      const resolvedAddrObj = addressDetails || addresses.find(a => a.isDefault) || addresses[0] || null;
+      const shippingAddressPayload = resolvedAddrObj ? {
+        label: resolvedAddrObj.label || 'Home',
+        name: resolvedAddrObj.name || userProfile.name || 'Customer',
+        phone: resolvedAddrObj.phone || userProfile.phone || '',
+        houseNo: resolvedAddrObj.houseNo || '',
+        streetArea: resolvedAddrObj.streetArea || '',
+        landmark: resolvedAddrObj.landmark || '',
+        city: resolvedAddrObj.city || '',
+        state: resolvedAddrObj.state || '',
+        pincode: resolvedAddrObj.pincode || '',
+        country: resolvedAddrObj.country || 'India',
+        text: resolvedAddrObj.text || address || userProfile.address || '',
+      } : null;
+
       const formattedOrder = {
         id: newOrderId,
-        userName: userProfile.name || 'Customer',
-        phone: userProfile.phone || '',
+        userName: shippingAddressPayload?.name || userProfile.name || 'Customer',
+        phone: shippingAddressPayload?.phone || userProfile.phone || '',
         avatar: '',
         itemDescription: orderItems.map(i => `${i.product?.name || 'Item'}${i.shade ? ` - ${i.shade.name}` : ''}${i.purchaseOption?.optionName ? ` [${i.purchaseOption.optionName}]` : ''} (x${i.quantity})`).join(', ') || 'Cosmetics Package',
         userRole: userRole === 'salon' ? 'Salon Owner' : userRole === 'artist' ? 'Makeup Artist' : userRole === 'beautician' ? 'Beautician' : 'General Retail',
         branch: branch || selectedBranch || '',
         deliveryType: deliveryType || 'delivery',
-        deliveryAddress: address || userProfile.address || '',
+        deliveryAddress: address || shippingAddressPayload?.text || userProfile.address || '',
+        shippingAddress: shippingAddressPayload,
         deliveryInstructions: finalInstructions,
         totalAmount: finalTotalAmount,
         deliveryFee: computedDeliveryFee,
@@ -4081,6 +4318,45 @@ export const AppProvider = ({ children }) => {
       });
 
       try {
+        if (IS_POSTGRES_API_MODE) {
+          const res = await apiRequest('/api/orders', {
+            method: 'POST',
+            body: {
+              customerName: String(formattedOrder.userName || 'Customer').trim() || 'Customer',
+              customerPhone: String(formattedOrder.phone || userProfile?.phone || '0000000000').trim(),
+              deliveryAddress: String(formattedOrder.deliveryAddress || 'Store Pickup / Address').trim(),
+              shippingAddress: shippingAddressPayload || undefined,
+              paymentMethod: cleanPayMethod === 'upi' ? 'upi' : 'cod',
+              upiReference: formattedOrder.upiReference || '',
+              items: orderItems
+                .filter(i => i.product?.id || i.productId)
+                .map(i => ({
+                  productId: String(i.product?.id || i.productId),
+                  shadeId: i.shade?.id ? String(i.shade.id) : undefined,
+                  quantity: Math.max(1, Math.round(Number(i.quantity) || 1)),
+                }))
+            }
+          });
+          const srvOrder = res?.order || {};
+          const syncedOrder = {
+            ...formattedOrder,
+            id: srvOrder.order_number || srvOrder.id || formattedOrder.id,
+            dbId: srvOrder.id || formattedOrder.id,
+            orderNumber: srvOrder.order_number || formattedOrder.id,
+            subtotal: Number(srvOrder.subtotal ?? cartSubtotal),
+            deliveryFee: Number(srvOrder.delivery_fee ?? formattedOrder.deliveryFee),
+            totalAmount: Number(srvOrder.total_amount ?? formattedOrder.totalAmount),
+          };
+          setOrders(prev => {
+            const next = [syncedOrder, ...prev.filter(o => o.id !== formattedOrder.id && o.id !== syncedOrder.id)];
+            setCachedData('salbeau_cache_orders', next);
+            return next;
+          });
+          setCart([]);
+          storage.removeItem('salbeau_cache_cart').catch(() => {});
+          return syncedOrder;
+        }
+
         const orderPayload = {
           id: newOrderId,
           user_id: userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '').slice(-10)) || null,
@@ -4118,7 +4394,7 @@ export const AppProvider = ({ children }) => {
               functionality: 'placeOrder',
               error: fallbackErr
             });
-            console.error('Error writing order to Supabase:', fallbackErr);
+            console.error('Error writing order to PostgreSQL:', fallbackErr);
           }
         }
       } catch (e) {
@@ -4131,27 +4407,31 @@ export const AppProvider = ({ children }) => {
           functionality: 'placeOrder',
           error: e
         });
-        console.error('Error writing order to Supabase:', e);
+        console.error('Error writing order to PostgreSQL:', e);
       }
 
       // Mark abandoned cart as Converted in background so Checkout API returns immediately (<1s)
-      const userId = userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '')) || 'guest_user';
-      supabase.from('abandoned_carts').upsert({
-        id: `cart_${userId}`,
-        user_id: userId,
-        user_name: userProfile?.name || 'Customer',
-        phone: userProfile?.phone || '',
-        user_role: userRole || 'general',
-        items: orderItems,
-        cart_value: cartSubtotal,
-        item_count: cart.reduce((s, i) => s + i.quantity, 0),
-        status: 'converted',
-        order_id: newOrderId,
-        converted_at: now.toISOString(),
-        updated_at: now.toISOString()
-      }).catch((e) => {
-        console.warn('Error updating converted abandoned cart in Supabase:', e);
-      });
+      if (!IS_POSTGRES_API_MODE) {
+        const userId = userProfile?.id || ('u_' + (userProfile?.phone || '').replace(/\D/g, '')) || 'guest_user';
+        Promise.resolve(
+          supabase.from('abandoned_carts').upsert({
+            id: `cart_${userId}`,
+            user_id: userId,
+            user_name: userProfile?.name || 'Customer',
+            phone: userProfile?.phone || '',
+            user_role: userRole || 'general',
+            items: orderItems,
+            cart_value: cartSubtotal,
+            item_count: cart.reduce((s, i) => s + i.quantity, 0),
+            status: 'converted',
+            order_id: newOrderId,
+            converted_at: now.toISOString(),
+            updated_at: now.toISOString()
+          })
+        ).catch((e) => {
+          console.warn('Error updating converted abandoned cart in PostgreSQL:', e);
+        });
+      }
 
       setCart([]);
       storage.removeItem('salbeau_cache_cart').catch(() => {});
@@ -4236,7 +4516,7 @@ export const AppProvider = ({ children }) => {
       }).eq('id', orderId);
       if (dbError) throw dbError;
     } catch (e) {
-      console.warn('Error cancelling item in Supabase:', e);
+      console.warn('Error cancelling item in PostgreSQL:', e);
       return { success: false, reason: e.message || 'Database error while cancelling item' };
     }
 
@@ -4290,7 +4570,7 @@ export const AppProvider = ({ children }) => {
         { orderId, screen: 'orders', eventType: 'cancelled' }
       ).catch(() => { });
     } catch (e) {
-      console.warn('Error cancelling order in Supabase:', e);
+      console.warn('Error cancelling order in PostgreSQL:', e);
       return { success: false, reason: e.message || 'Database error while cancelling order' };
     }
 
@@ -4342,7 +4622,7 @@ export const AppProvider = ({ children }) => {
       }
       if (dbError) throw dbError;
     } catch (e) {
-      console.warn('Error updating order in Supabase:', e);
+      console.warn('Error updating order in PostgreSQL:', e);
       return { success: false, reason: e.message || 'Database error while editing order' };
     }
 
@@ -4379,7 +4659,7 @@ export const AppProvider = ({ children }) => {
       if (p && p.id != null) byId.set(String(p.id), p);
     }
     return recentlyViewedIds
-      .map(id => byId.get(String(id)))
+      .map(id => byId.get(String(id)) || byId.get(String(id).split('__')[0]))
       .filter(Boolean);
   }, [recentlyViewedIds, activeProducts]);
 

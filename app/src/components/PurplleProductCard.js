@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '../context/AppContext';
 import { getSafeImageSource } from '../utils/imageUtils';
 import { ProgressiveProductImage } from './common/ProgressiveProductImage';
 import { getCartKey, getSafeProductShadesList } from '../utils/cartKeyUtils';
@@ -25,7 +26,9 @@ export const PurplleProductCard = React.memo(({
   className = '',
   style = {}
 }) => {
-  const openShadeSheet = onOpenShadeSheet;
+  const appCtx = useApp() || {};
+  const openShadeSheet = onOpenShadeSheet || appCtx.openShadeSheet;
+  const lastSelectedShades = appCtx.lastSelectedShades || {};
   // Extract all active, valid shades
   const shades = useMemo(() => {
     return getSafeProductShadesList(product);
@@ -41,21 +44,33 @@ export const PurplleProductCard = React.memo(({
     return hasShades ? shades[0] : null;
   });
 
-  // Keep selectedShade in sync if product changes
+  const effectiveParentId = product?.parentProduct?.id || product?.parentProductId || product?.id;
+
+  // Keep selectedShade in sync if product or remembered shade changes
   React.useEffect(() => {
+    const remembered = effectiveParentId ? lastSelectedShades?.[effectiveParentId] : null;
     if (product?.isVariantChild && product?.variantData) {
       setSelectedShade(product.variantData);
     } else if (hasShades) {
+      if (remembered) {
+        const matched = shades.find(s =>
+          (s.id && remembered.id && String(s.id) === String(remembered.id)) ||
+          (s.name && remembered.name && s.name.toLowerCase() === remembered.name.toLowerCase())
+        );
+        if (matched) {
+          setSelectedShade(matched);
+          return;
+        }
+      }
       if (!selectedShade || !shades.some(s => (s.id || s.name) === (selectedShade.id || selectedShade.name))) {
         setSelectedShade(shades[0]);
       }
     } else {
       setSelectedShade(null);
     }
-  }, [product?.id, product?.realVariantId, hasShades, shades]);
+  }, [product?.id, product?.realVariantId, hasShades, shades, effectiveParentId, lastSelectedShades]);
 
   // Active cartKey belongs STRICTLY to selected shade (or parent if no shades)
-  const effectiveParentId = product?.parentProduct?.id || product?.parentProductId || product?.id;
   const currentCartKey = useMemo(() => {
     return getCartKey(effectiveParentId, hasShades ? selectedShade : (product?.variantData || null));
   }, [effectiveParentId, hasShades, selectedShade, product?.variantData]);
@@ -167,12 +182,13 @@ export const PurplleProductCard = React.memo(({
 
   const isLiked = isFavorite ? isFavorite(product?.id) : false;
 
-  const handleOpenShades = (e) => {
+  const handleOpenShades = (e, targetShade = null) => {
     e?.stopPropagation?.();
+    const shadeToFocus = targetShade || selectedShade;
     if (onOpenShadeSheet) {
-      onOpenShadeSheet(product, selectedShade);
+      onOpenShadeSheet(product, shadeToFocus);
     } else if (openShadeSheet) {
-      openShadeSheet(product, selectedShade);
+      openShadeSheet(product, shadeToFocus);
     }
   };
 
@@ -288,6 +304,7 @@ export const PurplleProductCard = React.memo(({
                   (selectedShade.name && shade.name && selectedShade.name === shade.name)
                 );
                 const shadeName = resolveShadeDisplayName(shade, idx + 1);
+                const shadeHex = shade.hexColor || shade.hex_color || shade.hex || '#D81B60';
 
                 return (
                   <TouchableOpacity
@@ -297,28 +314,44 @@ export const PurplleProductCard = React.memo(({
                       setSelectedShade(shade);
                       if (rememberSelectedShade && effectiveParentId) {
                         rememberSelectedShade(effectiveParentId, shade);
+                      } else if (appCtx.rememberSelectedShade && effectiveParentId) {
+                        appCtx.rememberSelectedShade(effectiveParentId, shade);
                       }
                       if (setGlobalSelectedShade) {
                         setGlobalSelectedShade(shade);
                       }
-                      onPressProduct?.(product, shade);
+                      handleOpenShades(e, shade);
                     }}
                     activeOpacity={0.75}
                     hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                     style={{
-                      paddingHorizontal: 7,
-                      paddingVertical: 3,
-                      borderRadius: 6,
-                      backgroundColor: isSelected ? '#FFF0F5' : '#F9FAFB',
-                      borderColor: isSelected ? '#D81B60' : '#E5E7EB',
-                      borderWidth: 1,
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 3,
+                      paddingHorizontal: 4,
+                      paddingVertical: 2,
+                      minWidth: 42,
+                      maxWidth: 64,
+                      backgroundColor: 'transparent',
                     }}
                   >
+                    <View
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        backgroundColor: shadeHex,
+                        borderWidth: isSelected ? 1.5 : 1,
+                        borderColor: isSelected ? '#D81B60' : 'rgba(0,0,0,0.15)',
+                      }}
+                    />
                     <Text
                       style={{
-                        fontSize: 9,
+                        fontSize: 8.5,
                         fontWeight: isSelected ? '800' : '600',
                         color: isSelected ? '#D81B60' : '#374151',
+                        textAlign: 'center',
                       }}
                       numberOfLines={1}
                     >

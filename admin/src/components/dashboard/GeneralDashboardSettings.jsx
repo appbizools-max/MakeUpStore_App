@@ -386,7 +386,7 @@ export default function GeneralDashboardSettings({ onToast }) {
                       value={localFreeThreshold}
                       onChange={(e) => setLocalFreeThreshold(e.target.value)}
                       className="w-full px-3 py-1.5 rounded-xl border border-pink-200 bg-white text-xs font-bold text-gray-900 outline-none focus:border-[#D81B60]"
-                      placeholder="500"
+                      placeholder=""
                     />
                   </div>
 
@@ -400,7 +400,7 @@ export default function GeneralDashboardSettings({ onToast }) {
                       value={localMaxCod}
                       onChange={(e) => setLocalMaxCod(e.target.value)}
                       className="w-full px-3 py-1.5 rounded-xl border border-pink-200 bg-white text-xs font-bold text-gray-900 outline-none focus:border-[#D81B60]"
-                      placeholder="5000"
+                      placeholder=""
                     />
                   </div>
 
@@ -413,7 +413,7 @@ export default function GeneralDashboardSettings({ onToast }) {
                       value={localEstimatedTime}
                       onChange={(e) => setLocalEstimatedTime(e.target.value)}
                       className="w-full px-3 py-1.5 rounded-xl border border-pink-200 bg-white text-xs font-bold text-gray-900 outline-none focus:border-[#D81B60]"
-                      placeholder="Same Day / 24-48 Hours"
+                      placeholder=""
                     />
                   </div>
                 </div>

@@ -61,7 +61,7 @@ export const OrderRejectionDrawer = ({
               <input
                 type="text"
                 required
-                placeholder="State custom reason..."
+                placeholder=""
                 value={customRejectionReason}
                 onChange={(e) => setCustomRejectionReason(e.target.value)}
                 className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -111,7 +111,7 @@ export const OrderAcceptanceDrawer = ({
             </div>
             <div>
               <h3 className="font-extrabold text-base text-gray-900 tracking-wide uppercase">
-                Accept Order #{order.id}
+                Accept Order #{order.orderNumber || order.order_number || order.id}
               </h3>
               <span className="text-[11px] text-gray-500 font-medium block">
                 Customer: <strong className="text-gray-800">{order.userName || 'Customer'}</strong> ({order.userRole || 'General'})

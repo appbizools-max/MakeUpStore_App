@@ -217,7 +217,7 @@ export default function RestoreDataPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search data name, ID, actor, reason..."
+            placeholder=""
             className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] text-gray-800 font-medium"
           />
         </div>
@@ -502,7 +502,7 @@ export default function RestoreDataPage() {
               type="text"
               value={permConfirmText}
               onChange={(e) => setPermConfirmText(e.target.value)}
-              placeholder="DELETE"
+              placeholder=""
               className="w-full p-3 rounded-xl border border-rose-200 outline-none focus:border-rose-600 text-xs font-mono mb-5"
             />
 

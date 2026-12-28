@@ -607,7 +607,7 @@ export const SearchableCombobox = ({
                   value={manualText}
                   onChange={(e) => setManualText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit(manualText)}
-                  placeholder="Type new item name..."
+                  placeholder=""
                   className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-600 focus:bg-white"
                 />
                 <button
@@ -710,7 +710,7 @@ export const ProductNameCell = ({
             onKeyDown(e);
           }
         }}
-        placeholder="Enter Product Name..."
+        placeholder=""
         className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 rounded-lg text-[13px] font-bold text-slate-900 outline-none transition-all shadow-2xs placeholder:text-slate-400 placeholder:font-normal"
       />
 
@@ -860,7 +860,7 @@ export const ShadeNameCell = ({
             onKeyDown(e);
           }
         }}
-        placeholder="e.g. Ruby Red"
+        placeholder=""
         className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] font-bold text-slate-900 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 shadow-2xs placeholder:text-slate-400 placeholder:font-normal"
       />
 
@@ -1311,7 +1311,7 @@ export const BulkProductEntryModal = ({
     errors: []
   });
 
-  // Access Supabase admin methods safely from context
+  // Access PostgreSQL admin methods safely from context
   let adminCtx = null;
   try {
     adminCtx = useAdmin();
@@ -1338,7 +1338,7 @@ export const BulkProductEntryModal = ({
     )
   );
 
-  // Master hierarchy fetched from Supabase (subcategories + variant types per category)
+  // Master hierarchy fetched from PostgreSQL (subcategories + variant types per category)
   // Shape: { byCategory: { [categoryName]: { subcategories: string[], variantTypes: string[] } } }
   const [masterHierarchy, setMasterHierarchy] = useState({ byCategory: {} });
 
@@ -3358,7 +3358,7 @@ export const BulkProductEntryModal = ({
     }
     if (!file) return;
 
-    // Store exact original uploaded Excel file in Supabase Storage + base64 fallback
+    // Store exact original uploaded Excel file in PostgreSQL Storage + base64 fallback
     uploadOriginalExcelFile(file, supabaseAdmin || supabase).then((meta) => {
       lastUploadedFileMetaRef.current = {
         file_name: file.name,
@@ -3836,7 +3836,7 @@ export const BulkProductEntryModal = ({
         });
       }
 
-      // 4. Instantly refresh Supabase query cache and product catalog
+      // 4. Instantly refresh PostgreSQL query cache and product catalog
       if (adminCtx?.refreshData) {
         await adminCtx.refreshData();
       }
@@ -4094,7 +4094,7 @@ export const BulkProductEntryModal = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search in table... (Ctrl+F)"
+                  placeholder=""
                   className="pl-9 pr-14 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium outline-none focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 w-60 text-slate-900 shadow-2xs"
                 />
                 <span className="absolute right-2 top-2 text-[10px] font-mono text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 bg-white font-bold">
@@ -4518,7 +4518,7 @@ export const BulkProductEntryModal = ({
                   value={topBarcodeInput}
                   onChange={(e) => setTopBarcodeInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleGlobalBarcodeLookup()}
-                  placeholder="Scan / Enter Barcode"
+                  placeholder=""
                   className="py-1.5 px-2.5 text-xs font-mono font-bold text-slate-900 outline-none w-48 placeholder:font-normal"
                 />
                 <button
@@ -5166,7 +5166,7 @@ export const BulkProductEntryModal = ({
                                   if (e.key === 'Enter') handleLookupRowBarcode(row._id, e.target.value);
                                   handleCellKeyDown(e, row._id, 'barcode');
                                 }}
-                                placeholder="Enter barcode..."
+                                placeholder=""
                                 className={`w-full h-9 pl-2.5 pr-7 bg-white border rounded-lg font-mono text-xs font-bold outline-none shadow-2xs placeholder:text-slate-400 placeholder:font-normal ${row._fieldErrors?.barcode
                                     ? 'border-rose-400 bg-rose-50/40 ring-1 ring-rose-200 text-rose-900'
                                     : 'border-slate-300 text-slate-900 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100'
@@ -5275,7 +5275,7 @@ export const BulkProductEntryModal = ({
                               onChange={(val) => handleCellChange(row._id, 'brand', val)}
                               onNextFocus={() => focusField(row._id, 'parentSku')}
                               options={availableBrands}
-                              placeholder="Select Brand"
+                              placeholder=""
                               searchPlaceholder="Search brand..."
                               allowManual={false}
                               externalNotice={{
@@ -5355,7 +5355,7 @@ export const BulkProductEntryModal = ({
                               value={row.parentSku || ''}
                               onChange={(e) => handleCellChange(row._id, 'parentSku', e.target.value.toUpperCase())}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'parentSku')}
-                              placeholder="e.g. LAK-LIP-MAT001"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 shadow-2xs placeholder:text-slate-400 placeholder:font-normal"
                             />
                             {row.variantSku && row.variantSku !== row.parentSku && (
@@ -5443,7 +5443,7 @@ export const BulkProductEntryModal = ({
                               onChange={(val) => handleCellChange(row._id, 'category', val)}
                               onNextFocus={() => focusField(row._id, 'subcategory')}
                               options={availableCategories}
-                              placeholder="Select Category"
+                              placeholder=""
                               searchPlaceholder="Search category..."
                               allowManual={true}
                               externalNotice={{
@@ -5480,7 +5480,7 @@ export const BulkProductEntryModal = ({
                               }}
                               onNextFocus={() => focusField(row._id, 'shade')}
                               options={getSubcategoriesForCategory(row.category)}
-                              placeholder="Select Subcategory"
+                              placeholder=""
                               searchPlaceholder="Search subcategory..."
                               disabled={false}
                               allowManual={true}
@@ -5568,7 +5568,7 @@ export const BulkProductEntryModal = ({
                                         value={row.hexColor || ''}
                                         onChange={(e) => handleCellChange(row._id, 'hexColor', e.target.value)}
                                         onKeyDown={(e) => handleCellKeyDown(e, row._id, 'hexColor')}
-                                        placeholder="e.g. #D4A373"
+                                        placeholder=""
                                         className={`w-24 h-8 px-2 bg-white border rounded-lg text-xs font-mono font-bold outline-none uppercase ${
                                           isInvalidHex
                                             ? 'border-rose-400 text-rose-700 bg-rose-50/40'
@@ -5615,7 +5615,7 @@ export const BulkProductEntryModal = ({
                                 value={row.mrp ?? ''}
                                 onChange={(e) => handleCellChange(row._id, 'mrp', e.target.value === '' ? '' : Number(e.target.value))}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'mrp')}
-                                placeholder="0"
+                                placeholder=""
                                 className={`w-full h-9 pl-6 pr-2.5 text-right bg-white border rounded-lg text-xs font-mono font-black outline-none shadow-2xs ${row._fieldErrors?.mrp
                                     ? 'border-rose-400 bg-rose-50 text-rose-900'
                                     : 'border-purple-300 text-purple-950 focus:border-purple-600 focus:ring-2 focus:ring-purple-100'
@@ -5638,7 +5638,7 @@ export const BulkProductEntryModal = ({
                                 value={row.generalDiscount ?? ''}
                                 onChange={(e) => handleCellChange(row._id, 'generalDiscount', e.target.value === '' ? '' : Number(e.target.value))}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'generalDiscount')}
-                                placeholder="0"
+                                placeholder=""
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
                                 title="General Discount %"
                               />
@@ -5653,7 +5653,7 @@ export const BulkProductEntryModal = ({
                                   value={row.generalPrice !== '' && row.generalPrice !== undefined ? row.generalPrice : (rowPrices.genP || '')}
                                   onChange={(e) => handleCellChange(row._id, 'generalPrice', e.target.value === '' ? '' : Number(e.target.value))}
                                   onKeyDown={(e) => handleCellKeyDown(e, row._id, 'generalPrice')}
-                                  placeholder="0"
+                                  placeholder=""
                                   className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
                                   title="General User Cost / Price (₹)"
                                 />
@@ -5675,7 +5675,7 @@ export const BulkProductEntryModal = ({
                                 value={row.salonDiscount ?? ''}
                                 onChange={(e) => handleCellChange(row._id, 'salonDiscount', e.target.value === '' ? '' : Number(e.target.value))}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'salonDiscount')}
-                                placeholder="0"
+                                placeholder=""
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
                                 title="Salon Discount %"
                               />
@@ -5690,7 +5690,7 @@ export const BulkProductEntryModal = ({
                                   value={row.salonPrice !== '' && row.salonPrice !== undefined ? row.salonPrice : (rowPrices.salonP || '')}
                                   onChange={(e) => handleCellChange(row._id, 'salonPrice', e.target.value === '' ? '' : Number(e.target.value))}
                                   onKeyDown={(e) => handleCellKeyDown(e, row._id, 'salonPrice')}
-                                  placeholder="0"
+                                  placeholder=""
                                   className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
                                   title="Salon Cost / Price (₹)"
                                 />
@@ -5712,7 +5712,7 @@ export const BulkProductEntryModal = ({
                                 value={row.artistDiscount ?? ''}
                                 onChange={(e) => handleCellChange(row._id, 'artistDiscount', e.target.value === '' ? '' : Number(e.target.value))}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'artistDiscount')}
-                                placeholder="0"
+                                placeholder=""
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
                                 title="Artist Discount %"
                               />
@@ -5727,7 +5727,7 @@ export const BulkProductEntryModal = ({
                                   value={row.artistPrice !== '' && row.artistPrice !== undefined ? row.artistPrice : (rowPrices.artistP || '')}
                                   onChange={(e) => handleCellChange(row._id, 'artistPrice', e.target.value === '' ? '' : Number(e.target.value))}
                                   onKeyDown={(e) => handleCellKeyDown(e, row._id, 'artistPrice')}
-                                  placeholder="0"
+                                  placeholder=""
                                   className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
                                   title="Makeup Artist Cost / Price (₹)"
                                 />
@@ -5749,7 +5749,7 @@ export const BulkProductEntryModal = ({
                                 value={row.beauticianDiscount ?? ''}
                                 onChange={(e) => handleCellChange(row._id, 'beauticianDiscount', e.target.value === '' ? '' : Number(e.target.value))}
                                 onKeyDown={(e) => handleCellKeyDown(e, row._id, 'beauticianDiscount')}
-                                placeholder="0"
+                                placeholder=""
                                 className="w-12 h-9 px-1 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-purple-600"
                                 title="Beautician Discount %"
                               />
@@ -5764,7 +5764,7 @@ export const BulkProductEntryModal = ({
                                   value={row.beauticianPrice !== '' && row.beauticianPrice !== undefined ? row.beauticianPrice : (rowPrices.beauticianP || '')}
                                   onChange={(e) => handleCellChange(row._id, 'beauticianPrice', e.target.value === '' ? '' : Number(e.target.value))}
                                   onKeyDown={(e) => handleCellKeyDown(e, row._id, 'beauticianPrice')}
-                                  placeholder="0"
+                                  placeholder=""
                                   className="w-[78px] h-9 pl-4 pr-1.5 text-right bg-white border border-purple-200 rounded-lg text-xs font-mono font-black text-purple-950 outline-none focus:border-purple-600"
                                   title="Beautician Cost / Price (₹)"
                                 />
@@ -5783,7 +5783,7 @@ export const BulkProductEntryModal = ({
                                 min={0}
                                 max={28}
                                 step="0.5"
-                                placeholder="%"
+                                placeholder=""
                                 value={row.gst !== '' && row.gst !== undefined ? row.gst : ''}
                                 onChange={(e) => {
                                   const raw = e.target.value;
@@ -5822,7 +5822,7 @@ export const BulkProductEntryModal = ({
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                placeholder="0.00"
+                                placeholder=""
                                 value={
                                   row.gstAmount !== '' && row.gstAmount !== undefined
                                     ? row.gstAmount
@@ -5847,7 +5847,7 @@ export const BulkProductEntryModal = ({
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                placeholder="0.00"
+                                placeholder=""
                                 value={
                                   row.finalMrp !== '' && row.finalMrp !== undefined
                                     ? row.finalMrp
@@ -5937,7 +5937,7 @@ export const BulkProductEntryModal = ({
                                   handleCellKeyDown(e, row._id, 'description');
                                 }
                               }}
-                              placeholder="Enter product description..."
+                              placeholder=""
                               className="w-full h-9 py-1 px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 outline-none focus:border-indigo-600 resize-none"
                             />
                           </td>
@@ -5954,7 +5954,7 @@ export const BulkProductEntryModal = ({
                                 handleCellChange(row._id, 'highlights', list);
                               }}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'highlights')}
-                              placeholder="e.g. Matte Finish; Waterproof"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 outline-none focus:border-indigo-600"
                             />
                           </td>
@@ -5968,7 +5968,7 @@ export const BulkProductEntryModal = ({
                               value={row.variantName || ''}
                               onChange={(e) => handleCellChange(row._id, 'variantName', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'variantName')}
-                              placeholder="e.g. Red Carpet"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 outline-none"
                             />
                           </td>
@@ -5981,7 +5981,7 @@ export const BulkProductEntryModal = ({
                               value={row.shadeCode || ''}
                               onChange={(e) => handleCellChange(row._id, 'shadeCode', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'shadeCode')}
-                              placeholder="01"
+                              placeholder=""
                               className="w-full h-9 px-2 text-center bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 outline-none"
                             />
                           </td>
@@ -5994,7 +5994,7 @@ export const BulkProductEntryModal = ({
                               value={row.variantBarcode || ''}
                               onChange={(e) => handleCellChange(row._id, 'variantBarcode', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'variantBarcode')}
-                              placeholder="Child Barcode..."
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 outline-none"
                             />
                           </td>
@@ -6007,7 +6007,7 @@ export const BulkProductEntryModal = ({
                               value={row.finish || ''}
                               onChange={(e) => handleCellChange(row._id, 'finish', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'finish')}
-                              placeholder="Matte / Dewy"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-emerald-950 outline-none"
                             />
                           </td>
@@ -6020,7 +6020,7 @@ export const BulkProductEntryModal = ({
                               value={row.skinType || ''}
                               onChange={(e) => handleCellChange(row._id, 'skinType', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'skinType')}
-                              placeholder="All / Oily / Dry"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-emerald-950 outline-none"
                             />
                           </td>
@@ -6033,7 +6033,7 @@ export const BulkProductEntryModal = ({
                               value={row.coverage || ''}
                               onChange={(e) => handleCellChange(row._id, 'coverage', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'coverage')}
-                              placeholder="Full / Medium"
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-emerald-950 outline-none"
                             />
                           </td>
@@ -6046,7 +6046,7 @@ export const BulkProductEntryModal = ({
                               value={row.productImageUrl || ''}
                               onChange={(e) => handleCellChange(row._id, 'productImageUrl', e.target.value)}
                               onKeyDown={(e) => handleCellKeyDown(e, row._id, 'productImageUrl')}
-                              placeholder="https://..."
+                              placeholder=""
                               className="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 outline-none"
                             />
                           </td>
@@ -6301,7 +6301,7 @@ export const BulkProductEntryModal = ({
                                                       <input
                                                         type="number"
                                                         min="1"
-                                                        placeholder="3"
+                                                        placeholder=""
                                                         value={tier.minQty ?? ''}
                                                         onChange={(e) => handleUpdateTierInRow(row._id, activeTierRoleTab, tIdx, 'minQty', e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
                                                         className="w-9 h-5 text-center bg-slate-50 border border-slate-200 rounded px-0.5 font-bold text-slate-900 text-[10.5px]"
@@ -6353,7 +6353,7 @@ export const BulkProductEntryModal = ({
                                       rows={3}
                                       value={row.description || ''}
                                       onChange={(e) => handleCellChange(row._id, 'description', e.target.value)}
-                                      placeholder="Enter product description manually (optional)..."
+                                      placeholder=""
                                       className="w-full h-16 p-2 bg-white rounded-lg border border-slate-300 text-xs font-medium text-slate-900 outline-none focus:border-indigo-600 leading-snug resize-none placeholder:text-slate-400"
                                     />
 
@@ -6466,7 +6466,7 @@ export const BulkProductEntryModal = ({
                                                                 attributes: { ...(r.attributes || {}), [attrKey]: val }
                                                               } : r));
                                                             }}
-                                                            placeholder="Enter value..."
+                                                            placeholder=""
                                                             className="w-full h-6 px-1.5 bg-slate-50 border border-slate-200 rounded text-[10px] font-semibold text-slate-800 outline-none focus:border-[#D81B60]"
                                                           />
                                                         )}
@@ -6805,7 +6805,7 @@ export const BulkProductEntryModal = ({
                                                       <input
                                                         type="number"
                                                         min="1"
-                                                        placeholder="3"
+                                                        placeholder=""
                                                         value={tier.minQty ?? ''}
                                                         onChange={(e) => handleUpdateTierInRow(row._id, activeTierRoleTab, tIdx, 'minQty', e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
                                                         className="w-16 h-7 text-center bg-white border border-slate-300 focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] rounded-md font-mono font-bold text-slate-900 text-xs outline-none"
@@ -6818,7 +6818,7 @@ export const BulkProductEntryModal = ({
                                                       <input
                                                         type="number"
                                                         min={tier.minQty || 1}
-                                                        placeholder="+"
+                                                        placeholder=""
                                                         value={tier.maxQty ?? ''}
                                                         onChange={(e) => handleUpdateTierInRow(row._id, activeTierRoleTab, tIdx, 'maxQty', e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
                                                         className="w-16 h-7 text-center bg-white border border-slate-300 focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] rounded-md font-mono font-bold text-slate-900 text-xs outline-none"
@@ -6833,7 +6833,7 @@ export const BulkProductEntryModal = ({
                                                         min="0"
                                                         max="100"
                                                         step="any"
-                                                        placeholder="0"
+                                                        placeholder=""
                                                         value={tier.discount ?? ''}
                                                         onChange={(e) => handleUpdateTierInRow(row._id, activeTierRoleTab, tIdx, 'discount', e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))}
                                                         className="w-16 h-7 text-center bg-white border border-slate-300 focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] rounded-md font-mono font-bold text-slate-900 text-xs outline-none"
@@ -6891,7 +6891,7 @@ export const BulkProductEntryModal = ({
                                         rows={4}
                                         value={row.description || ''}
                                         onChange={(e) => handleCellChange(row._id, 'description', e.target.value)}
-                                        placeholder="Enter product description manually (optional)..."
+                                        placeholder=""
                                         className="w-full h-24 p-2.5 bg-white rounded-lg border border-slate-300 text-xs font-medium text-slate-900 outline-none focus:border-indigo-600 leading-relaxed resize-none placeholder:text-slate-400"
                                       />
                                       <p className="text-[10.5px] text-slate-500 font-medium">
@@ -7953,7 +7953,7 @@ export const BulkProductEntryModal = ({
                     <label className="block font-bold text-gray-700 mb-1">Size / Weight / Volume</label>
                     <input
                       type="text"
-                      placeholder="e.g. 50, 100, 30"
+                      placeholder=""
                       value={bulkAttrForm.sizeValue}
                       onChange={e => setBulkAttrForm(prev => ({ ...prev, sizeValue: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
@@ -7986,7 +7986,7 @@ export const BulkProductEntryModal = ({
                     <label className="block font-bold text-gray-700 mb-1">Custom Unit</label>
                     <input
                       type="text"
-                      placeholder="e.g. drops, sachets"
+                      placeholder=""
                       value={bulkAttrForm.customSizeUnit}
                       onChange={e => setBulkAttrForm(prev => ({ ...prev, customSizeUnit: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
@@ -7999,7 +7999,7 @@ export const BulkProductEntryModal = ({
                     <label className="block font-bold text-gray-700 mb-1">Colour / Shade Name</label>
                     <input
                       type="text"
-                      placeholder="Leave blank to keep existing"
+                      placeholder=""
                       value={bulkAttrForm.shade}
                       onChange={e => setBulkAttrForm(prev => ({ ...prev, shade: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl border border-gray-200 font-semibold"
@@ -8016,7 +8016,7 @@ export const BulkProductEntryModal = ({
                       />
                       <input
                         type="text"
-                        placeholder="e.g. #FF5733"
+                        placeholder=""
                         value={bulkAttrForm.hexColor}
                         onChange={e => setBulkAttrForm(prev => ({ ...prev, hexColor: e.target.value.toUpperCase() }))}
                         className="flex-1 px-3 py-2 rounded-xl border border-gray-200 font-mono font-bold"
@@ -8032,7 +8032,7 @@ export const BulkProductEntryModal = ({
                     min={0}
                     max={28}
                     step="0.5"
-                    placeholder="Leave blank to keep existing (e.g. 18)"
+                    placeholder=""
                     value={bulkAttrForm.gst}
                     onChange={e => {
                       const v = e.target.value;

@@ -746,7 +746,7 @@ export const OrderManagementTable = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by Order ID, Customer, Product..."
+              placeholder=""
               className="w-full pl-9 pr-4 py-2 text-xs font-semibold rounded-xl border border-pink-100 bg-white placeholder-gray-400 text-gray-800 outline-none focus:border-[#D81B60] transition-colors"
             />
             {searchTerm && (
@@ -1032,7 +1032,7 @@ export const OrderManagementTable = ({
                       {/* 1. ORDER ID, FULFILLMENT & BRANCH */}
                       <td className={`py-4 px-4 align-top whitespace-nowrap sticky left-10 z-10 border-r border-pink-100/60 shadow-xs ${isSelected ? 'bg-pink-50' : 'bg-white'}`}>
                         <div className="font-extrabold text-[#D81B60] text-[12.5px] tracking-tight">
-                          {o.id}
+                          {o.orderNumber || o.order_number || o.id}
                         </div>
                         <div className="text-[10.5px] text-gray-400 font-medium mt-0.5">
                           {formatOrderDateTime(o.date || o.placedAt)}
@@ -1054,25 +1054,51 @@ export const OrderManagementTable = ({
                       </td>
 
                       {/* 2. CUSTOMER & ADDRESS */}
-                      <td className="py-4 px-4 align-top min-w-[190px]">
-                        <div className="flex items-start gap-2.5">
-                          {/* Avatar Circle with initial */}
-                          <div className="w-8 h-8 rounded-full bg-[#FFF0F5] border border-[#FADCE8] text-[#D81B60] font-extrabold flex items-center justify-center text-xs shrink-0 mt-0.5">
-                            {(o.userName || 'P').slice(0, 1).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-bold text-gray-900 text-xs">{o.userName || 'Customer'}</div>
-                            <div className="text-[11px] font-semibold text-gray-600 mt-0.5">
-                              {o.phone || 'No phone'}
-                            </div>
-                            {o.deliveryAddress && (
-                              <div className="text-[10px] text-gray-500 font-medium flex items-start gap-1 mt-1 max-w-[190px] leading-snug">
-                                <MapPin size={11} className="text-[#D81B60] shrink-0 mt-0.5" />
-                                <span className="line-clamp-2">{o.deliveryAddress}</span>
+                      <td className="py-4 px-4 align-top min-w-[230px] max-w-[290px]">
+                        {(() => {
+                          const sa = (o.shippingAddress || o.shipping_address || {});
+                          const hasStructured = Boolean(sa && (sa.houseNo || sa.streetArea || sa.city || sa.pincode));
+                          const recipientName = sa.name || o.userName || 'Customer';
+                          const recipientPhone = sa.phone || o.phone || 'No phone';
+                          const line1 = [sa.houseNo, sa.streetArea].filter(Boolean).join(', ');
+                          const line2 = [sa.landmark ? `Landmark: ${sa.landmark}` : ''].filter(Boolean).join('');
+                          const line3 = [sa.city, sa.state, sa.pincode].filter(Boolean).join(', ');
+                          const country = sa.country || (hasStructured ? 'India' : '');
+
+                          return (
+                            <div className="flex items-start gap-2.5">
+                              {/* Avatar Circle with initial */}
+                              <div className="w-8 h-8 rounded-full bg-[#FFF0F5] border border-[#FADCE8] text-[#D81B60] font-extrabold flex items-center justify-center text-xs shrink-0 mt-0.5">
+                                {String(recipientName).slice(0, 1).toUpperCase()}
                               </div>
-                            )}
-                          </div>
-                        </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold text-gray-900 text-xs">{recipientName}</div>
+                                <div className="text-[11px] font-semibold text-gray-600 mt-0.5">
+                                  {recipientPhone}
+                                </div>
+                                {hasStructured ? (
+                                  <div className="text-[10.5px] text-gray-600 font-medium flex items-start gap-1 mt-1 leading-relaxed">
+                                    <MapPin size={11} className="text-[#D81B60] shrink-0 mt-0.5" />
+                                    <div className="space-y-0.5">
+                                      {line1 && <div className="text-gray-800 font-semibold">{line1}</div>}
+                                      {line2 && <div className="text-gray-500">{line2}</div>}
+                                      {(line3 || country) && (
+                                        <div className="text-gray-700">
+                                          {[line3, country].filter(Boolean).join(', ')}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : o.deliveryAddress ? (
+                                  <div className="text-[10.5px] text-gray-600 font-medium flex items-start gap-1 mt-1 leading-relaxed">
+                                    <MapPin size={11} className="text-[#D81B60] shrink-0 mt-0.5" />
+                                    <span>{o.deliveryAddress}</span>
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* 3. PRODUCTS (QTY, IMAGE, SHADE COLOR & STORE DETAILS) */}
@@ -1650,7 +1676,7 @@ export const OrderManagementTable = ({
                 type="text"
                 value={cashNote}
                 onChange={(e) => setCashNote(e.target.value)}
-                placeholder="e.g. Received full cash at doorstep"
+                placeholder=""
                 className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-pink-100 outline-none focus:border-[#D81B60]"
               />
             </div>
@@ -1815,7 +1841,7 @@ export const OrderManagementTable = ({
                     type="text"
                     value={upiForm.upiName}
                     onChange={(e) => setUpiForm(prev => ({ ...prev, upiName: e.target.value }))}
-                    placeholder="e.g. Salbeau MakeUpStore or SALBEAU ENTERPRISES"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-900 outline-none focus:border-purple-600 shadow-2xs"
                   />
                   <span className="text-[10.5px] text-gray-500 font-medium mt-1 block">
@@ -1831,7 +1857,7 @@ export const OrderManagementTable = ({
                     type="text"
                     value={upiForm.upiId}
                     onChange={(e) => setUpiForm(prev => ({ ...prev, upiId: e.target.value.trim() }))}
-                    placeholder="Enter store UPI ID (e.g. merchant@upi)"
+                    placeholder=""
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-mono font-bold text-purple-900 outline-none focus:border-purple-600 shadow-2xs"
                   />
                   <span className="text-[10.5px] text-gray-500 font-medium mt-1 block">

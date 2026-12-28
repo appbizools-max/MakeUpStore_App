@@ -772,9 +772,11 @@ export const HomeScreen = () => {
   }, []);
 
   const handleProductSelect = useCallback((product, shade = null) => {
-    if (product?.id) {
+    const rawId = product?.parentProduct?.id || product?.parentProductId || product?.id;
+    if (rawId) {
+      const cleanId = String(rawId).split('__')[0];
       setRecentlyViewedIds(prev => {
-        const updated = [product.id, ...prev.filter(id => id !== product.id)].slice(0, 10);
+        const updated = [cleanId, ...prev.map(String).filter(id => id !== cleanId && id !== String(rawId))].slice(0, 10);
         storage.setItem('salbeau_recently_viewed_ids', JSON.stringify(updated)).catch(() => { });
         return updated;
       });
@@ -1041,35 +1043,6 @@ export const HomeScreen = () => {
       if (derived.length > 0) subs = derived;
     }
 
-    // High-fidelity fallback subcategories matching beauty store standards
-    if (!subs || subs.length === 0) {
-      const dLower = (activeDepartmentTab || '').toLowerCase();
-      if (dLower.includes('makeup')) {
-        subs = [
-          { id: 'sub_face', name: 'Face Makeup' },
-          { id: 'sub_eye', name: 'Eye Makeup' },
-          { id: 'sub_lip', name: 'Lip Makeup' },
-          { id: 'sub_cheeks', name: 'Cheeks' },
-          { id: 'sub_tools', name: 'Makeup Tools' },
-        ];
-      } else if (dLower.includes('skin')) {
-        subs = [
-          { id: 'sub_cleanser', name: 'Cleansers' },
-          { id: 'sub_serum', name: 'Serums & Essences' },
-          { id: 'sub_moisturizer', name: 'Moisturizers' },
-          { id: 'sub_sunscreen', name: 'Sunscreen' },
-          { id: 'sub_eye_care', name: 'Eye Creams' },
-        ];
-      } else if (dLower.includes('hair')) {
-        subs = [
-          { id: 'sub_shampoo', name: 'Shampoos' },
-          { id: 'sub_conditioner', name: 'Conditioners' },
-          { id: 'sub_hair_oil', name: 'Hair Oils' },
-          { id: 'sub_masks', name: 'Hair Masks' },
-          { id: 'sub_styling', name: 'Styling Serums' },
-        ];
-      }
-    }
     return subs || [];
   }, [isCategoryMode, activeDepartmentTab, categoryNavTabs, displayCategories, subcategories, activeProducts]);
 
@@ -1359,18 +1332,25 @@ export const HomeScreen = () => {
   }, [activeBrands, brands, activeProducts]);
   const topBrandsList = allBrandsList;
 
-  // Category-specific Brand list (strictly brands with products in currently selected category/subcategory)
+  // Category-specific Brand list (brands mapped to the selected category in DB or having products in it)
   const categoryBrandsList = useMemo(() => {
     if (!isCategoryMode) return topBrandsList;
-    const catProds = filteredCategoryProducts.length > 0 ? filteredCategoryProducts : [];
-    if (catProds.length === 0) return [];
+    const catLower = String(activeDepartmentTab || '').trim().toLowerCase();
     const catBrandNames = new Set();
-    catProds.forEach(p => {
+    (filteredCategoryProducts || []).forEach(p => {
       const bName = (p.brandName || p.brand || '').trim().toLowerCase();
       if (bName) catBrandNames.add(bName);
     });
-    return topBrandsList.filter(b => catBrandNames.has((b.name || '').trim().toLowerCase()));
-  }, [isCategoryMode, filteredCategoryProducts, topBrandsList]);
+    return topBrandsList.filter(b => {
+      const bNameLower = (b.name || '').trim().toLowerCase();
+      if (catBrandNames.has(bNameLower)) return true;
+      const bCats = Array.isArray(b.categories) ? b.categories : (b.category ? [b.category] : []);
+      return bCats.some(c => {
+        const cl = String(c || '').trim().toLowerCase();
+        return cl === catLower || cl.includes(catLower) || catLower.includes(cl);
+      });
+    });
+  }, [isCategoryMode, activeDepartmentTab, filteredCategoryProducts, topBrandsList]);
 
   // 4. New Arrivals & Recent Products (Admin-marked recent first, then newest real catalog products)
   const newArrivals = useMemo(() => {
@@ -1468,8 +1448,12 @@ export const HomeScreen = () => {
   // 6. Recently Viewed Products (User-specific tracking with persistence)
   const recentlyViewedProducts = useMemo(() => {
     if (!recentlyViewedIds.length || !activeProducts.length) return [];
+    const byId = new Map();
+    for (const p of activeProducts) {
+      if (p && p.id != null) byId.set(String(p.id), p);
+    }
     return recentlyViewedIds
-      .map(id => activeProducts.find(p => p.id === id))
+      .map(id => byId.get(String(id)) || byId.get(String(id).split('__')[0]))
       .filter(Boolean);
   }, [recentlyViewedIds, activeProducts]);
 
@@ -1603,16 +1587,6 @@ export const HomeScreen = () => {
             >
               {searchQuery || 'Search for skincare, makeup, hair care...'}
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              onPress={(e) => {
-                e.stopPropagation?.();
-                setCurrentScreen('search');
-              }}
-            >
-              <Ionicons name="scan-outline" size={19} color="#D81B60" />
-            </TouchableOpacity>
           </TouchableOpacity>
         </View>
 
@@ -1977,6 +1951,7 @@ export const HomeScreen = () => {
           <ContinuousBrandScroller
             brands={categoryBrandsList}
             onSelectBrand={(brand) => {
+              if (setSelectedCategory) setSelectedCategory(isCategoryMode ? activeDepartmentTab : null);
               if (setSelectedBrand) setSelectedBrand(brand);
               if (setGlobalSearchQuery) setGlobalSearchQuery('');
               setCurrentScreen('search');

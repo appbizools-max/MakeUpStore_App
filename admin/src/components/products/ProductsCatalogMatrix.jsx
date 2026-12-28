@@ -822,7 +822,7 @@ export default function ProductsCatalogMatrix({
           <Search size={15} className="text-[#D81B60] shrink-0" />
           <input
             type="text"
-            placeholder="Search by product name, brand, barcode, category or attributes..."
+            placeholder=""
             value={productSearch}
             onChange={(e) => {
               setProductSearch(e.target.value);
@@ -864,7 +864,7 @@ export default function ProductsCatalogMatrix({
               setProductBrandFilter(val === 'All Brands' ? 'all' : val);
               setProductCurrentPage(1);
             }}
-            placeholder="All Brands"
+            placeholder=""
             searchPlaceholder="Search brand..."
             emptyMessage="No brands found"
             compact={true}
@@ -880,7 +880,7 @@ export default function ProductsCatalogMatrix({
               setProductCategoryFilter(val === 'All Categories' ? 'all' : val);
               setProductCurrentPage(1);
             }}
-            placeholder="All Categories"
+            placeholder=""
             searchPlaceholder="Search category..."
             emptyMessage="No categories found"
             compact={true}
@@ -1908,7 +1908,7 @@ export default function ProductsCatalogMatrix({
                         {isEditing ? (
                           <input
                             type="text"
-                            placeholder="Barcode..."
+                            placeholder=""
                             value={editPrices.barcode !== undefined ? editPrices.barcode : p.barcode || ''}
                             onChange={(e) => setEditPrices({ ...editPrices, barcode: e.target.value })}
                             className="w-28 p-1.5 border border-[#D81B60] rounded-lg font-mono text-xs font-semibold text-gray-900 outline-none"
@@ -3020,7 +3020,7 @@ export default function ProductsCatalogMatrix({
                               <span className="text-xs font-black text-gray-800 shrink-0">Add Variant:</span>
                               <input
                                 type="text"
-                                placeholder="Variant Name (e.g. 50ml, Velvet Rose)"
+                                placeholder=""
                                 value={shadeFormDraft.name}
                                 onChange={(e) => setShadeFormDraft((prev) => ({ ...prev, name: e.target.value }))}
                                 className="flex-1 min-w-[140px] p-2 rounded-xl border border-pink-200 bg-white text-xs font-semibold outline-none focus:border-[#D81B60]"
@@ -3046,7 +3046,7 @@ export default function ProductsCatalogMatrix({
                                     />
                                     <input
                                       type="text"
-                                      placeholder="#HEX"
+                                      placeholder=""
                                       value={shadeFormDraft.hexColor}
                                       onChange={(e) => setShadeFormDraft((prev) => ({ ...prev, hexColor: e.target.value }))}
                                       className="w-20 p-2 rounded-xl border border-pink-200 bg-white font-mono text-[10px] font-bold text-gray-700 outline-none"
@@ -3055,7 +3055,7 @@ export default function ProductsCatalogMatrix({
                                 )}
                               <input
                                 type="number"
-                                placeholder="MRP (₹)"
+                                placeholder=""
                                 value={shadeFormDraft.priceOverride}
                                 onChange={(e) =>
                                   setShadeFormDraft((prev) => ({ ...prev, priceOverride: e.target.value }))

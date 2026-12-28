@@ -427,7 +427,6 @@ export const OrderDetailsScreen = ({ order: propOrder, onBack }) => {
   const deliveryFee = Number(order.deliveryFee ?? 0);
   const discountAmount = Number(order.discount ?? order.couponDiscount ?? 0);
   const totalAmount = Number(order.totalAmount ?? (itemsSubtotal + deliveryFee - discountAmount));
-  const gstAmount = Math.round(itemsSubtotal * 0.18); // 18% inclusive GST indicator
 
   return (
     <View className="flex-1 bg-[#FFFFFF]">
@@ -854,15 +853,26 @@ export const OrderDetailsScreen = ({ order: propOrder, onBack }) => {
                       </Text>
 
                       {/* Selected Shade and Swatch */}
-                      {shadeName && (
-                        <View className="flex-row items-center gap-1.5 mt-1 bg-gray-50/80 border border-gray-100 px-2 py-0.5 rounded-lg self-start">
-                          <View
-                            style={{ backgroundColor: shadeColor || '#D81B60' }}
-                            className="w-3 h-3 rounded-full border border-gray-300 shadow-2xs"
-                          />
-                          <Text className="text-[10px] font-bold text-[#554050]">
-                            Shade: {shadeName}
-                          </Text>
+                      {Boolean(shadeName || it.sku || it.product?.sku) && (
+                        <View className="flex-row items-center gap-1.5 mt-1 flex-wrap">
+                          {Boolean(shadeName) && (
+                            <View className="flex-row items-center gap-1.5 bg-gray-50/80 border border-gray-100 px-2 py-0.5 rounded-lg">
+                              <View
+                                style={{ backgroundColor: shadeColor || '#D81B60' }}
+                                className="w-3 h-3 rounded-full border border-gray-300 shadow-2xs"
+                              />
+                              <Text className="text-[10px] font-bold text-[#554050]">
+                                Shade: {shadeName}
+                              </Text>
+                            </View>
+                          )}
+                          {Boolean(it.sku || it.product?.sku) && (
+                            <View className="bg-gray-50/80 border border-gray-100 px-2 py-0.5 rounded-lg">
+                              <Text className="text-[9.5px] font-semibold text-[#8A7B85]">
+                                SKU: {it.sku || it.product?.sku}
+                              </Text>
+                            </View>
+                          )}
                         </View>
                       )}
                     </View>
@@ -1093,11 +1103,6 @@ export const OrderDetailsScreen = ({ order: propOrder, onBack }) => {
               <Text className="text-xs font-bold text-emerald-600">
                 {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
               </Text>
-            </View>
-
-            <View className="flex-row justify-between items-center py-1">
-              <Text className="text-[11px] text-[#8A7B85] font-medium">Estimated Taxes (GST 18% incl.)</Text>
-              <Text className="text-[11px] font-semibold text-[#8A7B85]">₹{gstAmount.toLocaleString('en-IN')}</Text>
             </View>
 
             <View className="border-t border-[#F0E3EA] pt-2.5 mt-1 flex-row justify-between items-center">

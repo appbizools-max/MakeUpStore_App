@@ -1093,7 +1093,7 @@ export default function LandingPage() {
                     type="text"
                     value={brandSearchQuery}
                     onChange={(e) => setBrandSearchQuery(e.target.value)}
-                    placeholder="Filter brands..."
+                    placeholder=""
                     className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[#E6CBD6] bg-[#FFF9FB] text-xs text-[#1E1118] focus:outline-none focus:border-[#9E2D5B]"
                   />
                 </div>
@@ -1187,6 +1187,19 @@ export default function LandingPage() {
                     <span className="pt-1.5 text-[#5E4150]">{hqAddress}</span>
                   </div>
                 )}
+
+                <div className="rounded-2xl overflow-hidden border border-[#F5DCE6] mt-2">
+                  <iframe
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3800.5500649403925!2d83.30886547495545!3d17.71870268322616!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a394315a5b8f7f1%3A0xb451512c0538b1f6!2sThe%20Makeup%20Store%20%E2%80%93%20Cosmetics%2C%20Skincare%2C%20Beauty%20%26%20More!5e0!3m2!1sen!2sin!4v1797662775876!5m2!1sen!2sin"
+                    title="The Makeup Store Location"
+                    width="100%"
+                    height="200"
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
               </div>
 
               {whatsappHref && (
@@ -1230,7 +1243,7 @@ export default function LandingPage() {
                       type="text"
                       required
                       aria-label="Your Name"
-                      placeholder="Your Name *"
+                      placeholder=""
                       value={contactForm.name}
                       onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
                       className="w-full px-4 py-3 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
@@ -1239,7 +1252,7 @@ export default function LandingPage() {
                       type="email"
                       required
                       aria-label="Email Address"
-                      placeholder="Email Address *"
+                      placeholder=""
                       value={contactForm.email}
                       onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
                       className="w-full px-4 py-3 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
@@ -1248,7 +1261,7 @@ export default function LandingPage() {
                   <input
                     type="tel"
                     aria-label="Phone Number"
-                    placeholder="Phone Number (Optional)"
+                    placeholder=""
                     value={contactForm.phone}
                     onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"
@@ -1257,7 +1270,7 @@ export default function LandingPage() {
                     rows={4}
                     required
                     aria-label="Your Message"
-                    placeholder="How can we help you? *"
+                    placeholder=""
                     value={contactForm.message}
                     onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#1E1118] placeholder-[#705060]/70 focus:outline-none focus:border-[#9E2D5B]"

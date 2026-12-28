@@ -871,7 +871,7 @@ export default function BannerManagementPage({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search banners..."
+            placeholder=""
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none focus:border-[#D81B60]"
@@ -1151,7 +1151,7 @@ export default function BannerManagementPage({
                     type="url"
                     value={formData.imageUrl}
                     onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value, mobileImageUrl: e.target.value })}
-                    placeholder="Or paste public image URL..."
+                    placeholder=""
                     className="flex-1 min-w-[200px] border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1169,7 +1169,7 @@ export default function BannerManagementPage({
                     type="url"
                     value={formData.mobileImageUrl || ''}
                     onChange={(e) => setFormData({ ...formData, mobileImageUrl: e.target.value })}
-                    placeholder="Optional vertical/mobile crop URL..."
+                    placeholder=""
                     className="w-full border border-pink-100 rounded-xl px-3 py-2 outline-none focus:border-[#D81B60]"
                   />
                 </div>
@@ -1282,7 +1282,7 @@ export default function BannerManagementPage({
                       <label className="block font-bold text-gray-700 mb-1">Search &amp; Select Product</label>
                       <input
                         type="text"
-                        placeholder="Type product name..."
+                        placeholder=""
                         value={productSearch}
                         onChange={(e) => setProductSearch(e.target.value)}
                         className="w-full border border-pink-100 rounded-xl px-3 py-1.5 mb-1"
@@ -1426,7 +1426,7 @@ export default function BannerManagementPage({
                           ...(formData.destinationType === 'SEARCH_RESULTS' ? { destinationId: val } : {})
                         });
                       }}
-                      placeholder="e.g. Matte Lipstick, Serum..."
+                      placeholder=""
                       className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white text-xs"
                     />
                   </div>
@@ -1468,7 +1468,7 @@ export default function BannerManagementPage({
                         type="text"
                         value={formData.offerConfig.offerTitle}
                         onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, offerTitle: e.target.value } })}
-                        placeholder="e.g., Buy 1 Lipstick, Get 1 Free"
+                        placeholder=""
                         className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
                       />
                     </div>
@@ -1500,7 +1500,7 @@ export default function BannerManagementPage({
                         type="text"
                         value={formData.offerConfig.terms}
                         onChange={(e) => setFormData({ ...formData, offerConfig: { ...formData.offerConfig, terms: e.target.value } })}
-                        placeholder="e.g., Valid on selected lipsticks. Free item equal or lesser value."
+                        placeholder=""
                         className="w-full border border-pink-100 rounded-xl px-3 py-2 bg-white"
                       />
                     </div>

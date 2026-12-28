@@ -94,9 +94,9 @@ describe('Bulk Product Entry Auto-Save Draft Workspace & 10k Scale Suite', () =>
     const uniqueSkus = new Set(parsed.map(r => r.sku));
     assert.equal(uniqueSkus.size, 10000);
 
-    // Save 10,000 rows into chunked draft storage
+    // Save 10,000 rows into chunked draft storage (CHUNK_SIZE = 150)
     const { chunks } = await saveDraftLocally({ id: 'draft_10k_perf', name: '10K Scale Test' }, parsed);
-    assert.equal(chunks.length, 20); // 10,000 / 500 per chunk
+    assert.equal(chunks.length, Math.ceil(10000 / 150)); // 10,000 / 150 per chunk = 67 chunks
 
     const loaded10k = await loadDraftSession('draft_10k_perf');
     assert.equal(loaded10k.rows.length, 10000);

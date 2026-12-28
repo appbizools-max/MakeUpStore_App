@@ -1,0 +1,134 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { query } from '@/lib/db';
+import { SESSION_COOKIE_NAME, signSessionToken, getServerSession } from '@/lib/auth';
+
+const customerLoginSchema = z.object({
+  phone: z.string().min(10).max(15),
+  name: z.string().min(1).max(120).optional(),
+  role: z.enum(['general', 'salon', 'artist', 'beautician']).optional(),
+  businessName: z.string().max(150).optional(),
+  gstNo: z.string().max(30).optional(),
+  city: z.string().max(80).optional(),
+  state: z.string().max(80).optional(),
+  pincode: z.string().max(12).optional(),
+  address: z.string().max(300).optional(),
+});
+
+export async function GET() {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json({ authenticated: false, user: null });
+  }
+  if (session.actorType === 'customer' && !session.userCode && session.sub) {
+    try {
+      const res = await query<{ user_code: string | null }>(
+        `SELECT user_code FROM users WHERE id = $1 AND is_deleted = FALSE LIMIT 1`,
+        [session.sub]
+      );
+      if (res.rows[0]?.user_code) {
+        return NextResponse.json({
+          authenticated: true,
+          user: { ...session, userCode: res.rows[0].user_code, user_code: res.rows[0].user_code },
+        });
+      }
+    } catch { /* ignore */ }
+  }
+  return NextResponse.json({ authenticated: true, user: session });
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const parsed = customerLoginSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const cleanPhone = parsed.data.phone.replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return NextResponse.json({ error: 'Valid 10-digit phone number is required' }, { status: 400 });
+    }
+
+    const existing = await query<{
+      id: string;
+      user_code: string | null;
+      phone: string;
+      name: string;
+      role: string;
+      b2b_verified: boolean;
+      verification_status: string;
+    }>(
+      `SELECT id, user_code, phone, name, role, b2b_verified, verification_status
+       FROM users WHERE phone = $1 AND is_deleted = FALSE LIMIT 1`,
+      [cleanPhone]
+    );
+
+    let user = existing.rows[0];
+    if (!user) {
+      const requestedRole = parsed.data.role || 'general';
+      const inserted = await query<{
+        id: string;
+        user_code: string | null;
+        phone: string;
+        name: string;
+        role: string;
+        b2b_verified: boolean;
+        verification_status: string;
+      }>(
+        `INSERT INTO users (phone, name, role, business_name, gst_no, city, state, pincode, address, verification_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id, user_code, phone, name, role, b2b_verified, verification_status`,
+        [
+          cleanPhone,
+          parsed.data.name || 'Customer',
+          requestedRole,
+          parsed.data.businessName || '',
+          parsed.data.gstNo || '',
+          parsed.data.city || '',
+          parsed.data.state || '',
+          parsed.data.pincode || '',
+          parsed.data.address || '',
+          requestedRole === 'general' ? 'unverified' : 'pending',
+        ]
+      );
+      user = inserted.rows[0];
+    }
+
+    const token = await signSessionToken({
+      sub: user.id,
+      actorType: 'customer',
+      role: user.role,
+      name: user.name || 'Customer',
+      userCode: user.user_code || undefined,
+      phone: user.phone,
+      b2bVerified: Boolean(user.b2b_verified && user.verification_status === 'approved'),
+    });
+
+    const res = NextResponse.json({ authenticated: true, user, token });
+    res.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return res;
+  } catch (err) {
+    return NextResponse.json(
+      { error: 'Authentication failed', message: err instanceof Error ? err.message : 'Unknown error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ authenticated: false });
+  res.cookies.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  return res;
+}

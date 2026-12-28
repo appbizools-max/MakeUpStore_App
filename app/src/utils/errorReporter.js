@@ -1,6 +1,6 @@
 /**
  * Centralized Error Reporting & Sanitized Diagnostics for Salbeau Mobile App.
- * Never logs or exports passwords, JWTs, OTPs, or Supabase secret keys.
+ * Never logs or exports passwords, JWTs, OTPs, or PostgreSQL secret keys.
  */
 
 export const ERROR_SEVERITY = Object.freeze({

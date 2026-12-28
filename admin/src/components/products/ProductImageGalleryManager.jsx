@@ -38,7 +38,7 @@ const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
  * 4. Image reordering (Move Left / Right), replacement in-place, and deletion
  * 5. Star/badge primary image selector
  * 6. Separate optional Variant / Shade Images section with individual 1:1 image boxes per variant
- * 7. Integrated with Supabase Storage ('products' bucket) and WebP optimization
+ * 7. Integrated with PostgreSQL Storage ('products' bucket) and WebP optimization
  * 8. Zero fake/default image injection - clean empty states
  */
 export default function ProductImageGalleryManager({
@@ -590,7 +590,7 @@ export default function ProductImageGalleryManager({
             <div className="flex items-center justify-between text-xs font-bold text-[#D81B60]">
               <span className="flex items-center gap-1.5">
                 <Loader2 size={13} className="animate-spin" />
-                Optimizing & uploading to Supabase Storage...
+                Optimizing & uploading to PostgreSQL Storage...
               </span>
               <span>{uploadProgress}%</span>
             </div>

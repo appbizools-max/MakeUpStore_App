@@ -536,7 +536,7 @@ export const validateVerificationDocumentFile = (file) => {
 };
 
 /**
- * Uploads a document/image to Supabase Storage verification-docs bucket with HD compression.
+ * Uploads a document/image to PostgreSQL Storage verification-docs bucket with HD compression.
  * Supports JPG, JPEG, PNG, and PDF. Compresses images to ~150-250KB while preserving HD readability.
  */
 export const uploadVerificationDocument = async (supabase, file, userId, customName = '') => {
@@ -576,7 +576,7 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
     }
   }
 
-  // Convert React Native { uri } file object to binary Uint8Array for Supabase Storage upload
+  // Convert React Native { uri } file object to binary Uint8Array for PostgreSQL Storage upload
   let binaryBody = uploadPayload;
   if (uploadPayload && typeof uploadPayload === 'object' && !(uploadPayload instanceof Blob) && !(uploadPayload instanceof ArrayBuffer) && !(uploadPayload instanceof Uint8Array) && uploadPayload.uri) {
     try {
@@ -636,7 +636,7 @@ export const uploadVerificationDocument = async (supabase, file, userId, customN
         }
       }
     } catch (authErr) {
-      console.warn('Supabase auth session lookup notice:', authErr?.message || authErr);
+      console.warn('PostgreSQL auth session lookup notice:', authErr?.message || authErr);
     }
 
     const effectiveFolder = authUid || (userId ? String(userId).replace(/[^a-zA-Z0-9_-]/g, '_') : 'anon');

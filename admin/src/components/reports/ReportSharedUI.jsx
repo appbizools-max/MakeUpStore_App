@@ -363,7 +363,7 @@ export function FollowupModal({
               <textarea
                 rows={2}
                 required
-                placeholder="e.g., Customer said product is still available, asked to call next week..."
+                placeholder=""
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-white"

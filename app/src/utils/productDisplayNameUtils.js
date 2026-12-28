@@ -141,12 +141,8 @@ export const resolveShadeDisplayName = (shade, fallbackIndex = 0) => {
     if (attrVals.length > 0) return attrVals.join(' / ');
   }
 
-  const hex = shade.hexColor || shade.hex_color || shade.hex || '';
-  const fromHex = getBeautyShadeNameFromHex(hex);
-  if (fromHex) return fromHex;
-
-  if (shade.code) return `Shade ${shade.code}`;
   if (fallbackIndex > 0) return `Shade ${fallbackIndex}`;
+  if (shade.code) return `Shade ${shade.code}`;
   return '';
 };
 

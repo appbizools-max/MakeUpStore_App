@@ -926,7 +926,7 @@ export const ExcelImportModal = ({
 
               {/* Exact counts summary box */}
               <div className="p-3 bg-purple-50/60 border border-purple-200 rounded-xl text-center text-xs text-purple-900">
-                Ready to process <strong>{processedDataset.groupedProducts.filter(p => p._valid).length}</strong> parent products containing <strong>{metrics.totalRows || 0}</strong> variants into Supabase.
+                Ready to process <strong>{processedDataset.groupedProducts.filter(p => p._valid).length}</strong> parent products containing <strong>{metrics.totalRows || 0}</strong> variants into PostgreSQL.
               </div>
             </div>
           )}
@@ -969,7 +969,7 @@ export const ExcelImportModal = ({
                     <p className="text-xs text-slate-500 mt-1">
                       {importResult.staged
                         ? 'Products saved as Draft and sent to Admin Approval Center for verification. They will publish to catalog & User App after Admin approval.'
-                        : 'Catalog changes successfully persisted to Supabase database.'}
+                        : 'Catalog changes successfully persisted to PostgreSQL database.'}
                     </p>
                   </div>
 

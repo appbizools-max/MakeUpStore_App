@@ -106,6 +106,7 @@ export default function BrandManagementPage({
   // Fallback to AdminContext if props are empty or not provided
   const activeBrands = (Array.isArray(brands) && brands.length > 0) ? brands : (adminCtx?.brands || []);
   const activeCategories = (Array.isArray(categories) && categories.length > 0) ? categories : (adminCtx?.categories || []);
+  const activeSubcategories = adminCtx?.subcategories || [];
   const activeProducts = (Array.isArray(products) && products.length > 0) ? products : (adminCtx?.products || []);
 
   const safeAddBrand = onAddBrand || adminCtx?.addBrand;
@@ -740,7 +741,7 @@ export default function BrandManagementPage({
               <Search size={14} className="text-[#D81B60] shrink-0" />
               <input
                 type="text"
-                placeholder="Search brand number or name..."
+                placeholder=""
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -885,13 +886,14 @@ export default function BrandManagementPage({
           Column 5: Action
         */}
         <div className="overflow-x-auto rounded-2xl border border-pink-100/90 shadow-2xs bg-white">
-          <table className="w-full min-w-[780px] text-left border-collapse text-xs table-fixed">
+          <table className="w-full min-w-[920px] text-left border-collapse text-xs table-fixed">
             <colgroup>
               <col className="w-10" />
               <col className="w-24" />
               <col className="w-32" />
-              <col className="min-w-[220px]" />
               <col className="min-w-[200px]" />
+              <col className="min-w-[180px]" />
+              <col className="min-w-[180px]" />
               <col className="w-48" />
             </colgroup>
             <thead>
@@ -940,6 +942,11 @@ export default function BrandManagementPage({
                   <span>CATEGORIES</span>
                 </th>
 
+                {/* COLUMN 3B: Subcategories */}
+                <th className="py-4 px-4 text-left align-middle">
+                  <span>SUBCATEGORIES</span>
+                </th>
+
                 {/* COLUMN 4: Action */}
                 <th className="py-4 px-4 text-right align-middle">
                   <span>ACTION</span>
@@ -949,7 +956,7 @@ export default function BrandManagementPage({
             <tbody className="divide-y divide-pink-50">
               {paginatedBrands.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 px-6 text-center text-gray-400">
+                  <td colSpan={7} className="py-16 px-6 text-center text-gray-400">
                     <Store size={36} className="mx-auto mb-2 text-gray-300" />
                     <p className="font-bold text-sm text-gray-700">No partner brands found</p>
                     <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
@@ -969,6 +976,9 @@ export default function BrandManagementPage({
                   const brandCats = Array.isArray(brand.categories)
                     ? brand.categories
                     : (brand.category ? [brand.category] : []);
+                  const brandSubcats = Array.isArray(brand.subcategories)
+                    ? brand.subcategories
+                    : (brand.subcategory ? [brand.subcategory] : []);
 
                   return (
                     <tr
@@ -1092,6 +1102,26 @@ export default function BrandManagementPage({
                                 className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#8C7078] border border-pink-100/80"
                               >
                                 {cat}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </td>
+
+                      {/* COLUMN 3B: Subcategories (Badges) */}
+                      <td className="py-3 px-4 align-middle">
+                        <div className="flex flex-wrap gap-1 max-w-xs">
+                          {brandSubcats.length === 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-50 text-gray-500 border border-gray-200">
+                              Unassigned
+                            </span>
+                          ) : (
+                            brandSubcats.map((sub) => (
+                              <span
+                                key={sub}
+                                className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50/70 text-[#D81B60] border border-pink-200/80"
+                              >
+                                {sub}
                               </span>
                             ))
                           )}
@@ -1261,8 +1291,9 @@ export default function BrandManagementPage({
           isOpen={isFormModalOpen}
           isEdit={Boolean(editingBrand)}
           editingBrand={editingBrand}
-          existingBrands={brands}
-          masterCategories={categories}
+          existingBrands={activeBrands}
+          masterCategories={activeCategories}
+          masterSubcategories={activeSubcategories}
           onClose={() => {
             setIsFormModalOpen(false);
             setEditingBrand(null);
@@ -1276,6 +1307,7 @@ export default function BrandManagementPage({
         <BrandImportModal
           isOpen={isImportModalOpen}
           masterCategories={activeCategories}
+          masterSubcategories={activeSubcategories}
           existingBrands={activeBrands}
           onAddCategory={adminCtx?.addCategory}
           onClose={() => setIsImportModalOpen(false)}

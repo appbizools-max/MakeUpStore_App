@@ -12,6 +12,7 @@ export const PlaceOrderScreen = () => {
     addresses = [],
     addAddress,
     updateAddress,
+    deleteAddress,
     selectedBranch,
     activeBranch,
     placeOrder,
@@ -30,11 +31,20 @@ export const PlaceOrderScreen = () => {
   const maxCodLimit = Number(storeSettings?.payments?.maxCodLimit ?? storeSettings?.payments?.maxCodAmount ?? 5000);
   const isStoreClosed = storeSettings?.operations?.isAcceptingOrders === false;
 
-  const [selectedPayment, setSelectedPayment] = useState(() => (allowUpi ? 'upi' : (allowCod ? 'cod' : 'upi')));
+  const [selectedPayment, setSelectedPayment] = useState('cod');
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(
-    addresses[0]?.id || 'default'
+    (addresses.find(a => a.isDefault) || addresses[0])?.id || 'default'
   );
+
+  useEffect(() => {
+    if (addresses.length > 0 && !addresses.some(a => a.id === selectedAddressId)) {
+      const nextDefault = addresses.find(a => a.isDefault) || addresses[0];
+      setSelectedAddressId(nextDefault.id);
+    } else if (addresses.length === 0 && selectedAddressId !== 'default') {
+      setSelectedAddressId('default');
+    }
+  }, [addresses, selectedAddressId]);
 
   // Full Screen State for Adding New Address directly on Checkout - Starts EMPTY (No mock data!)
   const [showAddModal, setShowAddModal] = useState(false);
@@ -226,14 +236,10 @@ export const PlaceOrderScreen = () => {
   const isCodExceeded = totalPayable > maxCodLimit;
 
   useEffect(() => {
-    if (!allowUpi && allowCod && selectedPayment === 'upi') {
+    if (selectedPayment !== 'cod') {
       setSelectedPayment('cod');
-    } else if (!allowCod && allowUpi && selectedPayment === 'cod') {
-      setSelectedPayment('upi');
-    } else if (isCodExceeded && selectedPayment === 'cod' && allowUpi) {
-      setSelectedPayment('upi');
     }
-  }, [allowUpi, allowCod, isCodExceeded, selectedPayment]);
+  }, [selectedPayment]);
 
   const handleSaveNewAddress = async () => {
     if (!newName.trim()) {
@@ -314,6 +320,10 @@ export const PlaceOrderScreen = () => {
   };
 
   const handleConfirmOrder = async () => {
+    if (!Array.isArray(cart) || cart.length === 0 || totalItemCount <= 0) {
+      Alert.alert('Empty Bag', 'Please add at least one product to your bag before placing an order.');
+      return;
+    }
     if (isStoreClosed) {
       Alert.alert('Store Closed / Paused', storeSettings?.operations?.pauseOrdersNotice || 'We are temporarily not taking new orders. Please check back shortly.');
       return;
@@ -330,6 +340,7 @@ export const PlaceOrderScreen = () => {
       const order = await placeOrder({
         deliveryType: 'delivery',
         address: selectedAddressString,
+        addressDetails: activeAddr,
         branch: activeBranch?.name || selectedBranch,
         paymentMethod: selectedPayment,
         deliveryFee,
@@ -407,16 +418,42 @@ export const PlaceOrderScreen = () => {
                     style={{ marginTop: 2 }}
                   />
                   <View className="flex-1">
-                    <View className="flex-row items-center gap-2 mb-1">
-                      <View className="bg-gray-100 border border-gray-300 px-2 py-0.5 rounded-md">
-                        <Text className="text-[10px] font-black text-gray-800 uppercase">
-                          {item.label || 'Home'}
-                        </Text>
+                    <View className="flex-row items-center justify-between mb-1">
+                      <View className="flex-row items-center gap-2">
+                        <View className="bg-gray-100 border border-gray-300 px-2 py-0.5 rounded-md">
+                          <Text className="text-[10px] font-black text-gray-800 uppercase">
+                            {item.label || 'Home'}
+                          </Text>
+                        </View>
+                        {item.isDefault && (
+                          <Text className="text-[9px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
+                            DEFAULT
+                          </Text>
+                        )}
                       </View>
-                      {item.isDefault && (
-                        <Text className="text-[9px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
-                          DEFAULT
-                        </Text>
+                      {Boolean(deleteAddress) && (
+                        <TouchableOpacity
+                          onPress={(e) => {
+                            e?.stopPropagation?.();
+                            Alert.alert(
+                              'Delete Address',
+                              'Are you sure you want to delete this delivery address?',
+                              [
+                                { text: 'Cancel', style: 'cancel' },
+                                {
+                                  text: 'Delete',
+                                  style: 'destructive',
+                                  onPress: () => deleteAddress(item.id)
+                                }
+                              ]
+                            );
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          className="p-1 rounded-lg bg-red-50 border border-red-200"
+                          accessibilityLabel="Delete address"
+                        >
+                          <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                        </TouchableOpacity>
                       )}
                     </View>
                     <Text className="text-xs font-semibold text-slate-800 leading-relaxed">
@@ -504,80 +541,38 @@ export const PlaceOrderScreen = () => {
           Select Payment Method
         </Text>
 
-        {/* Option 1: UPI Payment */}
-        {allowUpi && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setSelectedPayment('upi')}
-            className={`p-3.5 rounded-xl border flex-row items-center justify-between mb-3 ${
-              selectedPayment === 'upi' ? 'bg-purple-50/80 border-purple-400' : 'bg-gray-50 border-gray-200'
-            }`}
-          >
-            <View className="flex-row items-center gap-3 flex-1">
-              <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
-                selectedPayment === 'upi' ? 'bg-purple-100 border-purple-300 text-purple-700' : 'bg-white border-gray-200'
-              }`}>
-                <Ionicons name="qr-code-outline" size={18} color={selectedPayment === 'upi' ? '#7C3AED' : '#64748B'} />
-              </View>
-              <View className="flex-col flex-1">
-                <Text className="text-xs font-black text-slate-900">UPI Payment</Text>
-                {storeSettings?.payments?.upiId ? (
-                  <Text className="text-[10px] font-mono text-purple-700 font-bold mt-0.5">
-                    {storeSettings.payments.upiId}
-                  </Text>
-                ) : null}
-              </View>
+        {/* Cash on Delivery (COD) */}
+        <TouchableOpacity
+          activeOpacity={isCodExceeded ? 1 : 0.8}
+          disabled={isCodExceeded}
+          onPress={() => !isCodExceeded && setSelectedPayment('cod')}
+          className={`p-3.5 rounded-xl border flex-row items-center justify-between ${
+            isCodExceeded
+              ? 'bg-gray-100/70 border-gray-200 opacity-60'
+              : 'bg-pink-50/80 border-pink-400'
+          }`}
+        >
+          <View className="flex-row items-center gap-3 flex-1">
+            <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
+              !isCodExceeded ? 'bg-pink-100 border-pink-300' : 'bg-white border-gray-200'
+            }`}>
+              <Ionicons name="cash-outline" size={18} color={!isCodExceeded ? '#D81B60' : '#64748B'} />
             </View>
-            <Ionicons
-              name={selectedPayment === 'upi' ? 'radio-button-on' : 'radio-button-off'}
-              size={20}
-              color={selectedPayment === 'upi' ? '#7C3AED' : '#94A3B8'}
-            />
-          </TouchableOpacity>
-        )}
-
-        {/* Option 2: Cash on Delivery */}
-        {allowCod && (
-          <TouchableOpacity
-            activeOpacity={isCodExceeded ? 1 : 0.8}
-            disabled={isCodExceeded}
-            onPress={() => !isCodExceeded && setSelectedPayment('cod')}
-            className={`p-3.5 rounded-xl border flex-row items-center justify-between ${
-              isCodExceeded
-                ? 'bg-gray-100/70 border-gray-200 opacity-60'
-                : (selectedPayment === 'cod' ? 'bg-pink-50/80 border-pink-400' : 'bg-gray-50 border-gray-200')
-            }`}
-          >
-            <View className="flex-row items-center gap-3 flex-1">
-              <View className={`w-9 h-9 rounded-xl items-center justify-center border shadow-2xs ${
-                selectedPayment === 'cod' && !isCodExceeded ? 'bg-pink-100 border-pink-300' : 'bg-white border-gray-200'
-              }`}>
-                <Ionicons name="cash-outline" size={18} color={selectedPayment === 'cod' && !isCodExceeded ? '#D81B60' : '#64748B'} />
-              </View>
-              <View className="flex-col flex-1">
-                <Text className="text-xs font-black text-slate-900">Cash on Delivery (COD)</Text>
-                <Text className="text-[10px] font-medium text-slate-500 mt-0.5">
-                  {isCodExceeded
-                    ? `Not available (Orders over ₹${maxCodLimit.toLocaleString('en-IN')})`
-                    : 'Pay in cash upon doorstep delivery'}
-                </Text>
-              </View>
+            <View className="flex-col flex-1">
+              <Text className="text-xs font-black text-slate-900">Cash on Delivery (COD)</Text>
+              <Text className="text-[10px] font-medium text-slate-500 mt-0.5">
+                {isCodExceeded
+                  ? `Not available (Orders over ₹${maxCodLimit.toLocaleString('en-IN')})`
+                  : 'Pay in cash upon doorstep delivery'}
+              </Text>
             </View>
-            <Ionicons
-              name={selectedPayment === 'cod' && !isCodExceeded ? 'radio-button-on' : 'radio-button-off'}
-              size={20}
-              color={selectedPayment === 'cod' && !isCodExceeded ? '#D81B60' : '#94A3B8'}
-            />
-          </TouchableOpacity>
-        )}
-
-        {!allowUpi && !allowCod && (
-          <View className="p-3 bg-amber-50 rounded-xl border border-amber-200">
-            <Text className="text-xs text-amber-900 font-bold">
-              Online checkout is currently being updated. Please contact store support.
-            </Text>
           </View>
-        )}
+          <Ionicons
+            name={!isCodExceeded ? 'radio-button-on' : 'radio-button-off'}
+            size={20}
+            color={!isCodExceeded ? '#D81B60' : '#94A3B8'}
+          />
+        </TouchableOpacity>
       </View>
 
       {/* Payment Totals Breakdown Card Box */}
@@ -652,27 +647,43 @@ export const PlaceOrderScreen = () => {
         </View>
       )}
 
-      {/* Place Order Button */}
-      <TouchableOpacity
-        onPress={handleConfirmOrder}
-        disabled={isPlacingOrder || isStoreClosed}
-        className={`rounded-xl py-3.5 px-5 items-center shadow-md mb-6 active:opacity-90 ${
-          isStoreClosed ? 'bg-gray-400' : (isPlacingOrder ? 'bg-[#D81B60]/70' : 'bg-[#D81B60]')
-        }`}
-      >
-        {isPlacingOrder ? (
-          <View className="flex-row items-center gap-2">
-            <ActivityIndicator size="small" color="#FFFFFF" />
-            <Text className="text-xs font-black text-white uppercase tracking-wider">
-              PLACING ORDER...
-            </Text>
-          </View>
-        ) : (
-          <Text className="text-xs font-black text-white uppercase tracking-wider">
-            {isStoreClosed ? 'STORE CURRENTLY PAUSED' : `PLACE ORDER • ₹${totalPayable}`}
+      {/* Place Order Button (hidden when no items are in cart) */}
+      {(!Array.isArray(cart) || cart.length === 0 || totalItemCount <= 0) ? (
+        <View className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 items-center">
+          <Text className="text-xs font-bold text-slate-600 mb-2.5">
+            Your bag is empty. Add products to place an order.
           </Text>
-        )}
-      </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setCurrentScreen('home')}
+            className="bg-[#D81B60] rounded-xl py-2.5 px-5 items-center"
+          >
+            <Text className="text-xs font-black text-white uppercase tracking-wider">
+              Browse Products
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          onPress={handleConfirmOrder}
+          disabled={isPlacingOrder || isStoreClosed}
+          className={`rounded-xl py-3.5 px-5 items-center shadow-md mb-6 active:opacity-90 ${
+            isStoreClosed ? 'bg-gray-400' : (isPlacingOrder ? 'bg-[#D81B60]/70' : 'bg-[#D81B60]')
+          }`}
+        >
+          {isPlacingOrder ? (
+            <View className="flex-row items-center gap-2">
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text className="text-xs font-black text-white uppercase tracking-wider">
+                PLACING ORDER...
+              </Text>
+            </View>
+          ) : (
+            <Text className="text-xs font-black text-white uppercase tracking-wider">
+              {isStoreClosed ? 'STORE CURRENTLY PAUSED' : `PLACE ORDER • ₹${totalPayable}`}
+            </Text>
+          )}
+        </TouchableOpacity>
+      )}
 
       {/* FULL SCREEN Add New Address Modal */}
       <Modal
@@ -681,7 +692,7 @@ export const PlaceOrderScreen = () => {
         transparent={false}
         onRequestClose={() => setShowAddModal(false)}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-gray-50 relative">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-gray-50">
           {/* Top Fixed Clean Header with Back Button */}
           <View className="bg-white px-4 pt-12 pb-3 border-b border-gray-200 flex-row items-center gap-3 shadow-xs">
             <TouchableOpacity
@@ -696,8 +707,8 @@ export const PlaceOrderScreen = () => {
             </View>
           </View>
 
-          {/* ScrollView with 160px Bottom Padding */}
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 160 }}>
+          {/* ScrollView with docked footer below so keyboard never hides fields */}
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
             {/* Address Tag Selector */}
             <View className="bg-white rounded-2xl border border-gray-200 p-4 mb-4 shadow-xs">
               <Text className="text-xs font-black text-slate-900 uppercase tracking-wider mb-2.5">
@@ -1009,10 +1020,10 @@ export const PlaceOrderScreen = () => {
             </View>
           </ScrollView>
 
-          {/* Sticky Non-Overlapping Bottom Action Bar */}
+          {/* Docked Bottom Action Bar (moves cleanly above keyboard inside KeyboardAvoidingView) */}
           <View
             style={{ paddingBottom: Platform.OS === 'ios' ? 24 : 16 }}
-            className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 pt-3 shadow-lg z-50"
+            className="bg-white border-t border-gray-200 px-4 pt-3 shadow-lg"
           >
             <TouchableOpacity
               onPress={handleSaveNewAddress}

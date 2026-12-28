@@ -363,7 +363,7 @@ export default function RoleQuantityTiersManager({
                             type="number"
                             min="1"
                             required
-                            placeholder="e.g. 5"
+                            placeholder=""
                             value={tier.minQty}
                             onChange={(e) => handleUpdateTierField(idx, 'minQty', e.target.value)}
                             className={`w-28 p-2 rounded-xl border font-mono font-bold text-gray-900 text-xs text-center outline-none transition-all ${
@@ -390,7 +390,7 @@ export default function RoleQuantityTiersManager({
                             max="100"
                             step="any"
                             required
-                            placeholder="e.g. 5"
+                            placeholder=""
                             value={tier.additionalDiscount}
                             onChange={(e) => handleUpdateTierField(idx, 'additionalDiscount', e.target.value)}
                             className="w-28 p-2 rounded-xl border border-gray-300 bg-white font-mono font-bold text-[#D81B60] text-xs text-center outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 transition-all"

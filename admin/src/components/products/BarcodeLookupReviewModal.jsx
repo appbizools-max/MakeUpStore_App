@@ -119,7 +119,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.productName}
                 onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900"
-                placeholder="Product Title"
+                placeholder=""
               />
             </div>
 
@@ -132,7 +132,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.brand}
                 onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900"
-                placeholder="Brand Name"
+                placeholder=""
               />
             </div>
 
@@ -145,7 +145,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900"
-                placeholder="e.g. Makeup or Skincare"
+                placeholder=""
               />
             </div>
 
@@ -158,7 +158,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.subcategory}
                 onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900"
-                placeholder="e.g. Lip Makeup"
+                placeholder=""
               />
             </div>
 
@@ -171,7 +171,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.image}
                 onChange={(e) => setFormData({ ...formData, image: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900 font-mono text-[11px]"
-                placeholder="https://..."
+                placeholder=""
               />
             </div>
 
@@ -184,7 +184,7 @@ export const BarcodeLookupReviewModal = ({
                 value={formData.ingredients}
                 onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-slate-900"
-                placeholder="Aqua, Dimethicone, Pigments..."
+                placeholder=""
               />
             </div>
           </div>

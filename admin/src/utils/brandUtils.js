@@ -503,33 +503,59 @@ export const exportBrandsToExcel = (brandsList = [], options = {}) => {
 };
 
 /**
- * Generates Blank Simplified Brand Import Template Excel
- * Strictly contains ONLY two columns: | Brand Name | Category |
- * No sample records, no unnecessary instructions sheet.
+ * Generates Brand Import Template Excel
+ * Columns: | Brand Name | Category | Subcategory |
+ * Plus a Reference sheet dynamically populated from live Categories & Subcategories.
  */
-export const downloadBrandImportTemplate = () => {
-  const headers = ['Brand Name', 'Category'];
+export const downloadBrandImportTemplate = (masterCategories = [], masterSubcategories = []) => {
+  const headers = ['Brand Name', 'Category', 'Subcategory'];
 
-  // Single sheet, empty template with bold headers and appropriate column widths
   const ws = XLSX.utils.aoa_to_sheet([headers]);
   ws['!cols'] = [
-    { wch: 32 }, // Brand Name
-    { wch: 28 }  // Category
+    { wch: 30 }, // Brand Name
+    { wch: 26 }, // Category
+    { wch: 30 }  // Subcategory
   ];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Brands');
+
+  // Dynamic Reference Sheet fetched from live Categories & Subcategories
+  const catNameById = new Map();
+  (masterCategories || []).forEach(c => {
+    if (c && c.id && c.name) catNameById.set(String(c.id), String(c.name).trim());
+  });
+  const refRows = [['Category', 'Subcategory']];
+  (masterSubcategories || []).forEach(s => {
+    if (!s || !s.name) return;
+    const catName = s.categoryName || s.category_name || catNameById.get(String(s.category_id || s.categoryId || '')) || '';
+    refRows.push([catName, String(s.name).trim()]);
+  });
+  (masterCategories || []).forEach(c => {
+    const cName = typeof c === 'string' ? c.trim() : (c?.name || '').trim();
+    if (cName && !refRows.some((r, i) => i > 0 && r[0].toLowerCase() === cName.toLowerCase())) {
+      refRows.push([cName, '']);
+    }
+  });
+  if (refRows.length > 1) {
+    const refWs = XLSX.utils.aoa_to_sheet(refRows);
+    refWs['!cols'] = [{ wch: 28 }, { wch: 32 }];
+    XLSX.utils.book_append_sheet(wb, refWs, 'Categories_Reference');
+  }
 
   XLSX.writeFile(wb, 'Brand_Import_Template.xlsx');
 };
 
 /**
  * Parses and validates Brand Excel workbook for import.
- * Strictly reads ONLY Brand Name and Category (both mandatory).
- * Detects duplicates, matches categories exactly against Supabase Master Categories,
- * and provides row-level validation auditing.
+ * Reads Brand Name, Category, and Subcategory (comma/semicolon separated).
  */
-export const parseAndValidateBrandExcel = async (file, masterCategories = [], existingBrands = []) => {
+export const parseAndValidateBrandExcel = async (
+  file,
+  masterCategories = [],
+  existingBrands = [],
+  masterSubcategories = []
+) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
@@ -573,6 +599,11 @@ export const parseAndValidateBrandExcel = async (file, masterCategories = [], ex
           const name = (typeof c === 'string' ? c : c.name || '').trim();
           if (name) validMasterCatMap.set(name.toLowerCase(), name);
         });
+        const validMasterSubMap = new Map();
+        (masterSubcategories || []).forEach(s => {
+          const name = (typeof s === 'string' ? s : s.name || '').trim();
+          if (name) validMasterSubMap.set(name.toLowerCase(), name);
+        });
         const missingCategoriesSet = new Set();
 
         const maxExistingSeq = (existingBrands || []).reduce((max, b) => {
@@ -600,6 +631,10 @@ export const parseAndValidateBrandExcel = async (file, masterCategories = [], ex
 
           const categoryRaw = getFieldVal(row, [
             'Category', 'Categories', 'Primary Category', 'Main Category'
+          ]);
+
+          const subcategoryRaw = getFieldVal(row, [
+            'Subcategory', 'Subcategories', 'Sub Category', 'Sub Categories'
           ]);
 
           // 1. Mandatory Validation: Brand Name
@@ -661,6 +696,16 @@ export const parseAndValidateBrandExcel = async (file, masterCategories = [], ex
           if (isValid) validCount++;
           else invalidCount++;
 
+          const parsedSubcategories = [];
+          if (subcategoryRaw) {
+            subcategoryRaw.split(/[;,|]/).map(s => s.trim()).filter(Boolean).forEach(sub => {
+              const canonical = validMasterSubMap.get(sub.toLowerCase()) || sub;
+              if (!parsedSubcategories.includes(canonical)) {
+                parsedSubcategories.push(canonical);
+              }
+            });
+          }
+
           parsedRows.push({
             rowNumber: rowNum,
             isValid,
@@ -670,6 +715,7 @@ export const parseAndValidateBrandExcel = async (file, masterCategories = [], ex
             brandName,
             category: parsedCategories[0] || categoryRaw,
             categories: parsedCategories,
+            subcategories: parsedSubcategories,
             logoUrl: matchedBrand ? (matchedBrand.logo || '') : '',
             enabled: true,
             description: matchedBrand ? (matchedBrand.description || '') : '',
@@ -754,7 +800,7 @@ export const downloadBrandImportErrorReport = (parsedRows = []) => {
  *    - If main brand:
  *      - Generates brandNumber (e.g. BR377) and brandNumber (e.g. SOU-377) sequentially from a locked counter.
  *      - Never random, never reused, strictly sequential.
- * 4. Persists new brand to Supabase (if client provided) and returns { brand, created }.
+ * 4. Persists new brand to PostgreSQL (if client provided) and returns { brand, created }.
  */
 export const findOrCreateBrand = async (brandInput, existingBrands = [], supabaseClient = null) => {
   if (!brandInput) return null;
@@ -836,7 +882,7 @@ export const findOrCreateBrand = async (brandInput, existingBrands = [], supabas
     createdAt: new Date().toISOString()
   };
 
-  // Persist to Supabase if client is passed
+  // Persist to PostgreSQL if client is passed
   if (supabaseClient) {
     try {
       const { error: insErr } = await supabaseClient.from('brands').upsert({
@@ -848,7 +894,7 @@ export const findOrCreateBrand = async (brandInput, existingBrands = [], supabas
         logo: newBrandObj.logo || ''
       }, { onConflict: 'id' });
       if (insErr) {
-        console.error('Note on saving new brand to Supabase:', insErr);
+        console.error('Note on saving new brand to PostgreSQL:', insErr);
         throw insErr;
       }
 
@@ -875,7 +921,7 @@ export const findOrCreateBrand = async (brandInput, existingBrands = [], supabas
         updated_at: new Date().toISOString()
       }, { onConflict: 'id' });
     } catch (dbErr) {
-      console.warn('Note on saving new brand to Supabase:', dbErr);
+      console.warn('Note on saving new brand to PostgreSQL:', dbErr);
       throw dbErr;
     }
   }

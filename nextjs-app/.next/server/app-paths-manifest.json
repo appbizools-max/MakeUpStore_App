@@ -1,0 +1,7 @@
+{
+  "/api/health/route": "app/api/health/route.js",
+  "/api/storage/upload/route": "app/api/storage/upload/route.js",
+  "/api/storage/excel/route": "app/api/storage/excel/route.js",
+  "/api/storage/private/route": "app/api/storage/private/route.js",
+  "/api/pg/[table]/route": "app/api/pg/[table]/route.js"
+}

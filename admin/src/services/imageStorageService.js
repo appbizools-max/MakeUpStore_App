@@ -4,7 +4,7 @@
  * Orchestrates:
  * 1. Pre-upload automatic compression using specialized profiles
  * 2. Responsive variant generation (thumbnail, small, medium, large)
- * 3. Upload to persistent Supabase Storage buckets (brand-logos, products, categories)
+ * 3. Upload to persistent PostgreSQL Storage buckets (brand-logos, products, categories)
  * 4. High-availability fallback caching for offline or network-degraded environments
  * 5. Returns canonical URLs, paths, dimensions, and storage savings analytics
  */
@@ -30,7 +30,7 @@ const BUCKET_MAPPING = {
 };
 
 /**
- * Uploads an image to Supabase Storage with automatic profile-based optimization.
+ * Uploads an image to PostgreSQL Storage with automatic profile-based optimization.
  * 
  * @param {File|Blob|string} source - Input image (file, blob, data URL, or external URL)
  * @param {string} profileType - 'BRAND_LOGO' | 'CATEGORY' | 'SUBCATEGORY' | 'PRODUCT'
@@ -46,7 +46,7 @@ export async function uploadOptimizedImage(source, profileType = 'PRODUCT', opti
 
   if (!source) return null;
 
-  // If already an existing persistent Supabase Storage URL, return as-is
+  // If already an existing persistent PostgreSQL Storage URL, return as-is
   if (typeof source === 'string' && source.startsWith('http') && !source.includes('localhost') && !source.startsWith('data:')) {
     const isAlreadySupabaseAsset = source.includes('.supabase.co/storage/v1/object/public/');
     const shouldCompressRemote = options.downloadRemote !== false && !isAlreadySupabaseAsset;
@@ -91,7 +91,7 @@ export async function uploadOptimizedImage(source, profileType = 'PRODUCT', opti
   let uploadSuccess = false;
   let successfulBucket = null;
 
-  // 3. Direct high-speed upload to Supabase Storage
+  // 3. Direct high-speed upload to PostgreSQL Storage
   for (const bucket of buckets) {
     try {
       const { data, error } = await storageClient.storage

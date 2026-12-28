@@ -258,7 +258,7 @@ export default function ShadePricingModal({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 50ml Gel / Velvet Rose"
+                  placeholder=""
                   value={shadeData.name}
                   onChange={(e) => setShadeData({ ...shadeData, name: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-[#FCE4EC] outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-bold text-gray-900 text-xs shadow-2xs"
@@ -278,7 +278,7 @@ export default function ShadePricingModal({
                     />
                     <input
                       type="text"
-                      placeholder="#D81B60"
+                      placeholder=""
                       value={shadeData.hexColor}
                       onChange={(e) => setShadeData({ ...shadeData, hexColor: e.target.value })}
                       className="w-full p-2 rounded-xl border border-[#FCE4EC] outline-none focus:border-[#D81B60] bg-white font-mono text-xs font-bold text-gray-700 shadow-2xs"

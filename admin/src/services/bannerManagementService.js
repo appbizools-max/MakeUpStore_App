@@ -291,7 +291,7 @@ export async function saveCentralBannersMaster(bannersArray) {
   const serialized = JSON.stringify(normalized);
   const nowISO = new Date().toISOString();
 
-  // 1. Primary central master record (triggers Supabase Realtime in Mobile App)
+  // 1. Primary central master record (triggers PostgreSQL Realtime in Mobile App)
   const { error } = await client.from('brands').upsert({
     id: DB_CONFIG_ID,
     name: 'Salbeau Central Banners Master',

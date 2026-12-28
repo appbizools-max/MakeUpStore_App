@@ -330,7 +330,7 @@ export default function CustomerSearchRequestsPage({ onNavigateToNewProduct }) {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D81B60]" />
             <input
               type="text"
-              placeholder="Search keyword, barcode, customer name, phone..."
+              placeholder=""
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               className="w-full pl-9 pr-3.5 py-2 text-xs text-black font-medium bg-white border border-[#FCE4EC] rounded-xl focus:outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/15 placeholder:text-gray-400 transition-all"

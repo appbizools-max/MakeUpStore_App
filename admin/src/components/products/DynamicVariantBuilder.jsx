@@ -490,7 +490,7 @@ export default function DynamicVariantBuilder({
     onChangeVariants(variants.filter(v => v.id !== varId));
   };
 
-  // Handle Variant Image Upload (uploads via uploadOptimizedImage to Supabase Storage, compresses to HD WebP)
+  // Handle Variant Image Upload (uploads via uploadOptimizedImage to PostgreSQL Storage, compresses to HD WebP)
   const handleVariantImageUpload = async (varId, file) => {
     if (!file) return;
     setUploadingVariantId(varId);
@@ -1033,7 +1033,7 @@ export default function DynamicVariantBuilder({
                             />
                             <input
                               type="text"
-                              placeholder="e.g. Red, Pink, Nude"
+                              placeholder=""
                               value={v.color_name || v.name || ''}
                               onChange={(e) => {
                                 handleUpdateVariantField(v.id, 'name', e.target.value);
@@ -1054,7 +1054,7 @@ export default function DynamicVariantBuilder({
                           <div className="flex items-center gap-1">
                             <input
                               type="text"
-                              placeholder="Barcode"
+                              placeholder=""
                               value={v.barcode || ''}
                               onChange={(e) => handleUpdateVariantField(v.id, 'barcode', e.target.value)}
                               className="w-full p-2 rounded-xl border border-pink-100 outline-none bg-white text-xs font-mono text-gray-900 focus:border-[#E11D48]"
@@ -1216,7 +1216,7 @@ export default function DynamicVariantBuilder({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Pack Type, Fragrance, Material, Length"
+                  placeholder=""
                   value={customAttrForm.name}
                   onChange={(e) => setCustomAttrForm({ ...customAttrForm, name: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-pink-200 font-bold text-gray-900 outline-none focus:border-[#E11D48]"
@@ -1257,7 +1257,7 @@ export default function DynamicVariantBuilder({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 50ml, 100ml, 200ml"
+                  placeholder=""
                   value={customAttrForm.initialValues}
                   onChange={(e) => setCustomAttrForm({ ...customAttrForm, initialValues: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-gray-200 font-medium text-gray-900 outline-none"
@@ -1315,7 +1315,7 @@ export default function DynamicVariantBuilder({
                 <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search attribute..."
+                  placeholder=""
                   value={browseSearch}
                   onChange={(e) => setBrowseSearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-[#E11D48]"

@@ -2,21 +2,21 @@
 // Structured for 4-Level Navigation Flow (Nykaa / Tira / Sephora style)
 
 export const CATEGORY_IMAGES = {
-  makeup: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_7.png?v=2',
-  skincare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_8.png?v=2',
-  hairCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_9.png?v=2',
-  hairStylingTools: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_hair_styling.png?v=2',
-  bathBody: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_11.png?v=2',
-  fragrance: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_fragrance.png?v=2',
-  mensGrooming: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_mens_grooming.png?v=2',
-  nailCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_14.png?v=2',
-  salonProducts: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_salon_professional.png?v=2',
-  beautyTools: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_beauty_accessories.png?v=2',
-  personalCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_personal_care.png?v=2',
-  beautyKits: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_18.png?v=2',
-  babyCare: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_personal_care.png?v=2',
-  wellness: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_organic_natural_beauty.png?v=2',
-  eyeMakeup: 'https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/categories/icon_cat_7.png?v=2',
+  makeup: '',
+  skincare: '',
+  hairCare: '',
+  hairStylingTools: '',
+  bathBody: '',
+  fragrance: '',
+  mensGrooming: '',
+  nailCare: '',
+  salonProducts: '',
+  beautyTools: '',
+  personalCare: '',
+  beautyKits: '',
+  babyCare: '',
+  wellness: '',
+  eyeMakeup: '',
 };
 
 export const MAIN_CATEGORIES = [
@@ -790,7 +790,7 @@ CATEGORY_DETAILS_MAP['cat_gift_sets'] = CATEGORY_DETAILS_MAP['cat_beauty_kits'];
 // Helper: Normalize strings for fuzzy matching
 export const normalizeStr = (str) => (str || '').toLowerCase().trim();
 
-// Live Dynamic Subcategories & Categories Store (Synced real-time from Supabase)
+// Live Dynamic Subcategories & Categories Store (Synced real-time from PostgreSQL)
 let liveCategoriesList = null;
 let liveSubcategoriesList = null;
 let liveLeafCategoriesList = null;
@@ -905,7 +905,7 @@ export const getSubcategoriesForCategory = (catIdOrName) => {
   const candidateIds = [catId, catDbKey, nRawQuery].filter(Boolean);
   const candidateNames = [catName, nRawQuery].filter(Boolean);
 
-  // Check if live subcategories were synced from Supabase
+  // Check if live subcategories were synced from PostgreSQL
   if (liveSubcategoriesList && Array.isArray(liveSubcategoriesList) && liveSubcategoriesList.length > 0) {
     const matched = liveSubcategoriesList.filter(s => {
       if (s.enabled === false) return false;
@@ -947,7 +947,7 @@ export const getSubcategoriesForCategory = (catIdOrName) => {
             }
           }
 
-          // Append cache invalidation query if image is from Supabase Storage
+          // Append cache invalidation query if image is from PostgreSQL Storage
           let cleanImage = s.image;
           if (cleanImage && cleanImage.includes('/storage/v1/object/public/')) {
             cleanImage = cleanImage.includes('?') ? `${cleanImage}&t=${liveHierarchyTimestamp}` : `${cleanImage}?t=${liveHierarchyTimestamp}`;

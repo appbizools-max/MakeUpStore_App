@@ -81,12 +81,19 @@ export async function runStartupHealthCheck({
   };
 
   // 1. CRITICAL: Application Configuration & Environment
-  const hasValidUrl = typeof supabaseUrl === 'string' && /^https:\/\/.+\.supabase\.co/i.test(supabaseUrl.trim());
+  const pgEnvUrl = (process?.env?.EXPO_PUBLIC_API_URL || '').trim();
+  const isPgMode = Boolean(pgEnvUrl) || (typeof supabaseUrl === 'string' && /^https?:\/\/.+/i.test(supabaseUrl.trim()) && !/\.supabase\.co/i.test(supabaseUrl.trim()));
+  const hasValidPgUrl = isPgMode && /^https?:\/\/.+/i.test(pgEnvUrl || supabaseUrl || '');
+  const hasValidSupabaseUrl = typeof supabaseUrl === 'string' && /^https:\/\/.+\.supabase\.co/i.test(supabaseUrl.trim());
   const hasValidKey = typeof supabaseAnonKey === 'string' && supabaseAnonKey.trim().length > 20;
-  if (hasValidUrl && hasValidKey) {
+  const hasValidUrl = hasValidPgUrl || hasValidSupabaseUrl;
+
+  if (hasValidPgUrl) {
+    record('config_env', 'Application Configuration & Env', CHECK_TIER.CRITICAL, 'config/supabase', CHECK_STATUS.PASS, 'PostgreSQL backend API URL configured');
+  } else if (hasValidSupabaseUrl && hasValidKey) {
     record('config_env', 'Application Configuration & Env', CHECK_TIER.CRITICAL, 'config/supabase', CHECK_STATUS.PASS, 'Backend URL and anon key configured');
   } else {
-    record('config_env', 'Application Configuration & Env', CHECK_TIER.CRITICAL, 'config/supabase', CHECK_STATUS.FAILED, 'Missing or invalid Supabase URL or API key');
+    record('config_env', 'Application Configuration & Env', CHECK_TIER.CRITICAL, 'config/supabase', CHECK_STATUS.FAILED, 'Missing or invalid PostgreSQL URL or API key');
   }
 
   // 2. CRITICAL: Local Storage Initialization (AsyncStorage)
@@ -118,14 +125,19 @@ export async function runStartupHealthCheck({
       record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, 'Network fetch or backend URL unavailable');
       return;
     }
+    const pgBase = (pgEnvUrl || (hasValidPgUrl ? supabaseUrl : '')).replace(/\/$/, '');
+    const healthEndpoint = pgBase
+      ? `${pgBase}/api/health`
+      : `${supabaseUrl}/auth/v1/health`;
     let lastAuthErr = null;
     let authOk = false;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
+        const headers = pgBase ? {} : { apikey: supabaseAnonKey };
         const res = await withTimeout(
-          () => fetchFn(`${supabaseUrl}/auth/v1/health`, {
+          () => fetchFn(healthEndpoint, {
             method: 'GET',
-            headers: { apikey: supabaseAnonKey }
+            headers
           }),
           timeoutMs
         );
@@ -139,17 +151,60 @@ export async function runStartupHealthCheck({
       }
     }
     if (authOk) {
-      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.PASS, 'Supabase Auth endpoint reachable');
+      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.PASS, 'Backend API health endpoint reachable');
     } else {
       const msg = lastAuthErr?.message || 'Backend auth health check failed';
-      if (isNetworkFailureMessage(msg)) networkUnavailable = true;
-      record('auth_health', 'Authentication & API Health', CHECK_TIER.CRITICAL, 'auth/health', CHECK_STATUS.FAILED, msg, { networkUnavailable: isNetworkFailureMessage(msg) });
+      const netDown = isNetworkFailureMessage(msg);
+      if (netDown) networkUnavailable = true;
+      // Do not emit a CRITICAL error log when network is simply unreachable/offline; degrade gracefully to WARNING
+      record(
+        'auth_health',
+        'Authentication & API Health',
+        netDown ? CHECK_TIER.OPTIONAL : CHECK_TIER.CRITICAL,
+        'auth/health',
+        netDown ? CHECK_STATUS.WARNING : CHECK_STATUS.FAILED,
+        msg,
+        { networkUnavailable: netDown }
+      );
     }
   };
 
   const checkDbConnectivity = async () => {
+    const pgHealthUrl = process?.env?.EXPO_PUBLIC_API_URL
+      ? `${String(process.env.EXPO_PUBLIC_API_URL).replace(/\/$/, '')}/api/health`
+      : null;
+
+    if (pgHealthUrl && fetchFn) {
+      let lastPgErr = null;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+          const res = await withTimeout(() => fetchFn(pgHealthUrl, { method: 'GET' }), timeoutMs);
+          if (res && res.ok) {
+            record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/postgres', CHECK_STATUS.PASS, 'PostgreSQL API connected');
+            return;
+          }
+          lastPgErr = new Error(`PostgreSQL health returned HTTP ${res?.status || 'unknown'}`);
+        } catch (err) {
+          lastPgErr = err;
+        }
+      }
+      const msg = lastPgErr?.message || 'PostgreSQL API unreachable';
+      const netDown = isNetworkFailureMessage(msg);
+      if (netDown) networkUnavailable = true;
+      record(
+        'database_connectivity',
+        'Database Connectivity',
+        netDown ? CHECK_TIER.OPTIONAL : CHECK_TIER.CRITICAL,
+        'database/postgres',
+        netDown ? CHECK_STATUS.WARNING : CHECK_STATUS.FAILED,
+        msg,
+        { networkUnavailable: netDown }
+      );
+      return;
+    }
+
     if (!supabaseClient || typeof supabaseClient.from !== 'function') {
-      record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, 'Supabase client not initialized');
+      record('database_connectivity', 'Database Connectivity', CHECK_TIER.CRITICAL, 'database/supabase', CHECK_STATUS.FAILED, 'Database client not initialized');
       return;
     }
     let dbOk = false;

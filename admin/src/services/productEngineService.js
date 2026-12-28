@@ -4,7 +4,7 @@
  * Single authoritative source of truth for:
  * 1. Product data normalization
  * 2. Validation & Duplicate detection
- * 3. Supabase database payload mapping
+ * 3. PostgreSQL database payload mapping
  * 4. High-performance chunked batch processing (100,000+ records)
  * 5. Reference data caching & fuzzy matching (brands, categories, subcategories)
  * 6. Intelligent Excel header mapping
@@ -32,11 +32,11 @@ import { getBeautyShadeName } from '../utils/colorPresets.js';
  * @property {string} barcodeType - Format (EAN-13, UPC-A, CODE-128)
  * @property {string} name - Product Name
  * @property {string} brand - Brand Name
- * @property {string} [brandId] - Brand ID in Supabase
+ * @property {string} [brandId] - Brand ID in PostgreSQL
  * @property {string} category - Category Name
- * @property {string} [categoryId] - Category ID in Supabase
+ * @property {string} [categoryId] - Category ID in PostgreSQL
  * @property {string} subcategory - Subcategory Name
- * @property {string} [subcategoryId] - Subcategory ID in Supabase
+ * @property {string} [subcategoryId] - Subcategory ID in PostgreSQL
  * @property {string} variantType - e.g. 'Shade', 'Variant', 'Size'
  * @property {string} shade - Shade Name e.g. 'Ruby Red'
  * @property {string} hexColor - #RRGGBB format
@@ -841,7 +841,7 @@ export const validateProduct = (p, rowIndex = 1) => {
 // ==============================================================================
 
 /**
- * Maps normalized product into the actual Supabase database row payload
+ * Maps normalized product into the actual PostgreSQL database row payload
  */
 export const toSupabaseProductPayload = (p) => {
   const shadeApplies = isShadeApplicable(p.category, p.subcategory);
@@ -980,7 +980,9 @@ export const toSupabaseProductPayload = (p) => {
     brand_name: p.brand || p.brand_name || p.brandName || '',
     sku: mainSku,
     category: p.category || p.category_name || 'General',
-    subcategory: p.subcategory || p.sub_category || null,
+    category_name: p.category_name || p.category || 'General',
+    subcategory: p.subcategory || p.sub_category || p.subcategory_name || null,
+    subcategory_name: p.subcategory_name || p.subcategory || p.sub_category || '',
     variant_type: p.variantType || (shadeApplies ? 'Shade' : 'Standard'),
     barcode: p.barcode ? String(p.barcode).trim() : null,
     mrp: Number(p.mrp || 0),
@@ -1110,7 +1112,7 @@ export const mergeNonBlankRecord = (newPayload, existingRecord, allowBlankOverwr
 };
 
 /**
- * Universal Schema-Resilient Product Writer for Supabase
+ * Universal Schema-Resilient Product Writer for PostgreSQL
  * Handles missing schema columns dynamically, moves unmapped attributes into additional_info,
  * and retries automatically until database write succeeds without PGRST204 errors.
  */
@@ -1227,7 +1229,7 @@ export const safeProductDbWrite = async (operation, payload, onConflict = 'id') 
 };
 
 /**
- * Submits validated products to Supabase in robust chunks
+ * Submits validated products to PostgreSQL in robust chunks
  * @param {NormalizedProduct[]} products - List of normalized products
  * @param {Object} options
  * @param {Function} [options.onProgress] - Progress callback: { current, total, text, percent }

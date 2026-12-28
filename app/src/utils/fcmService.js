@@ -92,7 +92,7 @@ export async function requestNotificationPermission(retryCount = 0) {
 /**
  * Requests notification permission and retrieves device FCM Token.
  * Supports Native Android (via SalbeauFCM NativeModule) and Web.
- * Persists token to storage and syncs with Supabase public.users table.
+ * Persists token to storage and syncs with PostgreSQL public.users table.
  */
 export async function requestFCMToken(userId = null, phone = null) {
   const now = Date.now();
@@ -136,7 +136,7 @@ export async function requestFCMToken(userId = null, phone = null) {
             } catch (_) {}
           }
 
-          // Sync token to Supabase users profile
+          // Sync token to PostgreSQL users profile
           const identifier = phone || userId;
           if (identifier) {
             try {

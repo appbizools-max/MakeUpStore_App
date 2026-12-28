@@ -445,7 +445,7 @@ export const AbandonedCartsManager = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search customer, phone, item..."
+              placeholder=""
               className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-pink-100 focus:border-[#D81B60] outline-none bg-white font-medium"
             />
           </div>

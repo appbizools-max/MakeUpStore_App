@@ -1,0 +1,269 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-app: #FFFFFF;
+  --primary-pink: #FDF2F8;
+  --deep-pink: #C2477A;
+  --soft-pink: #FFF5F8;
+  --text-main: #000000;
+  --text-muted: #1F2937;
+  --border-pink: #FCE4EC;
+  --success-green: #059669;
+}
+
+*, ::before, ::after {
+  box-sizing: border-box;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html, body {
+  background-color: #FFFFFF;
+  color: #000000;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@keyframes salbeau-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.salbeau-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: salbeau-marquee 45s linear infinite;
+  will-change: transform;
+}
+
+.salbeau-marquee-wrapper:hover .salbeau-marquee-track {
+  animation-play-state: paused;
+}
+
+button, input, optgroup, select, textarea {
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+button {
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+/* Prevent segmented tab/button groups from overlapping text on narrow & mobile viewports */
+.inline-flex:has(> button),
+.flex:has(> button) {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .inline-flex:has(> button) {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .flex:has(> button):not(td .flex):not(th .flex) {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  button {
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* Prevent fixed min-width search inputs & flex cards from overflowing 325px viewports */
+  div[class*="min-w-[2"]:not(table *),
+  input[class*="min-w-[2"]:not(table *) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .overflow-x-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 400px) {
+  main {
+    padding: 0.625rem !important;
+  }
+}
+
+/* =========================================================================
+   REMOVE ALL INCREMENT/DECREMENT SPINNER BUTTONS (↑/↓) FROM ALL NUMERIC INPUTS
+   Chrome, Edge, Safari, Opera, and Firefox
+   ========================================================================= */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button,
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield !important;
+  appearance: textfield !important;
+}
+
+/* Coordinated brand scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #F8B4CB;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C2477A;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0.5; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+.animate-slide-left {
+  animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-up {
+  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Highly visible, high-contrast, smooth and modern scrollbar for high-volume spreadsheet bulk table */
+.spreadsheet-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.spreadsheet-scrollbar::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.spreadsheet-scrollbar::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 6px;
+  border: 2px solid #f1f5f9;
+}
+.spreadsheet-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+.spreadsheet-scrollbar::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+.spreadsheet-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+/* =========================================================================
+   80mm x 297mm THERMAL RECEIPT PRINT CONFIGURATION
+   Printable width: 72mm (80mm roll minus 4mm left/right margins)
+   ========================================================================= */
+@page {
+  size: 80mm 297mm;
+  margin: 3mm 4mm;
+}
+
+@media print {
+  html, body {
+    width: 80mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .receipt-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+    display: block !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  #printable-receipt-80mm,
+  #printable-receipt-80mm * {
+    visibility: visible !important;
+    color: #000000 !important;
+  }
+
+  #printable-receipt-80mm {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

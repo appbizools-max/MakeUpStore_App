@@ -68,7 +68,7 @@ export const CustomerUpiPaymentStatusScreen = () => {
     }
   }, [paymentStatus]);
 
-  // Check and poll order status from Supabase
+  // Check and poll order status from PostgreSQL
   const checkOrderStatus = async () => {
     if (!orderId) return;
     try {
@@ -102,7 +102,7 @@ export const CustomerUpiPaymentStatusScreen = () => {
     }
   };
 
-  // Real-time synchronization via Supabase channel + Polling interval
+  // Real-time synchronization via PostgreSQL channel + Polling interval
   useEffect(() => {
     checkOrderStatus();
 

@@ -319,7 +319,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
           <Section title="Search Keywords" icon={Tag} colour="pink" badge={data.searchKeywords.length}>
             <TagList items={data.searchKeywords} onRemove={i => removeItem('searchKeywords', i)} colour="pink" mono />
             <AddTagInput
-              placeholder="Add keyword (Enter or comma)"
+              placeholder=""
               onAdd={v => addItem('searchKeywords', v.toLowerCase().trim())}
               colour="pink"
             />
@@ -330,7 +330,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
             <p className="text-[11px] text-gray-500">Alternative customer phrases &amp; common spellings.</p>
             <TagList items={data.searchAliases} onRemove={i => removeItem('searchAliases', i)} colour="indigo" mono />
             <AddTagInput
-              placeholder="Add alias phrase"
+              placeholder=""
               onAdd={v => addItem('searchAliases', v.toLowerCase().trim())}
               colour="indigo"
             />
@@ -345,7 +345,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
                   type="text"
                   value={data.seoTitle}
                   onChange={e => update('seoTitle', e.target.value)}
-                  placeholder="Auto-generated SEO title…"
+                  placeholder=""
                   className="w-full px-3 py-1.5 rounded-xl border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 outline-none text-xs font-medium bg-white shadow-2xs transition-all"
                 />
               </div>
@@ -355,7 +355,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
                   rows={2}
                   value={data.metaDescription}
                   onChange={e => update('metaDescription', e.target.value)}
-                  placeholder="Auto-generated meta description…"
+                  placeholder=""
                   className="w-full px-3 py-1.5 rounded-xl border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 outline-none text-xs font-medium bg-white shadow-2xs transition-all resize-none"
                 />
               </div>
@@ -365,7 +365,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
                   type="text"
                   value={data.urlSlug}
                   onChange={e => update('urlSlug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-'))}
-                  placeholder="url-slug-here"
+                  placeholder=""
                   className="w-full px-3 py-1.5 rounded-xl border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 outline-none text-xs font-mono bg-white shadow-2xs transition-all"
                 />
               </div>
@@ -396,14 +396,14 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
                   ))}
             </div>
             {data.keyPoints.length < 6 && (
-              <AddTagInput placeholder="Add key point" onAdd={v => addItem('keyPoints', v)} colour="emerald" />
+              <AddTagInput placeholder="" onAdd={v => addItem('keyPoints', v)} colour="emerald" />
             )}
           </Section>
 
           {/* Benefits */}
           <Section title="Benefits" icon={Star} colour="amber" badge={data.benefits.length}>
             <TagList items={data.benefits} onRemove={i => removeItem('benefits', i)} colour="amber" />
-            <AddTagInput placeholder="Add benefit" onAdd={v => addItem('benefits', v)} colour="pink" />
+            <AddTagInput placeholder="" onAdd={v => addItem('benefits', v)} colour="pink" />
           </Section>
 
           {/* Highlights */}
@@ -425,7 +425,7 @@ export default function GeneratedDataPanel({ product, onSave, onClose }) {
                     </div>
                   ))}
             </div>
-            <AddTagInput placeholder="Add highlight sentence" onAdd={v => addItem('highlights', v)} colour="pink" />
+            <AddTagInput placeholder="" onAdd={v => addItem('highlights', v)} colour="pink" />
           </Section>
         </div>
       </div>

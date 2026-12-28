@@ -253,12 +253,45 @@ export const SearchScreen = () => {
 
 
 
-  // Active / Available Brands computation (always fresh)
+  // Active / Available Brands computation (always fresh, scoped to selectedCategory when active)
   const displayBrands = useMemo(() => {
-    if (activeBrands && activeBrands.length > 0) return activeBrands;
-    if (brands && brands.length > 0) return brands.filter(b => b.enabled !== false);
-    return [];
-  }, [activeBrands, brands]);
+    const base = (activeBrands && activeBrands.length > 0)
+      ? activeBrands
+      : ((brands && brands.length > 0) ? brands.filter(b => b.enabled !== false) : []);
+    if (!selectedCategory || selectedCategory === 'All') return base;
+
+    const catLower = String(selectedCategory).trim().toLowerCase();
+    const catProdBrands = new Set();
+    (activeProducts || []).forEach(p => {
+      const pCat = String(p.category || p.categoryName || p.category_name || '').trim().toLowerCase();
+      if (pCat === catLower || pCat.includes(catLower) || catLower.includes(pCat)) {
+        const bName = String(p.brandName || p.brand_name || p.brand || '').trim().toLowerCase();
+        if (bName) catProdBrands.add(bName);
+      }
+    });
+
+    return base.filter(b => {
+      const bNameLower = String(b.name || '').trim().toLowerCase();
+      if (catProdBrands.has(bNameLower)) return true;
+      const bCats = Array.isArray(b.categories) ? b.categories : (b.category ? [b.category] : []);
+      return bCats.some(c => {
+        const cl = String(c || '').trim().toLowerCase();
+        return cl === catLower || cl.includes(catLower) || catLower.includes(cl);
+      });
+    });
+  }, [activeBrands, brands, selectedCategory, activeProducts]);
+
+  // Admin-curated Top 10 Brands (falls back to first 10 displayBrands if none marked in Admin)
+  const topBrands = useMemo(() => {
+    const selectedTop = (displayBrands || [])
+      .filter(b => Boolean(b?.is_top_brand || b?.isTopBrand))
+      .sort((a, b) =>
+        (Number(a.top_brand_order ?? a.topBrandOrder ?? 99999) - Number(b.top_brand_order ?? b.topBrandOrder ?? 99999)) ||
+        (Number(a.sort_order ?? 99999) - Number(b.sort_order ?? 99999))
+      );
+    if (selectedTop.length > 0) return selectedTop.slice(0, 10);
+    return (displayBrands || []).slice(0, 10);
+  }, [displayBrands]);
 
   // Real-Time Multi-Entity Suggestions (Brands, Categories, Subcategories, Products)
   const suggestions = useMemo(() => {
@@ -448,27 +481,34 @@ export const SearchScreen = () => {
     });
   }, [activeProducts, debouncedQuery, selectedCategory, selectedSubcategory, selectedBrands, selectedPriceRange, selectedDiscount, searchFilterMode, productSalesCounts, userRole, getRolePrice]);
 
+  const logSearchActivity = useCallback((rawTerm) => {
+    const trimmed = String(rawTerm || '').trim();
+    if (trimmed.length < 2) return;
+    const matchedList = (activeProducts || []).filter(p => matchProductSearch(p, trimmed).isMatch);
+    trackCustomerSearch({
+      query: trimmed,
+      matchedProducts: matchedList,
+      isFound: matchedList.length > 0,
+      user: userProfile
+    });
+  }, [activeProducts, userProfile]);
+
   // Customer Search Analytics Tracking (deferred inside timeout so typing stays 0ms-overhead)
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
 
     const timer = setTimeout(() => {
-      const matchedList = (activeProducts || []).filter(p => matchProductSearch(p, trimmed).isMatch);
-      trackCustomerSearch({
-        query: trimmed,
-        matchedProducts: matchedList,
-        isFound: matchedList.length > 0,
-        user: userProfile
-      });
-    }, 1200);
+      logSearchActivity(trimmed);
+    }, 700);
 
     return () => clearTimeout(timer);
-  }, [query, activeProducts, userProfile]);
+  }, [query, logSearchActivity]);
 
   const handleSelectQuery = (text) => {
     setQuery(text);
     addRecentSearch(text);
+    logSearchActivity(text);
     setShowSuggestions(false);
   };
 
@@ -478,16 +518,19 @@ export const SearchScreen = () => {
 
     if (item.type === 'brand') {
       addRecentSearch(item.title);
+      logSearchActivity(item.title);
       setQuery(item.title);
       setSelectedBrands([item.title]);
       setSelectedCategory('All');
       setSelectedSubcategory('All');
     } else if (item.type === 'category') {
       addRecentSearch(item.title);
+      logSearchActivity(item.title);
       if (setGlobalSelectedCategory) setGlobalSelectedCategory(item.title);
       setCurrentScreen('category');
     } else if (item.type === 'subcategory') {
       addRecentSearch(item.title);
+      logSearchActivity(item.title);
       if (item.categoryName && setGlobalSelectedCategory) {
         setGlobalSelectedCategory(item.categoryName);
       }
@@ -495,16 +538,18 @@ export const SearchScreen = () => {
       setCurrentScreen('category');
     } else if (item.type === 'product') {
       addRecentSearch(item.title);
+      logSearchActivity(query.trim().length >= 2 ? query : item.title);
       if (setSelectedProduct) setSelectedProduct(item.product);
       setCurrentScreen('product_detail');
     } else {
       handleSelectQuery(item.title || item.text);
     }
-  }, [addRecentSearch, setGlobalSelectedCategory, setSelectedProduct, setCurrentScreen]);
+  }, [addRecentSearch, logSearchActivity, query, setGlobalSelectedCategory, setSelectedProduct, setCurrentScreen]);
 
   const handleSearchSubmit = () => {
     if (query.trim()) {
       addRecentSearch(query);
+      logSearchActivity(query);
     }
     setShowSuggestions(false);
   };
@@ -1172,7 +1217,7 @@ export const SearchScreen = () => {
             )}
 
             {/* ── 5. TOP BRANDS CAROUSEL ────────────────────────────── */}
-            {(displayBrands.length > 0 || isCatalogLoading) && (
+            {(topBrands.length > 0 || isCatalogLoading) && (
               <View className="mb-5">
                 <View className="flex-row items-center justify-between mb-2.5">
                   <Text style={{ color: '#352832' }} className="text-xs font-black uppercase tracking-wider">
@@ -1191,8 +1236,8 @@ export const SearchScreen = () => {
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{ paddingVertical: 4, paddingHorizontal: 2 }}
                 >
-                  {displayBrands.length > 0
-                    ? displayBrands.slice(0, 20).map((brand) => {
+                  {topBrands.length > 0
+                    ? topBrands.map((brand) => {
                       const brandName = (brand?.name || (typeof brand === 'string' ? brand : '')).trim();
                       const isSelected = selectedBrands.some(
                         b => (b || '').toLowerCase() === brandName.toLowerCase()

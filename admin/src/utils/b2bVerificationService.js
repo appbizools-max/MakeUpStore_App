@@ -479,7 +479,7 @@ export const getVerificationDocumentSignedUrl = async (supabase, doc, expiresIn 
     return rawPath;
   }
 
-  // Extract storage path if a full Supabase URL was passed
+  // Extract storage path if a full PostgreSQL URL was passed
   let cleanPath = rawPath;
   const bucketMarker = '/verification-docs/';
   if (cleanPath.includes(bucketMarker)) {

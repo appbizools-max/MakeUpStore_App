@@ -243,7 +243,7 @@ export default function EditEmployeePage({ employeeId, onNavigate }) {
                 value={formData.password}
                 autoComplete="new-password"
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="Enter new password"
+                placeholder=""
                 className="w-full p-3.5 pl-10 pr-10 rounded-xl border border-gray-200 text-xs font-mono font-bold text-gray-900 focus:border-[#D81B60] outline-none shadow-2xs"
               />
               <Key size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -268,7 +268,7 @@ export default function EditEmployeePage({ employeeId, onNavigate }) {
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9]/g, '') })}
-                placeholder="Enter 10-digit mobile number"
+                placeholder=""
                 className="w-full p-3.5 pl-10 rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 focus:border-[#D81B60] outline-none shadow-2xs"
               />
               <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />

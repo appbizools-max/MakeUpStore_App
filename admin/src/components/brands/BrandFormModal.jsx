@@ -43,7 +43,7 @@ import InlineImageSection from '../media/InlineImageSection';
  *    - Brand Visibility Status (Active / Inactive)
  * 2. Completely removes Parent Brand, Brand Description, and Internal Notes.
  * 3. Position Google Image Search immediately below the logo preview with brand name displayed beside it.
- * 4. All uploads permanently stored in Supabase Storage.
+ * 4. All uploads permanently stored in PostgreSQL Storage.
  */
 export default function BrandFormModal({
   isOpen,
@@ -52,6 +52,7 @@ export default function BrandFormModal({
   editingBrand = null,
   existingBrands = [],
   masterCategories = [],
+  masterSubcategories = [],
   onSaveBrand
 }) {
   const [formData, setFormData] = useState({
@@ -60,6 +61,7 @@ export default function BrandFormModal({
     name: '',
     logo: '',
     categories: [],
+    subcategories: [],
     enabled: true
   });
 
@@ -112,6 +114,9 @@ export default function BrandFormModal({
       const cats = Array.isArray(editingBrand.categories)
         ? editingBrand.categories
         : (editingBrand.category ? [editingBrand.category] : []);
+      const subcats = Array.isArray(editingBrand.subcategories)
+        ? editingBrand.subcategories
+        : (editingBrand.subcategory ? [editingBrand.subcategory] : []);
 
       setFormData({
         id: editingBrand.id || '',
@@ -119,6 +124,7 @@ export default function BrandFormModal({
         name: editingBrand.name || '',
         logo: editingBrand.logo || '',
         categories: cats,
+        subcategories: subcats,
         enabled: editingBrand.enabled !== false
       });
       setErrors({});
@@ -132,6 +138,7 @@ export default function BrandFormModal({
         name: '',
         logo: '',
         categories: [],
+        subcategories: [],
         enabled: true
       });
       setErrors({});
@@ -182,7 +189,7 @@ export default function BrandFormModal({
     }
   };
 
-  // Process & Upload Logo to Supabase Storage
+  // Process & Upload Logo to PostgreSQL Storage
   const handleProcessLogoUpload = async (fileOrBlob) => {
     if (!fileOrBlob) return;
 
@@ -287,6 +294,7 @@ export default function BrandFormModal({
         name: normalizeBrandName(formData.name),
         logo: formData.logo || '',
         categories: formData.categories,
+        subcategories: formData.subcategories || [],
         category: (formData.categories && formData.categories.length > 0) ? formData.categories[0] : '',
         enabled: formData.enabled
       };
@@ -389,7 +397,7 @@ export default function BrandFormModal({
             <input
               type="text"
               required
-              placeholder="e.g. AGARO, AIR WICK, LAKME, MAYBELLINE"
+              placeholder=""
               value={formData.name}
               onChange={handleNameChange}
               className={`w-full px-4 py-2.5 rounded-xl border bg-white font-bold text-gray-900 shadow-2xs text-xs sm:text-sm outline-none transition-all placeholder:text-gray-400 focus:ring-2 focus:ring-[#D81B60]/20 ${
@@ -455,7 +463,7 @@ export default function BrandFormModal({
               <div className="absolute left-0 top-full mt-1.5 z-50 bg-white rounded-2xl border border-pink-100 shadow-2xl w-full p-3 space-y-2 animate-fade-in">
                 <input
                   type="text"
-                  placeholder="Search master categories..."
+                  placeholder=""
                   value={categorySearchQuery}
                   onChange={(e) => setCategorySearchQuery(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-pink-100 bg-gray-50/70 text-xs font-semibold outline-none focus:border-[#D81B60]"
@@ -495,6 +503,83 @@ export default function BrandFormModal({
             <p className="text-[10.5px] text-gray-400 font-medium">
               Mapped strictly to the Categories List page. No default category is automatically assigned.
             </p>
+          </div>
+
+          {/* ════════════════════════════════════════════════════════════════ */}
+          {/* FIELD 4B: SUBCATEGORIES (MULTI-SELECT)                           */}
+          {/* ════════════════════════════════════════════════════════════════ */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
+              <span>Subcategories</span>
+              <span className="text-[10px] font-semibold text-gray-400 lowercase">
+                {(formData.subcategories || []).length} selected
+              </span>
+            </label>
+
+            {(() => {
+              const selectedCatsLower = new Set(
+                (formData.categories || []).map((c) => String(c || '').trim().toLowerCase())
+              );
+              const filteredSubs = (masterSubcategories || []).filter((sub) => {
+                if (sub?.isDeleted || sub?.is_deleted) return false;
+                if (selectedCatsLower.size === 0) return true;
+                const parentCatName = String(
+                  sub?.categoryName || sub?.category_name || sub?.category || sub?.parentCategory || ''
+                ).trim().toLowerCase();
+                if (!parentCatName) {
+                  const parentCatObj = (masterCategories || []).find(
+                    (c) => String(c?.id || '') === String(sub?.categoryId || sub?.category_id || '')
+                  );
+                  const resolvedName = String(parentCatObj?.name || '').trim().toLowerCase();
+                  return resolvedName ? selectedCatsLower.has(resolvedName) : true;
+                }
+                return selectedCatsLower.has(parentCatName);
+              });
+
+              const uniqueSubNames = Array.from(
+                new Set(filteredSubs.map((s) => String(s?.name || '').trim()).filter(Boolean))
+              );
+
+              if (uniqueSubNames.length === 0) {
+                return (
+                  <div className="p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/70 text-[11px] text-gray-500">
+                    {selectedCatsLower.size > 0
+                      ? 'No subcategories found for the selected categories.'
+                      : 'Select one or more categories above to filter available subcategories.'}
+                  </div>
+                );
+              }
+
+              return (
+                <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl border border-pink-100 bg-pink-50/20 max-h-36 overflow-y-auto">
+                  {uniqueSubNames.map((subName) => {
+                    const isSelected = (formData.subcategories || []).includes(subName);
+                    return (
+                      <button
+                        key={subName}
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => {
+                            const current = Array.isArray(prev.subcategories) ? prev.subcategories : [];
+                            const next = current.includes(subName)
+                              ? current.filter((item) => item !== subName)
+                              : [...current, subName];
+                            return { ...prev, subcategories: next };
+                          });
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
+                          isSelected
+                            ? 'bg-[#D81B60] text-white border-[#D81B60] shadow-xs'
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-pink-300 hover:bg-pink-50/50'
+                        }`}
+                      >
+                        {subName}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
 
           {/* ════════════════════════════════════════════════════════════════ */}

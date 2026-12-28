@@ -87,7 +87,7 @@ export const StaffLoginPortal = ({
             <input
               type="text"
               required
-              placeholder="e.g. EMP001, staff@salbeau.com, or mobile"
+              placeholder=""
               value={staffLoginCredentials.identifier}
               onChange={(e) => setStaffLoginCredentials({ ...staffLoginCredentials, identifier: e.target.value })}
               className="w-full p-3 rounded-xl border border-purple-100 outline-none focus:border-purple-600 bg-white font-medium shadow-2xs text-gray-900 text-xs"
@@ -99,7 +99,7 @@ export const StaffLoginPortal = ({
             <input
               type="password"
               required
-              placeholder="••••••••"
+              placeholder=""
               value={staffLoginCredentials.password}
               onChange={(e) => setStaffLoginCredentials({ ...staffLoginCredentials, password: e.target.value })}
               className="w-full p-3 rounded-xl border border-purple-100 outline-none focus:border-purple-600 bg-white font-medium shadow-2xs text-gray-900 text-xs"
@@ -212,7 +212,7 @@ export const AdminLoginPortal = ({
             <input
               type="email"
               required
-              placeholder="admin@salbeau.com"
+              placeholder=""
               value={loginCredentials.email}
               onChange={(e) => setLoginCredentials({ ...loginCredentials, email: e.target.value })}
               className="w-full p-3 rounded-xl border border-pink-100/90 outline-none focus:border-[#D81B60] bg-white font-medium shadow-2xs text-gray-900 text-xs"

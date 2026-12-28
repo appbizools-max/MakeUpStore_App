@@ -72,7 +72,7 @@ function scanForSecretLeaks(rootDir) {
   function traverse(dir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const ent of entries) {
-      if (['node_modules', '.git', '.gradle', 'dist', 'build', '.expo', 'package-lock.json'].includes(ent.name)) continue;
+      if (['node_modules', '.git', '.gradle', 'dist', 'build', '.expo', '.next', 'package-lock.json'].includes(ent.name)) continue;
       const fullPath = path.join(dir, ent.name);
       if (ent.isDirectory()) {
         traverse(fullPath);

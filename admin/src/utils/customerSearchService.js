@@ -60,7 +60,7 @@ export async function trackCustomerSearch({
         }))
       : [];
 
-    // 1. Try dedicated Supabase table `customer_search_requests`
+    // 1. Try dedicated PostgreSQL table `customer_search_requests`
     try {
       const { data: existing, error: selectErr } = await client
         .from('customer_search_requests')
@@ -122,7 +122,7 @@ export async function trackCustomerSearch({
       // Table fallback
     }
 
-    // 2. Real Supabase Fallback via `brands` table ('salbeau_customer_search_requests')
+    // 2. Real PostgreSQL Fallback via `brands` table ('salbeau_customer_search_requests')
     const { data: brandRows, error: brandFetchErr } = await client
       .from('brands')
       .select('id, logo')
@@ -213,7 +213,7 @@ export async function recordSearchNotFound(rawQuery, user = null) {
 }
 
 /**
- * Fetches all customer search requests and activity from Supabase
+ * Fetches all customer search requests and activity from PostgreSQL
  */
 export async function fetchCustomerSearchRequests() {
   try {
@@ -227,7 +227,7 @@ export async function fetchCustomerSearchRequests() {
       return tableData;
     }
 
-    // 2. Fallback to Supabase brands table storage
+    // 2. Fallback to PostgreSQL brands table storage
     const { data: brandRows, error: brandErr } = await client
       .from('brands')
       .select('id, logo')

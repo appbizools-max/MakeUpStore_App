@@ -188,7 +188,7 @@ export default function ImageManagerModal({
     window.open(googleImagesUrl, 'salbeau_google_images', 'noopener,noreferrer');
   };
 
-  // Save / Upload to Supabase Storage and commit
+  // Save / Upload to PostgreSQL Storage and commit
   const handleConfirmSave = async () => {
     if (!stagedImage) return;
 
@@ -597,7 +597,7 @@ export default function ImageManagerModal({
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search term (e.g. Maybelline Matte Lipstick 102)"
+                        placeholder=""
                         className="flex-1 w-full px-3.5 py-2.5 border border-amber-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
                       />
                       <button

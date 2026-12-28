@@ -30,12 +30,13 @@ import {
  * 3. Proactive Missing Category Detection with One-Click Registration into Categories List
  * 4. Zero default category assignments (preserves exact categories from spreadsheet)
  * 5. Comprehensive Preview Metrics & Row Audit
- * 6. Batch processing with permanent Supabase synchronization
+ * 6. Batch processing with permanent PostgreSQL synchronization
  */
 export default function BrandImportModal({
   isOpen,
   onClose,
   masterCategories = [],
+  masterSubcategories = [],
   existingBrands = [],
   onAddCategory = null,
   onConfirmImport
@@ -64,7 +65,7 @@ export default function BrandImportModal({
     setIsValidating(true);
     setGeneralError(null);
     try {
-      const res = await parseAndValidateBrandExcel(file, cats, existingBrands);
+      const res = await parseAndValidateBrandExcel(file, cats, existingBrands, masterSubcategories);
       if (!res.success) {
         setGeneralError(res.error || 'Failed to parse Excel file.');
         setPreviewData(null);
@@ -216,7 +217,7 @@ export default function BrandImportModal({
             </div>
             <button
               type="button"
-              onClick={downloadBrandImportTemplate}
+              onClick={() => downloadBrandImportTemplate(currentMasterCategories, masterSubcategories)}
               className="px-3.5 py-2 rounded-xl bg-white border border-[#D81B60] text-[#D81B60] hover:bg-pink-50 font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
             >
               <Download size={14} />

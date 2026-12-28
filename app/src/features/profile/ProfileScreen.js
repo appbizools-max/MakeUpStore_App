@@ -406,6 +406,16 @@ export const ProfileScreen = () => {
                 {phone}
               </Text>
 
+              {Boolean(userProfile?.user_code || userProfile?.userCode) && (
+                <Text
+                  style={{ color: PALETTE.textMuted }}
+                  numberOfLines={1}
+                  className="text-[11px] font-bold mb-1.5"
+                >
+                  ID: {userProfile?.user_code || userProfile?.userCode}
+                </Text>
+              )}
+
               {/* Role Pill Badge (B2B partners only) */}
               {Boolean(getRoleTitle()) && (
                 <View
@@ -683,7 +693,7 @@ export const ProfileScreen = () => {
                   ? order.items.reduce((sum, it) => sum + (Number(it?.quantity) || 1), 0)
                   : 0;
                 const orderLabel = order?.orderNumber || order?.order_number || `#${String(order?.id || '').slice(0, 8)}`;
-                const orderTotal = Number(order?.total ?? order?.total_amount ?? order?.finalAmount ?? 0);
+                const orderTotal = Number(order?.totalAmount ?? order?.total_amount ?? order?.total ?? order?.finalAmount ?? 0);
 
                 return (
                   <TouchableOpacity
@@ -1083,7 +1093,7 @@ export const ProfileScreen = () => {
         onRequestClose={() => setEditType(null)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.45)' }}
           className="flex-1 justify-center items-center p-4"
         >
@@ -1232,7 +1242,7 @@ export const ProfileScreen = () => {
         transparent={false}
         onRequestClose={() => setEditType(null)}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
           {/* Clean Top Header */}
@@ -1434,7 +1444,7 @@ export const ProfileScreen = () => {
         transparent={false}
         onRequestClose={() => setEditType(null)}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
           {/* Clean Top Header */}
@@ -1471,7 +1481,7 @@ export const ProfileScreen = () => {
             </View>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
             {/* Address Tag Selector */}
             <View
               style={{
@@ -1808,7 +1818,7 @@ export const ProfileScreen = () => {
             </View>
           </ScrollView>
 
-          {/* Sticky Bottom Action Bar */}
+          {/* Docked Bottom Action Bar (moves cleanly above keyboard inside KeyboardAvoidingView) */}
           <View
             style={{
               paddingBottom: Platform.OS === 'ios' ? 28 : 16,
@@ -1816,7 +1826,7 @@ export const ProfileScreen = () => {
               borderTopColor: '#F3F4F6',
               borderTopWidth: 1
             }}
-            className="absolute bottom-0 left-0 right-0 px-4 pt-3 shadow-lg z-50"
+            className="px-4 pt-3 shadow-lg"
           >
             <TouchableOpacity
               activeOpacity={0.9}

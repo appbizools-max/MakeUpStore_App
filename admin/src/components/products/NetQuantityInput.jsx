@@ -146,7 +146,7 @@ export default function NetQuantityInput({
         value={parsed.net_qty_value}
         onChange={handleNumericChange}
         onPaste={handleNumericPaste}
-        placeholder="e.g. 1"
+        placeholder=""
         aria-label="Net quantity numeric value"
         className="w-[70px] shrink-0 h-9 px-2 bg-white border border-pink-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-pink-100 placeholder:text-slate-400"
       />
@@ -177,7 +177,7 @@ export default function NetQuantityInput({
           data-no-uppercase="true"
           value={parsed.custom_net_qty_unit}
           onChange={(e) => emitChange(parsed.net_qty_value, 'custom', e.target.value)}
-          placeholder="unit"
+          placeholder=""
           aria-label="Custom net quantity unit"
           className="w-[72px] shrink-0 h-9 px-2 bg-pink-50/40 border border-pink-300 rounded-xl text-xs font-bold text-pink-900 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 placeholder:text-pink-400"
         />

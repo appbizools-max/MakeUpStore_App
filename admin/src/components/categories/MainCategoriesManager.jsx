@@ -65,7 +65,7 @@ export default function MainCategoriesManager({
     )
   );
 
-  // Core Data States from Supabase
+  // Core Data States from PostgreSQL
   const [categories, setCategories] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
   const [productTypes, setProductTypes] = useState([]);
@@ -565,8 +565,12 @@ export default function MainCategoriesManager({
         client.from('brands').select('logo').eq('id', 'salbeau_category_subcategory_hierarchy').maybeSingle()
       ]);
 
-      if (catRes.error) throw catRes.error;
-      if (subRes.error) throw subRes.error;
+      if (catRes?.error) {
+        throw new Error(catRes.error?.message || (typeof catRes.error === 'string' ? catRes.error : 'Failed to load categories'));
+      }
+      if (subRes?.error) {
+        throw new Error(subRes.error?.message || (typeof subRes.error === 'string' ? subRes.error : 'Failed to load subcategories'));
+      }
 
       const catData = catRes.data || [];
       const subData = subRes.data || [];
@@ -726,8 +730,15 @@ export default function MainCategoriesManager({
         return normalizedSubcategories.find(s => s.id === prev.id) || null;
       });
     } catch (err) {
-      console.error('Failed to load category hierarchy from Supabase:', err);
-      setFetchError(err.message || 'Unable to load categories. Please check database connection.');
+      const errMsg = err?.message || (typeof err === 'string' ? err : 'Unable to load categories. Please check database connection.');
+      console.warn('Category hierarchy load fallback:', errMsg);
+      if (Array.isArray(adminCtx?.categories) && adminCtx.categories.length > 0) {
+        setCategories(adminCtx.categories);
+      }
+      if (Array.isArray(adminCtx?.subcategories) && adminCtx.subcategories.length > 0) {
+        setSubcategories(adminCtx.subcategories);
+      }
+      setFetchError(errMsg);
     } finally {
       setIsLoading(false);
     }
@@ -1933,7 +1944,7 @@ export default function MainCategoriesManager({
     setDeleteModal({ isOpen: false, type: 'category', item: null, isChecking: false, hasRelations: false, childCount: 0, productsCount: 0, isDeleting: false });
   };
 
-  // Permanent Cascade Hard Delete from Supabase
+  // Permanent Cascade Hard Delete from PostgreSQL
   const handleConfirmHardDelete = async () => {
     if (!deleteModal.item) return;
     setDeleteModal(prev => ({ ...prev, isDeleting: true }));
@@ -1944,7 +1955,7 @@ export default function MainCategoriesManager({
       const itemName = deleteModal.item.name;
 
       if (deleteModal.type === 'category') {
-        // 1. Cascade delete dependent subcategories in Supabase
+        // 1. Cascade delete dependent subcategories in PostgreSQL
         try {
           if (itemName) {
             await client.from('subcategories').delete().or(`category_id.eq."${itemId}",category_name.eq."${itemName}"`);
@@ -1969,7 +1980,7 @@ export default function MainCategoriesManager({
           console.warn('Products cascade unlink notice:', prodErr);
         }
 
-        // 3. Delete category record permanently from Supabase
+        // 3. Delete category record permanently from PostgreSQL
         const { error: catErr } = await client.from('categories').delete().eq('id', itemId);
         if (catErr && itemName) {
           await client.from('categories').delete().eq('name', itemName);
@@ -2406,7 +2417,7 @@ export default function MainCategoriesManager({
               <Search size={16} className="text-[#D81B60] shrink-0" />
               <input
                 type="text"
-                placeholder="Search main categories by name..."
+                placeholder=""
                 value={catSearch}
                 onChange={(e) => setCatSearch(e.target.value)}
                 className="bg-transparent text-xs sm:text-sm outline-none text-gray-900 placeholder-gray-400 font-medium w-full"
@@ -3238,7 +3249,7 @@ export default function MainCategoriesManager({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Makeup, Skincare, Hair Care"
+                    placeholder=""
                     value={categoryFormData.name}
                     onChange={(e) => {
                       setCategoryFormData(prev => ({ ...prev, name: e.target.value }));
@@ -3252,7 +3263,7 @@ export default function MainCategoriesManager({
                   <label className="text-xs font-bold text-gray-700">Description</label>
                   <textarea
                     rows={2}
-                    placeholder="Enter a clean, descriptive summary of products in this category..."
+                    placeholder=""
                     value={categoryFormData.description}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, description: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-xl border border-pink-100 focus:border-[#D81B60] focus:ring-2 focus:ring-pink-100 outline-none text-xs sm:text-sm font-medium transition-all resize-none"
@@ -3409,7 +3420,7 @@ export default function MainCategoriesManager({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Lip Makeup, Face Cleansers"
+                    placeholder=""
                     value={subFormData.name}
                     onChange={(e) => {
                       setSubFormData(prev => ({ ...prev, name: e.target.value }));
@@ -3424,7 +3435,7 @@ export default function MainCategoriesManager({
                   <label className="text-xs font-bold text-gray-700">Description</label>
                   <textarea
                     rows={2}
-                    placeholder="Enter a descriptive summary for this subcategory..."
+                    placeholder=""
                     value={subFormData.description}
                     onChange={(e) => setSubFormData(prev => ({ ...prev, description: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-xl border border-pink-100 focus:border-[#D81B60] focus:ring-2 focus:ring-pink-100 outline-none text-xs sm:text-sm font-medium transition-all resize-none"

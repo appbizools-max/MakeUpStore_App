@@ -405,7 +405,7 @@ import {
  *
  * Single entry-point called after a product is saved (add OR update).
  * Accepts the full saved product object (DB snake_case or app camelCase shape)
- * and returns a flat patch object ready to be upserted back to Supabase.
+ * and returns a flat patch object ready to be upserted back to PostgreSQL.
  *
  * Preserves any Admin-edited custom values via synchronizeGeneratedAndCustomItems.
  *

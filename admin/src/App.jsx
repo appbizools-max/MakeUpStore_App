@@ -1616,7 +1616,7 @@ const AdminDashboard = () => {
     });
 
     try {
-      // Live Supabase lookup via searchProductByBarcode
+      // Live PostgreSQL lookup via searchProductByBarcode
       const result = searchProductByBarcode
         ? await searchProductByBarcode(clean)
         : null;
@@ -1835,7 +1835,7 @@ const AdminDashboard = () => {
     }
   }, [isAddProductModalOpen, isEditProductModalOpen, isBarcodeScannerOpen, shadePricingModalConfig.isOpen]);
 
-  // Real-time Barcode Validation against Supabase & Catalog for New Product
+  // Real-time Barcode Validation against PostgreSQL & Catalog for New Product
   useEffect(() => {
     const rawBarcode = (newProduct.barcode || '').trim();
     if (!rawBarcode) {
@@ -2317,7 +2317,7 @@ const AdminDashboard = () => {
 
     if (!newProduct.name.trim() || !newProduct.mrp) return;
 
-    // Verify barcode uniqueness against Supabase & Catalog
+    // Verify barcode uniqueness against PostgreSQL & Catalog
     const barcodeCheck = await checkBarcodeInSupabase(barcodeVal);
     if (barcodeCheck.exists) {
       setBarcodeStatus({
@@ -2862,6 +2862,7 @@ const AdminDashboard = () => {
 
       return (
         (u.name || '').toLowerCase().includes(term) ||
+        (u.user_code || u.userCode || '').toLowerCase().includes(term) ||
         (u.phone || '').includes(term) ||
         (meta.email || '').toLowerCase().includes(term) ||
         (meta.city || '').toLowerCase().includes(term) ||
@@ -2903,6 +2904,7 @@ const AdminDashboard = () => {
 
       return (
         (u.name || '').toLowerCase().includes(term) ||
+        (u.user_code || u.userCode || '').toLowerCase().includes(term) ||
         profName.includes(term) ||
         biz.includes(term) ||
         (u.phone || '').includes(term) ||
@@ -3457,7 +3459,7 @@ const AdminDashboard = () => {
               {/* General Store Operations & Live Controls (Not in BI Analytics) */}
               <GeneralDashboardSettings onToast={(t) => setDashboardToast(t)} />
 
-              {/* Error Alert Banner (if Supabase fetch fails) */}
+              {/* Error Alert Banner (if PostgreSQL fetch fails) */}
               {fetchError && (
                 <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 flex items-center justify-between text-rose-800 text-xs shadow-2xs">
                   <div className="flex items-center gap-2">
@@ -4622,7 +4624,7 @@ const AdminDashboard = () => {
                         <Search size={14} className="text-[#D81B60]" />
                         <input
                           type="text"
-                          placeholder="Search B2B name, phone, business, city..."
+                          placeholder=""
                           value={userSearchTerm}
                           onChange={(e) => {
                             setUserSearchTerm(e.target.value);
@@ -4770,8 +4772,8 @@ const AdminDashboard = () => {
                                         <div className="font-extrabold text-sm text-gray-900 leading-snug">
                                           {u.fullName || u.name || 'Unnamed Customer'}
                                         </div>
-                                        <div className="text-[10px] text-gray-400 font-mono">
-                                          ID: {String(u.id).replace(/^u_/, '')}
+                                        <div className="text-[10px] text-gray-500 font-mono font-bold">
+                                          ID: {u.user_code || u.userCode || String(u.id).replace(/^u_/, '')}
                                         </div>
                                       </div>
                                     </div>
@@ -4971,7 +4973,7 @@ const AdminDashboard = () => {
                       <Search size={14} className="text-[#D81B60]" />
                       <input
                         type="text"
-                        placeholder="Search general customer name, phone, email, city..."
+                        placeholder=""
                         value={userSearchTerm}
                         onChange={(e) => {
                           setUserSearchTerm(e.target.value);
@@ -5042,8 +5044,8 @@ const AdminDashboard = () => {
                                         <div className="font-extrabold text-sm text-gray-900 leading-snug">
                                           {u.fullName || u.name || 'Unnamed Customer'}
                                         </div>
-                                        <div className="text-[10px] text-gray-400 font-mono">
-                                          ID: {String(u.id).replace(/^u_/, '')}
+                                        <div className="text-[10px] text-gray-500 font-mono font-bold">
+                                          ID: {u.user_code || u.userCode || String(u.id).replace(/^u_/, '')}
                                         </div>
                                       </div>
                                     </div>
@@ -5796,7 +5798,7 @@ const AdminDashboard = () => {
                                 value={tier.label}
                                 onChange={(e) => handleTierChange(idx, 'label', e.target.value)}
                                 className="w-full p-2 rounded-lg border border-pink-100/80 outline-none focus:border-[#D81B60] bg-white text-xs font-bold text-gray-800 shadow-xs"
-                                placeholder="Label"
+                                placeholder=""
                               />
                             </div>
                             <div className="col-span-2 text-center">
@@ -5815,7 +5817,7 @@ const AdminDashboard = () => {
                                 value={tier.maxQty === null || tier.maxQty === undefined ? '' : tier.maxQty}
                                 onChange={(e) => handleTierChange(idx, 'maxQty', e.target.value === '' ? null : e.target.value)}
                                 className="w-full p-2 rounded-lg border border-pink-100/80 outline-none focus:border-[#D81B60] bg-white text-xs font-bold text-gray-800 text-center shadow-xs"
-                                placeholder="∞"
+                                placeholder=""
                               />
                             </div>
                             <div className="col-span-3">
@@ -5878,7 +5880,7 @@ const AdminDashboard = () => {
                             value={previewMrp}
                             onChange={(e) => setPreviewMrp(e.target.value)}
                             className="w-full p-2.5 rounded-xl border border-pink-100/80 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-extrabold text-gray-900 text-sm shadow-xs"
-                            placeholder="e.g. 500"
+                            placeholder=""
                           />
                         </div>
                         <div>
@@ -5889,7 +5891,7 @@ const AdminDashboard = () => {
                             value={previewQty}
                             onChange={(e) => setPreviewQty(e.target.value)}
                             className="w-full p-2.5 rounded-xl border border-pink-100/80 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-extrabold text-gray-900 text-sm shadow-xs"
-                            placeholder="e.g. 3"
+                            placeholder=""
                           />
                         </div>
                       </div>
@@ -6071,7 +6073,7 @@ const AdminDashboard = () => {
                           }
                         }}
                         className="bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-bold px-4 py-3 rounded-2xl border border-white/20 backdrop-blur-md flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
-                        title="Reload all live store data from Supabase"
+                        title="Reload all live store data from PostgreSQL"
                       >
                         <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
                         <span>Refresh All</span>
@@ -6617,7 +6619,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Body Care & Lotion"
+                      placeholder=""
                       value={newCategory.name}
                       onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100/80 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-medium shadow-2xs text-gray-900 transition-all placeholder:text-gray-400 text-xs"
@@ -6697,7 +6699,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Hair Care"
+                      placeholder=""
                       value={editingCategory.name}
                       onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100/80 outline-none focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 bg-white font-medium shadow-2xs text-gray-900 transition-all placeholder:text-gray-400 text-xs"
@@ -6942,7 +6944,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. BEAUTY ESSENTIALS"
+                      placeholder=""
                       value={bannerFormData.theme}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, theme: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -6954,7 +6956,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Glow Your Own Way"
+                      placeholder=""
                       value={bannerFormData.title}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, title: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -6965,7 +6967,7 @@ const AdminDashboard = () => {
                     <label className="block text-gray-800 font-bold mb-1.5">Subtitle / Subtext</label>
                     <input
                       type="text"
-                      placeholder="e.g. Discover authentic beauty, salon & grooming formulations"
+                      placeholder=""
                       value={bannerFormData.subtitle}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, subtitle: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -6978,7 +6980,7 @@ const AdminDashboard = () => {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Shop Best Sellers →"
+                        placeholder=""
                         value={bannerFormData.ctaText}
                         onChange={(e) => setBannerFormData({ ...bannerFormData, ctaText: e.target.value })}
                         className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7024,7 +7026,7 @@ const AdminDashboard = () => {
                       <label className="block text-gray-800 font-bold mb-1.5">Destination Target / ID</label>
                       <input
                         type="text"
-                        placeholder="e.g. Skin Care or Brand Name"
+                        placeholder=""
                         value={bannerFormData.destinationId}
                         onChange={(e) => setBannerFormData({ ...bannerFormData, destinationId: e.target.value })}
                         className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7037,7 +7039,7 @@ const AdminDashboard = () => {
                     <input
                       type="url"
                       required
-                      placeholder="https://mlhlpslhrvwjasbttghw.supabase.co/storage/v1/object/public/products/home-banners/banner_1.jpg"
+                      placeholder=""
                       value={bannerFormData.imageUrl}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, imageUrl: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs mb-2"
@@ -7136,7 +7138,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. BEAUTY ESSENTIALS"
+                      placeholder=""
                       value={bannerFormData.theme}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, theme: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7148,7 +7150,7 @@ const AdminDashboard = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Glow Your Own Way"
+                      placeholder=""
                       value={bannerFormData.title}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, title: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7159,7 +7161,7 @@ const AdminDashboard = () => {
                     <label className="block text-gray-800 font-bold mb-1.5">Subtitle / Subtext</label>
                     <input
                       type="text"
-                      placeholder="e.g. Discover authentic beauty, salon & grooming formulations"
+                      placeholder=""
                       value={bannerFormData.subtitle}
                       onChange={(e) => setBannerFormData({ ...bannerFormData, subtitle: e.target.value })}
                       className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7172,7 +7174,7 @@ const AdminDashboard = () => {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Shop Best Sellers →"
+                        placeholder=""
                         value={bannerFormData.ctaText}
                         onChange={(e) => setBannerFormData({ ...bannerFormData, ctaText: e.target.value })}
                         className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7218,7 +7220,7 @@ const AdminDashboard = () => {
                       <label className="block text-gray-800 font-bold mb-1.5">Destination Target / ID</label>
                       <input
                         type="text"
-                        placeholder="e.g. Skin Care or Brand Name"
+                        placeholder=""
                         value={bannerFormData.destinationId}
                         onChange={(e) => setBannerFormData({ ...bannerFormData, destinationId: e.target.value })}
                         className="w-full p-3 rounded-xl border border-pink-100 outline-none focus:border-[#D81B60] bg-white font-medium text-xs text-gray-900 shadow-2xs"
@@ -7434,7 +7436,7 @@ const AdminDashboard = () => {
                         Salbeau Receipt
                       </h2>
                       <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">
-                        Official Tax Invoice • {selectedInvoiceOrder.id}
+                        Official Tax Invoice • {selectedInvoiceOrder.orderNumber || selectedInvoiceOrder.order_number || selectedInvoiceOrder.id}
                       </span>
                     </div>
                   </div>
@@ -8161,7 +8163,7 @@ const AdminDashboard = () => {
                               brandId: selected?.id || ''
                             });
                           }}
-                          placeholder="Select Brand Partner..."
+                          placeholder=""
                           searchPlaceholder="Search brand..."
                           emptyMessage="No brands found"
                           labelKey="name"
@@ -8212,7 +8214,7 @@ const AdminDashboard = () => {
                             <input
                               type="text"
                               required
-                              placeholder="Type or paste barcode number (e.g. 8901030383792)"
+                              placeholder=""
                               value={editingProductData.barcode}
                               onChange={(e) => setEditingProductData({ ...editingProductData, barcode: e.target.value })}
                               className={`w-full pl-10 pr-9 py-2.5 rounded-xl border font-mono text-xs font-semibold outline-none transition-all shadow-2xs ${editBarcodeStatus.exists
@@ -8478,7 +8480,7 @@ const AdminDashboard = () => {
                                 />
                                 <input
                                   type="text"
-                                  placeholder="e.g. #FF5733"
+                                  placeholder=""
                                   value={editingProductData.hexColor || ''}
                                   onChange={(e) => {
                                     let val = e.target.value.trim().toUpperCase();
@@ -8812,7 +8814,7 @@ const AdminDashboard = () => {
                                         <div className="flex items-center gap-1">
                                           <input
                                             type="text"
-                                            placeholder="Attribute name (e.g. Formula)"
+                                            placeholder=""
                                             value={customAttributeInput}
                                             onChange={(e) => setCustomAttributeInput(e.target.value)}
                                             onKeyDown={(e) => {
@@ -8906,7 +8908,7 @@ const AdminDashboard = () => {
                                           />
                                           <input
                                             type="text"
-                                            placeholder="#D81B60"
+                                            placeholder=""
                                             value={editVariantDraft.hexColor}
                                             onChange={(e) => setEditVariantDraft(prev => ({ ...prev, hexColor: e.target.value }))}
                                             className="w-full p-2 rounded-xl border border-[#FCE4EC]/80 outline-none focus:border-[#D81B60] bg-white font-mono text-[10px] font-bold text-gray-700 shadow-xs"
@@ -8920,7 +8922,7 @@ const AdminDashboard = () => {
                                       <label className="block text-[10px] font-bold text-gray-700 mb-1">Variant Title *</label>
                                       <input
                                         type="text"
-                                        placeholder="e.g. 50ml Gel"
+                                        placeholder=""
                                         value={editVariantDraft.name}
                                         onChange={(e) => setEditVariantDraft(prev => ({ ...prev, name: e.target.value }))}
                                         className="w-full p-2.5 rounded-xl border border-[#FCE4EC]/80 outline-none focus:border-[#D81B60] bg-white font-medium text-gray-900 text-xs shadow-xs"

@@ -168,7 +168,7 @@ export default function AllEmployeesPage({ onNavigate }) {
         </div>
       )}
 
-      {/* Metric Cards (Real Supabase Data) */}
+      {/* Metric Cards (Real PostgreSQL Data) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-3xl border border-pink-100/80 shadow-2xs">
           <div className="flex items-center justify-between">
@@ -223,7 +223,7 @@ export default function AllEmployeesPage({ onNavigate }) {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by employee name, code (EMP-...), email, phone, designation..."
+            placeholder=""
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs font-medium focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20 outline-none bg-white text-gray-900"
           />
         </div>
@@ -478,7 +478,7 @@ export default function AllEmployeesPage({ onNavigate }) {
                     required
                     value={newTempPassword}
                     onChange={(e) => setNewTempPassword(e.target.value)}
-                    placeholder="Enter min 8 characters"
+                    placeholder=""
                     className="flex-1 p-2.5 rounded-xl border border-gray-200 text-xs font-mono font-bold focus:border-[#D81B60] outline-none"
                   />
                   <button
@@ -495,7 +495,7 @@ export default function AllEmployeesPage({ onNavigate }) {
               </div>
 
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-800">
-                ⚠️ The employee will be forced to change this password upon their next login. Password is encrypted securely in Supabase Auth.
+                ⚠️ The employee will be forced to change this password upon their next login. Password is encrypted securely in PostgreSQL Auth.
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">

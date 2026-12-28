@@ -644,7 +644,7 @@ export default function AddNewProductPage({
           formatError: null
         });
 
-        // Unified Barcode Autofill Engine: If barcode does not exist in Supabase, automatically query configured external sources
+        // Unified Barcode Autofill Engine: If barcode does not exist in PostgreSQL, automatically query configured external sources
         if (!exists && !editingProduct && cleanBarcode.length >= 8) {
           setIsSearchingBarcodeInfo(true);
           try {
@@ -829,7 +829,7 @@ export default function AddNewProductPage({
     return Math.max(0, Math.round(mrpNum * (1 - pct / 100)));
   };
 
-  // Images Management (No Base64 fallback trap: strictly Supabase Storage or external HTTPS URLs)
+  // Images Management (No Base64 fallback trap: strictly PostgreSQL Storage or external HTTPS URLs)
   const handleAddImageUrl = (url) => {
     if (!url) return;
     setFormData(prev => {
@@ -1837,7 +1837,7 @@ export default function AddNewProductPage({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Fit Me Matte + Poreless Foundation"
+                    placeholder=""
                     value={formData.name}
                     onChange={(e) => {
                       const nextName = e.target.value;
@@ -1944,7 +1944,7 @@ export default function AddNewProductPage({
                         category: prev.category || selected?.category || ''
                       }));
                     }}
-                    placeholder="Select Brand..."
+                    placeholder=""
                     searchPlaceholder="Search brand name or number (BR001)..."
                     emptyMessage="No matching brands found"
                     labelKey="name"
@@ -1973,7 +1973,7 @@ export default function AddNewProductPage({
                         categoryAttributes: {}
                       }));
                     }}
-                    placeholder="Select Category..."
+                    placeholder=""
                     searchPlaceholder="Search category..."
                     emptyMessage="No categories found"
                     labelKey="name"
@@ -2035,7 +2035,7 @@ export default function AddNewProductPage({
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. 50, 100, 30"
+                      placeholder=""
                       value={formData.sizeValue}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -2073,21 +2073,24 @@ export default function AddNewProductPage({
                       className="w-full px-3 py-2 rounded-xl border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48] cursor-pointer"
                     >
                       <option value="">Select Unit...</option>
-                      {SIZE_UNIT_GROUPS.map(grp => (
-                        <optgroup key={grp.label} label={grp.label}>
-                          {(grp.units || []).map(u => {
-                            const uVal = typeof u === 'object' && u !== null ? (u.id || u.label) : u;
-                            const uLabel = typeof u === 'object' && u !== null ? (u.label || u.id) : u;
-                            return <option key={uVal} value={uVal}>{uLabel}</option>;
-                          })}
-                        </optgroup>
-                      ))}
+                      {SIZE_UNIT_GROUPS.filter(grp => (grp.group || grp.label) !== 'Custom').map((grp, grpIdx) => {
+                        const groupLabel = grp.group || grp.label || `Group ${grpIdx + 1}`;
+                        return (
+                          <optgroup key={groupLabel} label={groupLabel}>
+                            {(grp.units || []).map(u => {
+                              const uVal = typeof u === 'object' && u !== null ? (u.id || u.label) : u;
+                              const uLabel = typeof u === 'object' && u !== null ? (u.label || u.id) : u;
+                              return <option key={uVal} value={uVal}>{uLabel}</option>;
+                            })}
+                          </optgroup>
+                        );
+                      })}
                       <option value="custom">Custom Unit</option>
                     </select>
                     {formData.sizeUnit === 'custom' && (
                       <input
                         type="text"
-                        placeholder="Custom unit (e.g. drops)"
+                        placeholder=""
                         value={formData.customSizeUnit}
                         onChange={(e) => {
                           const cu = e.target.value;
@@ -2144,7 +2147,7 @@ export default function AddNewProductPage({
                       })()}
                       <input
                         type="text"
-                        placeholder="e.g. #FF5733 or #FFFFFF"
+                        placeholder=""
                         value={formData.hexColor}
                         onChange={(e) => {
                           let val = e.target.value.trim().toUpperCase();
@@ -2192,7 +2195,7 @@ export default function AddNewProductPage({
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Ruby Woo, 128 Warm Nude"
+                        placeholder=""
                         value={formData.shadeName}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -2251,7 +2254,7 @@ export default function AddNewProductPage({
                         })()}
                         <input
                           type="text"
-                          placeholder="e.g. #D4A373 or #F00"
+                          placeholder=""
                           value={formData.hexColor}
                           onChange={(e) => {
                             let val = e.target.value.trim().toUpperCase();
@@ -2274,7 +2277,7 @@ export default function AddNewProductPage({
                       <input
                         type="text"
                         readOnly
-                        placeholder="Auto-calculated"
+                        placeholder=""
                         value={formData.rgb || (formData.hexColor ? hexToRgbString(formData.hexColor) : '')}
                         className="w-full px-3 py-2 rounded-xl border border-pink-100 bg-gray-50 text-gray-600 font-mono text-xs outline-none cursor-not-allowed"
                       />
@@ -2344,7 +2347,7 @@ export default function AddNewProductPage({
                   <div className="relative flex-1">
                     <input
                       type="text"
-                      placeholder="Scan with physical scanner or enter barcode digits..."
+                      placeholder=""
                       value={formData.barcode}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -2772,7 +2775,7 @@ export default function AddNewProductPage({
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 50 ml, 100 g, 3.8 g, Full Size"
+                    placeholder=""
                     value={formData.size}
                     onChange={(e) => setFormData(prev => ({ ...prev, size: e.target.value }))}
                     className="w-full px-3 py-2.5 rounded-xl border border-pink-100 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48] focus:ring-2 focus:ring-[#E11D48]/15"
@@ -2805,7 +2808,7 @@ export default function AddNewProductPage({
                       min="0"
                       max="28"
                       step="0.5"
-                      placeholder="%"
+                      placeholder=""
                       value={formData.gstPercent}
                       onChange={(e) => {
                         const raw = e.target.value;
@@ -2942,7 +2945,7 @@ export default function AddNewProductPage({
                       required
                       min="0"
                       step="any"
-                      placeholder="Enter MRP"
+                      placeholder=""
                       value={formData.mrp}
                       onChange={(e) => handleMrpChange(e.target.value)}
                       onWheel={(e) => e.target.blur()}
@@ -2974,7 +2977,7 @@ export default function AddNewProductPage({
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="Enter General Price"
+                      placeholder=""
                       value={formData.generalPrice}
                       onChange={(e) => handleRolePriceChange('general', e.target.value)}
                       onWheel={(e) => e.target.blur()}
@@ -3004,7 +3007,7 @@ export default function AddNewProductPage({
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="Enter Salon Price"
+                      placeholder=""
                       value={formData.salonPrice}
                       onChange={(e) => handleRolePriceChange('salon', e.target.value)}
                       onWheel={(e) => e.target.blur()}
@@ -3031,7 +3034,7 @@ export default function AddNewProductPage({
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="Enter Artist Price"
+                      placeholder=""
                       value={formData.artistPrice}
                       onChange={(e) => handleRolePriceChange('artist', e.target.value)}
                       onWheel={(e) => e.target.blur()}
@@ -3058,7 +3061,7 @@ export default function AddNewProductPage({
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="Enter Beautician Price"
+                      placeholder=""
                       value={formData.beauticianPrice}
                       onChange={(e) => handleRolePriceChange('beautician', e.target.value)}
                       onWheel={(e) => e.target.blur()}
@@ -3189,7 +3192,7 @@ export default function AddNewProductPage({
                                     <input
                                       type="number"
                                       min="1"
-                                      placeholder="Min Qty"
+                                      placeholder=""
                                       value={tier.minQty}
                                       onChange={(e) => handleUpdateTierField(activeTierRole, idx, 'minQty', e.target.value)}
                                       className="w-18 px-2 py-1.5 rounded-lg border border-pink-200 bg-white font-bold text-gray-900 text-xs outline-none focus:border-[#E11D48]"
@@ -3202,7 +3205,7 @@ export default function AddNewProductPage({
                                     <input
                                       type="number"
                                       min={tier.minQty || 1}
-                                      placeholder="10+ (No max)"
+                                      placeholder=""
                                       value={tier.maxQty ?? ''}
                                       onChange={(e) => handleUpdateTierField(activeTierRole, idx, 'maxQty', e.target.value)}
                                       className="w-24 px-2 py-1.5 rounded-lg border border-pink-200 bg-white font-semibold text-gray-900 text-xs outline-none focus:border-[#E11D48]"
@@ -3217,7 +3220,7 @@ export default function AddNewProductPage({
                                       min="0"
                                       max="100"
                                       step="any"
-                                      placeholder="Disc %"
+                                      placeholder=""
                                       value={tier.additionalDiscount}
                                       onChange={(e) => handleUpdateTierField(activeTierRole, idx, 'additionalDiscount', e.target.value)}
                                       className="w-full pl-2 pr-6 py-1.5 rounded-lg border border-pink-200 bg-white font-bold text-[#E11D48] text-xs outline-none focus:border-[#E11D48]"

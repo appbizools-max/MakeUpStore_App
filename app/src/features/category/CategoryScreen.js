@@ -103,7 +103,7 @@ const CategoryRowCard = React.memo(({ cat, onPress }) => (
 /**
  * CategoryScreen - Luxury Cosmetics Category Experience (Nykaa-inspired)
  *
- * 1. Single Source of Truth: Driven directly by live Supabase categories (CRUD in sync with Admin Panel).
+ * 1. Single Source of Truth: Driven directly by live PostgreSQL categories (CRUD in sync with Admin Panel).
  * 2. Vertical Row Layout: One category per row, eliminating square cards and 2-column grids.
  * 3. 3D Nykaa Icon Consistency: Reuses identical 3D circular cosmetic product illustrations.
  * 4. Distinct Explore Now Pill: Clear interactive navigation into subcategories & product catalogs.

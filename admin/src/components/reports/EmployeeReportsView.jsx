@@ -206,9 +206,9 @@ export default function EmployeeReportsView({
         )}
 
         <div className="bg-white rounded-2xl border border-pink-100 p-3 flex flex-wrap items-center gap-2 text-xs">
-          <input type="text" placeholder="Filter by Product..." value={detProduct} onChange={(e) => setDetProduct(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
-          <input type="text" placeholder="Filter by Order ID..." value={detOrderId} onChange={(e) => setDetOrderId(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
-          <input type="text" placeholder="Filter by Customer..." value={detCustomer} onChange={(e) => setDetCustomer(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
+          <input type="text" placeholder="" value={detProduct} onChange={(e) => setDetProduct(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
+          <input type="text" placeholder="" value={detOrderId} onChange={(e) => setDetOrderId(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
+          <input type="text" placeholder="" value={detCustomer} onChange={(e) => setDetCustomer(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5" />
           <select value={detStatus} onChange={(e) => setDetStatus(e.target.value)} className="border border-pink-100 rounded-lg px-2.5 py-1.5 bg-white">
             <option value="all">All Statuses</option>
             <option value="completed">Completed</option>
@@ -273,7 +273,7 @@ export default function EmployeeReportsView({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
-            placeholder="Search by Employee Name or ID..."
+            placeholder=""
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full pl-8 pr-3 py-2 border border-pink-100 rounded-xl outline-none"
