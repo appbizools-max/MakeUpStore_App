@@ -40,7 +40,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Customer session required' }, { status: 401 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
   const parsed = b2bSubmitSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid B2B payload', details: parsed.error.flatten() }, { status: 400 });
@@ -76,8 +79,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   }
 
-  const { id, action, notes } = await req.json();
-  if (!id || !['approved', 'rejected', 'info_requested'].includes(action)) {
+  const body = await req.json().catch(() => null);
+  const { id, action, notes } = (body && typeof body === 'object' ? body : {}) as { id?: string; action?: string; notes?: string };
+  if (!id || !action || !['approved', 'rejected', 'info_requested'].includes(action)) {
     return NextResponse.json({ error: 'Invalid verification action' }, { status: 400 });
   }
 

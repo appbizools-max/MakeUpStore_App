@@ -26,7 +26,11 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { action, id } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
+  const { action, id } = body as { action?: string; id?: string };
   const target = isAdminOrStaff(session) ? 'admin' : 'customer';
 
   if (action === 'mark_read' && id) {

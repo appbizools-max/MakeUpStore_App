@@ -59,7 +59,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Authentication required to place orders' }, { status: 401 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
   const parsed = orderSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid order payload', details: parsed.error.flatten() }, { status: 400 });

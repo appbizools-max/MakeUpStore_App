@@ -25,8 +25,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   }
 
-  const { action, id } = await req.json();
-  if (!id || !['restore', 'permanent_delete'].includes(action)) {
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
+  const { action, id } = body as { action?: string; id?: string };
+  if (!id || !action || !['restore', 'permanent_delete'].includes(action)) {
     return NextResponse.json({ error: 'Invalid recycle bin action' }, { status: 400 });
   }
 

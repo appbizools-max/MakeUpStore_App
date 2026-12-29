@@ -1,4 +1,4 @@
-// File: e:\Bizools\MakeUpStore_App-main\MakeUpStore_App\nextjs-app\src\app\api\health\route.ts
+// File: E:\Bizools\MakeUpStore_App-main\MakeUpStore_App\nextjs-app\src\app\api\health\route.ts
 import * as entry from '../../../../../src/app/api/health/route.js'
 import type { NextRequest } from 'next/server.js'
 

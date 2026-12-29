@@ -3,6 +3,8 @@ import { Pool, QueryResult, QueryResultRow } from 'pg';
 declare global {
   // eslint-disable-next-line no-var
   var __salbeauPgPool: Pool | undefined;
+  // eslint-disable-next-line no-var
+  var __salbeauPgPoolErrorAttached: boolean | undefined;
 }
 
 const connectionString =
@@ -16,6 +18,13 @@ export const pool: Pool =
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
   });
+
+if (!global.__salbeauPgPoolErrorAttached) {
+  pool.on('error', (err) => {
+    console.error('[PostgreSQL Pool] Unexpected idle client error (non-fatal):', err.message);
+  });
+  global.__salbeauPgPoolErrorAttached = true;
+}
 
 if (process.env.NODE_ENV !== 'production') {
   global.__salbeauPgPool = pool;

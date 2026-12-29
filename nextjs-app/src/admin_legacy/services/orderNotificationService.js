@@ -310,6 +310,24 @@ export async function dispatchOrderNotification({
  */
 async function sendFcmPush({ userIdentifier, title, body, data = {} }) {
   try {
+    // Primary: Next.js FCM HTTP v1 API route (/api/notifications/push)
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/notifications/push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userIdentifier, title, body, data }),
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => ({}));
+          if (json?.sent) return { sent: true, response: json };
+          if (json?.reason === 'no_token') return { sent: false, reason: 'no_token' };
+        }
+      } catch {
+        // Fall through to legacy Supabase Edge Function if available
+      }
+    }
+
     // Attempt to lookup FCM token from users table
     const { data: userRecord } = await supabase
       .from('users')
@@ -319,11 +337,10 @@ async function sendFcmPush({ userIdentifier, title, body, data = {} }) {
 
     const fcmToken = userRecord?.fcm_token;
     if (!fcmToken) {
-      // User has not registered an FCM token yet (or opted out)
       return { sent: false, reason: 'no_token' };
     }
 
-    // Deliver via PostgreSQL Edge Function (send-fcm-push) which holds FCM v1 service-account credentials securely
+    // Fallback: Edge Function (send-fcm-push) if Supabase Functions is configured
     if (typeof supabase?.functions?.invoke === 'function') {
       const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-fcm-push', {
         body: {

@@ -34,7 +34,10 @@ export async function PUT(req: Request) {
   if (!isAdminUser(session)) {
     return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   }
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
   const parsed = pricingRulesSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid pricing rules', details: parsed.error.flatten() }, { status: 400 });

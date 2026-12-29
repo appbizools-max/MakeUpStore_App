@@ -1,8 +1,8 @@
-// File: e:\Bizools\MakeUpStore_App-main\MakeUpStore_App\nextjs-app\src\app\api\storage\excel\route.ts
-import * as entry from '../../../../../../src/app/api/storage/excel/route.js'
+// File: E:\Bizools\MakeUpStore_App-main\MakeUpStore_App\nextjs-app\src\app\api\notifications\push\route.ts
+import * as entry from '../../../../../../src/app/api/notifications/push/route.js'
 import type { NextRequest } from 'next/server.js'
 
-type TEntry = typeof import('../../../../../../src/app/api/storage/excel/route.js')
+type TEntry = typeof import('../../../../../../src/app/api/notifications/push/route.js')
 
 type SegmentParams<T extends Object = any> = T extends Record<string, any>
   ? { [K in keyof T]: T[K] extends string ? string | string[] | undefined : never }
