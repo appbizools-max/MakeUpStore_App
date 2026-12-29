@@ -6,8 +6,12 @@ import { SESSION_COOKIE_NAME, signSessionToken, getServerSession } from '@/lib/a
 const customerLoginSchema = z.object({
   phone: z.string().min(10).max(15),
   name: z.string().min(1).max(120).optional(),
+  email: z.string().max(150).optional(),
   role: z.enum(['general', 'salon', 'artist', 'beautician']).optional(),
   businessName: z.string().max(150).optional(),
+  businessType: z.string().max(300).optional(),
+  specializations: z.array(z.string()).optional(),
+  experience: z.string().max(80).optional(),
   gstNo: z.string().max(30).optional(),
   city: z.string().max(80).optional(),
   state: z.string().max(80).optional(),
@@ -76,12 +80,13 @@ export async function POST(req: Request) {
         b2b_verified: boolean;
         verification_status: string;
       }>(
-        `INSERT INTO users (phone, name, role, business_name, gst_no, city, state, pincode, address, verification_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO users (phone, name, email, role, business_name, gst_no, city, state, pincode, address, verification_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING id, user_code, phone, name, role, b2b_verified, verification_status`,
         [
           cleanPhone,
           parsed.data.name || 'Customer',
+          parsed.data.email || '',
           requestedRole,
           parsed.data.businessName || '',
           parsed.data.gstNo || '',
@@ -89,10 +94,34 @@ export async function POST(req: Request) {
           parsed.data.state || '',
           parsed.data.pincode || '',
           parsed.data.address || '',
-          requestedRole === 'general' ? 'unverified' : 'pending',
+          requestedRole === 'general' ? 'approved' : 'pending',
         ]
       );
       user = inserted.rows[0];
+
+      // Ensure B2B registrations appear immediately in Admin Panel's B2B Verifications & Notifications
+      if (requestedRole !== 'general' && user?.id) {
+        try {
+          const existingVer = await query(
+            `SELECT id FROM b2b_verifications WHERE user_id = $1 LIMIT 1`,
+            [user.id]
+          );
+          if (existingVer.rows.length === 0) {
+            await query(
+              `INSERT INTO b2b_verifications (user_id, role, business_name, gst_no, document_type, document_url, status)
+               VALUES ($1, $2, $3, $4, 'registration', '', 'pending')`,
+              [user.id, requestedRole, parsed.data.businessName || `${parsed.data.name || 'Business'} Studio`, parsed.data.gstNo || '']
+            );
+          }
+          await query(
+            `INSERT INTO notifications (target, user_id, title, message, type)
+             VALUES ('admin', $1, 'New B2B Registration', $2, 'b2b')`,
+            [user.id, `${parsed.data.businessName || parsed.data.name || cleanPhone} (${requestedRole}) registered and is pending verification.`]
+          );
+        } catch (b2bErr) {
+          console.warn('Non-fatal B2B verification queue insert warning:', b2bErr);
+        }
+      }
     }
 
     const token = await signSessionToken({

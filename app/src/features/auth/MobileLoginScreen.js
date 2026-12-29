@@ -154,7 +154,7 @@ export const MobileLoginScreen = () => {
     setCurrentScreen('otp');
   };
 
-  // Continue to Register for unregistered users — must verify phone via OTP first
+  // Continue to Register for unregistered users — pick customer type (B2C/B2B) & enter details before OTP
   const handleContinueToRegister = () => {
     if (!isValid) return;
     const fullPhone = `+91 ${cleanDigits.slice(0, 5)} ${cleanDigits.slice(5)}`;
@@ -164,9 +164,10 @@ export const MobileLoginScreen = () => {
       phone: fullPhone,
       isPhoneVerified: false,
       isProfileComplete: false,
+      pendingOtpRegistration: false,
     }));
 
-    setCurrentScreen('otp');
+    setCurrentScreen('onboarding');
   };
 
   return (

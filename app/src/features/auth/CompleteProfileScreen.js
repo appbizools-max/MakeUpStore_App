@@ -16,7 +16,7 @@ import { useApp } from '../../context/AppContext';
 import { isB2BRole } from '../../utils/b2bVerificationService';
 
 export const CompleteProfileScreen = () => {
-  const { userRole, userProfile, saveUserProfile, setCurrentScreen, triggerLoginWelcomeNotification } = useApp();
+  const { userRole, userProfile, setUserProfile, saveUserProfile, setCurrentScreen, triggerLoginWelcomeNotification } = useApp();
 
   const [fullName, setFullName] = useState(userProfile?.name || '');
   const [email, setEmail] = useState(userProfile?.email || '');
@@ -114,6 +114,25 @@ export const CompleteProfileScreen = () => {
     setIsSubmitting(true);
 
     try {
+      // If phone is not yet OTP-verified (new registration flow), stage details and proceed to OTP
+      if (!userProfile?.isPhoneVerified) {
+        setUserProfile(prev => ({
+          ...prev,
+          name: fullName.trim(),
+          fullName: fullName.trim(),
+          email: email.trim(),
+          pincode: pincode.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          role: userRole || 'general',
+          pendingOtpRegistration: true,
+          isPhoneVerified: false,
+          isProfileComplete: false,
+        }));
+        setCurrentScreen('otp');
+        return;
+      }
+
       const savedProfile = await saveUserProfile({
         fullName: fullName.trim(),
         email: email.trim(),

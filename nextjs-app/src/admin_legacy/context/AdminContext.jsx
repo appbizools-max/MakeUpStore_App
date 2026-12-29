@@ -1067,7 +1067,7 @@ export const AdminProvider = ({ children }) => {
         upiRes
       ] = await Promise.all([
         safeDbFetch(adminClient.from('orders').select('*').order('created_at', { ascending: false }).limit(300)),
-        safeDbFetch(adminClient.from('users').select('*').limit(500)),
+        safeDbFetch(adminClient.from('users').select('*').order('created_at', { ascending: false }).limit(500)),
         safeDbFetch(adminClient.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, is_top_brand, top_brand_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%')),
         safeDbFetch(adminClient.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%')),
         safeDbFetch(adminClient.from('products').select('*').order('created_at', { ascending: false })),

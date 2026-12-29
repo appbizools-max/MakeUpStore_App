@@ -262,44 +262,45 @@ export const B2BRegistrationForm = () => {
 
     try {
       const fullPhone = `+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)}`;
+      const stagedProfile = {
+        name: ownerName.trim(),
+        fullName: ownerName.trim(),
+        ownerName: ownerName.trim(),
+        phone: fullPhone,
+        email: email.trim(),
+        businessName: businessName.trim(),
+        business_name: businessName.trim(),
+        businessType: selectedSpecs.join(', '),
+        specializations: selectedSpecs,
+        experience,
+        address: address.trim(),
+        pincode: cleanPin,
+        city: city.trim(),
+        state: state.trim(),
+        gstNumber: gstin.trim().toUpperCase(),
+        role: userRole,
+        isB2BProfileFilled: true,
+      };
+
+      // If phone is not yet OTP-verified (new registration flow), stage details and proceed to OTP
+      if (!userProfile?.isPhoneVerified) {
+        setUserProfile(prev => ({
+          ...prev,
+          ...stagedProfile,
+          pendingOtpRegistration: true,
+          isPhoneVerified: false,
+          isProfileComplete: false,
+        }));
+        setCurrentScreen('otp');
+        return;
+      }
 
       if (saveUserProfile) {
-        await saveUserProfile({
-          fullName: ownerName.trim(),
-          name: ownerName.trim(),
-          ownerName: ownerName.trim(),
-          phone: fullPhone,
-          email: email.trim(),
-          businessName: businessName.trim(),
-          business_name: businessName.trim(),
-          businessType: selectedSpecs.join(', '),
-          specializations: selectedSpecs,
-          experience,
-          address: address.trim(),
-          pincode: cleanPin,
-          city: city.trim(),
-          state: state.trim(),
-          gstNumber: gstin.trim().toUpperCase(),
-          role: userRole,
-          isB2BProfileFilled: true,
-        });
+        await saveUserProfile(stagedProfile);
       } else {
         setUserProfile(prev => ({
           ...prev,
-          name: ownerName.trim(),
-          phone: fullPhone,
-          email: email.trim(),
-          businessName: businessName.trim(),
-          businessType: selectedSpecs.join(', '),
-          specializations: selectedSpecs,
-          experience,
-          address: address.trim(),
-          pincode: cleanPin,
-          city: city.trim(),
-          state: state.trim(),
-          gstNumber: gstin.trim().toUpperCase(),
-          role: userRole,
-          isB2BProfileFilled: true
+          ...stagedProfile,
         }));
       }
 
@@ -459,7 +460,7 @@ export const B2BRegistrationForm = () => {
               </Text>
             ) : (
               <Text className="text-[11px] text-[#8C7078] font-medium ml-1 mt-1.5">
-                Your registered business mobile number.
+                OTP verification will be completed in the next step.
               </Text>
             )}
             {touched.mobileNumber && cleanPhone.length !== 10 && (

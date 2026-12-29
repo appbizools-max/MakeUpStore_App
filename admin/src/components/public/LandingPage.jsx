@@ -547,13 +547,13 @@ export default function LandingPage() {
             },
             ...(pageKey !== 'home'
               ? [
-                  {
-                    '@type': 'ListItem',
-                    position: 2,
-                    name: pageSeo.label || pageKey,
-                    item: pageSeo.canonicalUrl || `${siteUrl}/${pageSeo.slug || ''}`
-                  }
-                ]
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: pageSeo.label || pageKey,
+                  item: pageSeo.canonicalUrl || `${siteUrl}/${pageSeo.slug || ''}`
+                }
+              ]
               : [])
           ]
         }
@@ -584,11 +584,10 @@ export default function LandingPage() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={isPlay ? 'Get it on Google Play' : 'Download on the App Store'}
-        className={`inline-flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 hover:scale-[1.03] shadow-sm ${
-          isDark
+        className={`inline-flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 hover:scale-[1.03] shadow-sm ${isDark
             ? 'bg-black text-white hover:bg-[#1E1118] border border-white/20'
             : 'bg-white text-[#1E1118] hover:bg-[#FFF1F6] border border-[#F5DCE6]'
-        }`}
+          }`}
       >
         {isPlay ? (
           <svg className="h-6 w-6 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -650,9 +649,8 @@ export default function LandingPage() {
                   key={item.id}
                   type="button"
                   onClick={() => scrollToSection(item.id)}
-                  className={`relative py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    isActive ? 'text-[#9E2D5B]' : 'text-[#2D1B24] hover:text-[#9E2D5B]'
-                  }`}
+                  className={`relative py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${isActive ? 'text-[#9E2D5B]' : 'text-[#2D1B24] hover:text-[#9E2D5B]'
+                    }`}
                 >
                   {item.label}
                   {isActive && (
@@ -692,11 +690,10 @@ export default function LandingPage() {
                 key={item.id}
                 type="button"
                 onClick={() => scrollToSection(item.id)}
-                className={`block w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                  activeNav === item.id
+                className={`block w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${activeNav === item.id
                     ? 'bg-[#FFF1F6] text-[#9E2D5B]'
                     : 'text-[#1E1118] hover:bg-[#FFF5F8] hover:text-[#9E2D5B]'
-                }`}
+                  }`}
               >
                 {item.label}
               </button>
@@ -803,9 +800,8 @@ export default function LandingPage() {
                         type="button"
                         aria-label={`Show hero slide ${idx + 1}`}
                         onClick={() => setHeroSlideIdx(idx)}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${
-                          idx === heroSlideIdx ? 'w-5 bg-white' : 'w-2 bg-white/60 hover:bg-white/85'
-                        }`}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${idx === heroSlideIdx ? 'w-5 bg-white' : 'w-2 bg-white/60 hover:bg-white/85'
+                          }`}
                       />
                     ))}
                   </div>
@@ -1447,7 +1443,7 @@ export default function LandingPage() {
           onClick={() => setShowAboutModal(false)}
         >
           <div
- className="w-full max-w-lg rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
+            className="w-full max-w-lg rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#F5DCE6] pb-3">
@@ -1499,7 +1495,7 @@ export default function LandingPage() {
           onClick={() => setSelectedService(null)}
         >
           <div
- className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1553,7 +1549,7 @@ export default function LandingPage() {
           onClick={() => setSelectedBrand(null)}
         >
           <div
- className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1621,7 +1617,7 @@ export default function LandingPage() {
           onClick={() => setActivePolicyModal(null)}
         >
           <div
- className="w-full max-w-lg rounded-none bg-white border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl h-full overflow-y-auto"
+            className="w-full max-w-lg rounded-none bg-white border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl h-full overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-[#F5DCE6] pb-3">

@@ -11,7 +11,9 @@ export const OtpScreen = () => {
     prefetchUserProfile,
     lookupUserAccountsByPhone,
     loginWithAccount,
-    setVerifiedPhoneForRegistration
+    setVerifiedPhoneForRegistration,
+    saveUserProfile,
+    triggerLoginWelcomeNotification
   } = useApp();
 
   const [otp, setOtp] = useState(['', '', '', '']);
@@ -121,6 +123,24 @@ export const OtpScreen = () => {
     setMultipleAccounts([]);
 
     try {
+      // ── NEW REGISTRATION FLOW: Details already entered (B2C/B2B) -> OTP -> Home ──
+      if (userProfile?.pendingOtpRegistration) {
+        Keyboard.dismiss();
+        const savedProfile = saveUserProfile
+          ? await saveUserProfile({
+              ...userProfile,
+              isPhoneVerified: true,
+              pendingOtpRegistration: false,
+            })
+          : { ...userProfile, isPhoneVerified: true, pendingOtpRegistration: false, isProfileComplete: true };
+
+        if (triggerLoginWelcomeNotification) {
+          triggerLoginWelcomeNotification(savedProfile);
+        }
+        setCurrentScreen('home');
+        return;
+      }
+
       // Query database for existing registered accounts matching this verified phone (with 8s timeout guard)
       const phoneToVerify = userProfile?.phone || '';
       let lookupResult = { isRegistered: false, accounts: [] };

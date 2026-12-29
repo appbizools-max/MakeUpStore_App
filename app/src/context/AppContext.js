@@ -3686,8 +3686,13 @@ export const AppProvider = ({ children }) => {
           body: {
             phone: cleanDigits,
             name: fullName,
+            email,
             role: effectiveRole,
             businessName: effectiveRole !== 'general' ? (businessName || `${fullName} Studio`) : '',
+            businessType,
+            specializations,
+            experience,
+            gstNo: gstNumber,
             city,
             state,
             pincode,
@@ -3696,6 +3701,18 @@ export const AppProvider = ({ children }) => {
         });
         if (authRes?.token) {
           storage.setItem(API_JWT_STORAGE_KEY, authRes.token);
+        }
+        if (authRes?.user?.id) {
+          const syncedProfile = {
+            ...updatedProfile,
+            id: authRes.user.id,
+            userCode: authRes.user.userCode || updatedProfile.userCode,
+            b2bVerified: Boolean(authRes.user.b2bVerified),
+            verificationStatus: authRes.user.verificationStatus || updatedProfile.verificationStatus,
+          };
+          setUserProfile(syncedProfile);
+          storage.setItem('salbeau_user_profile', JSON.stringify(syncedProfile));
+          return syncedProfile;
         }
       } catch (err) {
         console.warn('PostgreSQL profile sync note:', err?.message || err);
