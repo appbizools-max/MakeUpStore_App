@@ -1023,456 +1023,456 @@ export const AdminProvider = ({ children }) => {
       return inFlightAdminFetchRef.current;
     }
     const runFetch = (async () => {
-    // SWR Optimization: Only trigger blocking loader if no cached products are available
-    if (!products || products.length === 0) {
-      setIsLoading(true);
-    }
-    setFetchError(null);
-    try {
-      const safeDbFetch = async (queryBuilder, fallback = { data: [] }) => {
-        try {
-          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000));
-          const res = await Promise.race([Promise.resolve(queryBuilder), timeoutPromise]);
-          if (res && !res.error && Array.isArray(res.data)) {
-            return res;
-          }
-          if (res && res.data !== undefined && res.data !== null && !res.error) {
-            return res;
-          }
-          return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
-        } catch (err) {
-          return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
-        }
-      };
-
-      const adminClient = supabaseAdmin || supabase;
-
-      // Parallelize all queries into a single concurrent batch to eliminate sequential waterfalls
-      // Note: Partner brands are explicitly separated from large system config rows (which store 18MB of hierarchy JSON in the logo column)
-      const [
-        ordersRes,
-        usersRes,
-        brandsRes,
-        brandConfigsRes,
-        productsRes,
-        categoriesRes,
-        subcategoriesRes,
-        cartsRes,
-        directReqs,
-        empRes,
-        logsRes,
-        backupRes,
-        branchesRes,
-        branchesBackupRes,
-        upiRes
-      ] = await Promise.all([
-        safeDbFetch(adminClient.from('orders').select('*').order('created_at', { ascending: false }).limit(300)),
-        safeDbFetch(adminClient.from('users').select('*').order('created_at', { ascending: false }).limit(500)),
-        safeDbFetch(adminClient.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, is_top_brand, top_brand_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%')),
-        safeDbFetch(adminClient.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%')),
-        safeDbFetch(adminClient.from('products').select('*').order('created_at', { ascending: false })),
-        safeDbFetch(adminClient.from('categories').select('*').order('sort_order', { ascending: true })),
-        safeDbFetch(adminClient.from('subcategories').select('*').order('sort_order', { ascending: true })),
-        safeDbFetch(adminClient.from('abandoned_carts').select('*').order('updated_at', { ascending: false }).limit(100)),
-        fetchAllSearchRequests().catch(() => []),
-        safeDbFetch(adminClient.from('employees').select('*, employee_permissions(*)').order('created_at', { ascending: false })),
-        safeDbFetch(adminClient.from('employee_activity_logs').select('*').order('created_at', { ascending: false }).limit(200)),
-        safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_employees_backup').limit(1)),
-        safeDbFetch(adminClient.from('branches').select('*').order('created_at', { ascending: false })),
-        safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_branches_master').limit(1)),
-        safeDbFetch(adminClient.from('upi_payment_verifications').select('*').order('submission_date', { ascending: false }))
-      ]);
-
-      if (ordersRes && Array.isArray(ordersRes.data) && !ordersRes._fetchFailed) {
-        let mappedOrders = ordersRes.data.map(mapOrderFromDb);
-        const missingItemOrderIds = mappedOrders.filter(o => !Array.isArray(o.items) || o.items.length === 0).map(o => o.id);
-        if (missingItemOrderIds.length > 0) {
+      // SWR Optimization: Only trigger blocking loader if no cached products are available
+      if (!products || products.length === 0) {
+        setIsLoading(true);
+      }
+      setFetchError(null);
+      try {
+        const safeDbFetch = async (queryBuilder, fallback = { data: [] }) => {
           try {
-            const histRes = await safeDbFetch(
-              adminClient.from('order_items').select('*').in('order_id', missingItemOrderIds)
-            );
-            if (histRes?.data && Array.isArray(histRes.data) && histRes.data.length > 0) {
-              const byOrder = new Map();
-              histRes.data.forEach(row => {
-                if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
-                byOrder.get(row.order_id).push({
-                  productId: row.product_id,
-                  product: {
-                    id: row.product_id,
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000));
+            const res = await Promise.race([Promise.resolve(queryBuilder), timeoutPromise]);
+            if (res && !res.error && Array.isArray(res.data)) {
+              return res;
+            }
+            if (res && res.data !== undefined && res.data !== null && !res.error) {
+              return res;
+            }
+            return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
+          } catch (err) {
+            return { data: fallback.data !== undefined ? fallback.data : [], _fetchFailed: true };
+          }
+        };
+
+        const adminClient = supabaseAdmin || supabase;
+
+        // Parallelize all queries into a single concurrent batch to eliminate sequential waterfalls
+        // Note: Partner brands are explicitly separated from large system config rows (which store 18MB of hierarchy JSON in the logo column)
+        const [
+          ordersRes,
+          usersRes,
+          brandsRes,
+          brandConfigsRes,
+          productsRes,
+          categoriesRes,
+          subcategoriesRes,
+          cartsRes,
+          directReqs,
+          empRes,
+          logsRes,
+          backupRes,
+          branchesRes,
+          branchesBackupRes,
+          upiRes
+        ] = await Promise.all([
+          safeDbFetch(adminClient.from('orders').select('*').order('created_at', { ascending: false }).limit(300)),
+          safeDbFetch(adminClient.from('users').select('*').order('created_at', { ascending: false }).limit(500)),
+          safeDbFetch(adminClient.from('brands').select('id, name, enabled, logo, created_at, category, sort_order, is_top_brand, top_brand_order, updated_at').not('id', 'like', 'app_%').not('id', 'like', 'salbeau_%')),
+          safeDbFetch(adminClient.from('brands').select('id, logo, name').or('id.like.app_%,id.like.salbeau_%')),
+          safeDbFetch(adminClient.from('products').select('*').order('created_at', { ascending: false })),
+          safeDbFetch(adminClient.from('categories').select('*').order('sort_order', { ascending: true })),
+          safeDbFetch(adminClient.from('subcategories').select('*').order('sort_order', { ascending: true })),
+          safeDbFetch(adminClient.from('abandoned_carts').select('*').order('updated_at', { ascending: false }).limit(100)),
+          fetchAllSearchRequests().catch(() => []),
+          safeDbFetch(adminClient.from('employees').select('*, employee_permissions(*)').order('created_at', { ascending: false })),
+          safeDbFetch(adminClient.from('employee_activity_logs').select('*').order('created_at', { ascending: false }).limit(200)),
+          safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_employees_backup').limit(1)),
+          safeDbFetch(adminClient.from('branches').select('*').order('created_at', { ascending: false })),
+          safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_branches_master').limit(1)),
+          safeDbFetch(adminClient.from('upi_payment_verifications').select('*').order('submission_date', { ascending: false }))
+        ]);
+
+        if (ordersRes && Array.isArray(ordersRes.data) && !ordersRes._fetchFailed) {
+          let mappedOrders = ordersRes.data.map(mapOrderFromDb);
+          const missingItemOrderIds = mappedOrders.filter(o => !Array.isArray(o.items) || o.items.length === 0).map(o => o.id);
+          if (missingItemOrderIds.length > 0) {
+            try {
+              const histRes = await safeDbFetch(
+                adminClient.from('order_items').select('*').in('order_id', missingItemOrderIds)
+              );
+              if (histRes?.data && Array.isArray(histRes.data) && histRes.data.length > 0) {
+                const byOrder = new Map();
+                histRes.data.forEach(row => {
+                  if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, []);
+                  byOrder.get(row.order_id).push({
+                    productId: row.product_id,
+                    product: {
+                      id: row.product_id,
+                      name: row.product_name || 'Cosmetic Item',
+                      brandName: row.brand_name || '',
+                      image: row.product_image || '',
+                      sku: row.sku || ''
+                    },
                     name: row.product_name || 'Cosmetic Item',
                     brandName: row.brand_name || '',
                     image: row.product_image || '',
-                    sku: row.sku || ''
-                  },
-                  name: row.product_name || 'Cosmetic Item',
-                  brandName: row.brand_name || '',
-                  image: row.product_image || '',
-                  shadeName: row.shade_name || '',
-                  shade: row.shade_name ? { name: row.shade_name } : null,
-                  sku: row.sku || '',
-                  quantity: Number(row.quantity || 1),
-                  unitPrice: Number(row.unit_price || 0),
-                  lineTotal: Number(row.line_total || 0),
-                  status: 'placed'
+                    shadeName: row.shade_name || '',
+                    shade: row.shade_name ? { name: row.shade_name } : null,
+                    sku: row.sku || '',
+                    quantity: Number(row.quantity || 1),
+                    unitPrice: Number(row.unit_price || 0),
+                    lineTotal: Number(row.line_total || 0),
+                    status: 'placed'
+                  });
                 });
-              });
-              mappedOrders = mappedOrders.map(o =>
-                (!o.items || o.items.length === 0) && byOrder.has(o.id)
-                  ? { ...o, items: byOrder.get(o.id) }
-                  : o
-              );
-            }
-          } catch (_) { }
-        }
-        setOrders(mappedOrders);
-        setCachedData('salbeau_admin_cache_orders', mappedOrders);
-      }
-      if (usersRes && Array.isArray(usersRes.data) && !usersRes._fetchFailed) {
-        const mappedUsers = usersRes.data.filter(u => u && u.is_deleted !== true).map(mapUserFromDb);
-        setUsers(mappedUsers);
-        setCachedData('salbeau_admin_cache_users', mappedUsers);
-      }
-      if (subcategoriesRes.data && Array.isArray(subcategoriesRes.data)) {
-        const activeSubs = subcategoriesRes.data.filter(s => s && s.is_deleted !== true);
-        setSubcategories(activeSubs);
-        setCachedData('salbeau_admin_cache_subcategories', activeSubs);
-      }
-      if (cartsRes && cartsRes.data) setAbandonedCarts(cartsRes.data.filter(c => c && c.is_deleted !== true));
-      if (categoriesRes && categoriesRes.data && Array.isArray(categoriesRes.data) && categoriesRes.data.length > 0) {
-        const mappedCats = categoriesRes.data.filter(c => c && c.is_deleted !== true).map(mapCategoryFromDb).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        const seenCats = new Set();
-        const deduplicatedCats = [];
-        mappedCats.forEach(c => {
-          const norm = (c.name || '').trim().toLowerCase();
-          if (norm && !seenCats.has(norm)) {
-            seenCats.add(norm);
-            deduplicatedCats.push(c);
+                mappedOrders = mappedOrders.map(o =>
+                  (!o.items || o.items.length === 0) && byOrder.has(o.id)
+                    ? { ...o, items: byOrder.get(o.id) }
+                    : o
+                );
+              }
+            } catch (_) { }
           }
-        });
-        setCategories(deduplicatedCats);
-        setCachedData('salbeau_admin_cache_categories', deduplicatedCats);
-      }
-      const configsData = Array.isArray(brandConfigsRes?.data) ? brandConfigsRes.data : [];
-      if (configsData.length > 0) {
-        const configRow = configsData.find(b => b.id === 'app_category_order_config');
-        if (configRow && configRow.logo) {
-          try {
-            const parsedCatList = JSON.parse(configRow.logo);
-            if (Array.isArray(parsedCatList) && parsedCatList.length > 0) {
-              setCategories(parsedCatList);
+          setOrders(mappedOrders);
+          setCachedData('salbeau_admin_cache_orders', mappedOrders);
+        }
+        if (usersRes && Array.isArray(usersRes.data) && !usersRes._fetchFailed) {
+          const mappedUsers = usersRes.data.filter(u => u && u.is_deleted !== true).map(mapUserFromDb);
+          setUsers(mappedUsers);
+          setCachedData('salbeau_admin_cache_users', mappedUsers);
+        }
+        if (subcategoriesRes.data && Array.isArray(subcategoriesRes.data)) {
+          const activeSubs = subcategoriesRes.data.filter(s => s && s.is_deleted !== true);
+          setSubcategories(activeSubs);
+          setCachedData('salbeau_admin_cache_subcategories', activeSubs);
+        }
+        if (cartsRes && cartsRes.data) setAbandonedCarts(cartsRes.data.filter(c => c && c.is_deleted !== true));
+        if (categoriesRes && categoriesRes.data && Array.isArray(categoriesRes.data) && categoriesRes.data.length > 0) {
+          const mappedCats = categoriesRes.data.filter(c => c && c.is_deleted !== true).map(mapCategoryFromDb).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+          const seenCats = new Set();
+          const deduplicatedCats = [];
+          mappedCats.forEach(c => {
+            const norm = (c.name || '').trim().toLowerCase();
+            if (norm && !seenCats.has(norm)) {
+              seenCats.add(norm);
+              deduplicatedCats.push(c);
             }
-          } catch (e) {
-            console.warn('Error parsing category config from brands:', e);
-          }
-        }
-
-        const mapRow = configsData.find(b => b.id === 'app_brand_category_map');
-        let categoryDict = {};
-        if (mapRow && mapRow.logo) {
-          try {
-            categoryDict = JSON.parse(mapRow.logo);
-          } catch (e) { }
-        }
-
-        const visibilityRow = configsData.find(b => b.id === 'app_home_section_visibility');
-        if (visibilityRow && visibilityRow.logo) {
-          try {
-            const parsedVisibility = JSON.parse(visibilityRow.logo);
-            if (parsedVisibility && typeof parsedVisibility === 'object') {
-              setHomeSectionVisibility(prev => ({ ...prev, ...parsedVisibility }));
-              try {
-                localStorage.setItem('salbeau_home_section_visibility', JSON.stringify(parsedVisibility));
-              } catch (e) { }
-            }
-          } catch (e) {
-            console.warn('Error parsing home section visibility from brands:', e);
-          }
-        }
-
-        const recRow = configsData.find(b => b.id === 'app_recommendation_config');
-        if (recRow && recRow.logo) {
-          try {
-            const parsedRec = JSON.parse(recRow.logo);
-            if (parsedRec && typeof parsedRec === 'object') {
-              setRecommendationConfig(prev => ({ ...prev, ...parsedRec }));
-              try {
-                localStorage.setItem('salbeau_recommendation_config', JSON.stringify(parsedRec));
-              } catch (e) { }
-            }
-          } catch (e) {
-            console.warn('Error parsing recommendation config from brands:', e);
-          }
-        }
-
-        const pricingRow = configsData.find(b => b.id === 'app_pricing_discount_config');
-        if (pricingRow && pricingRow.logo) {
-          try {
-            const parsedPricing = JSON.parse(pricingRow.logo);
-            if (parsedPricing && typeof parsedPricing === 'object') {
-              const merged = {
-                roleDiscounts: { ...DEFAULT_PRICING_RULES.roleDiscounts, ...(parsedPricing.roleDiscounts || {}) },
-                applyToBulkUpload: parsedPricing.applyToBulkUpload !== undefined ? Boolean(parsedPricing.applyToBulkUpload) : true,
-                quantityTiers: parsedPricing.quantityTiers && parsedPricing.quantityTiers.length > 0
-                  ? parsedPricing.quantityTiers
-                  : DEFAULT_PRICING_RULES.quantityTiers,
-              };
-              setPricingRules(merged);
-              try {
-                localStorage.setItem('salbeau_pricing_rules', JSON.stringify(merged));
-              } catch (e) { }
-            }
-          } catch (e) {
-            console.warn('Error parsing pricing config from brands:', e);
-          }
-        }
-
-        const searchRequestsRow = configsData.find(b => b.id === 'salbeau_customer_search_requests');
-        if (searchRequestsRow && searchRequestsRow.logo) {
-          try {
-            const parsedRequests = JSON.parse(searchRequestsRow.logo);
-            if (Array.isArray(parsedRequests)) {
-              setSearchRequests(parsedRequests);
-            }
-          } catch (e) {
-            console.warn('Error parsing customer search requests from brands:', e);
-          }
-        }
-
-        const bannersRow = configsData.find(b => b.id === 'app_home_banners');
-        if (bannersRow && bannersRow.logo) {
-          try {
-            const parsedBanners = JSON.parse(bannersRow.logo);
-            if (Array.isArray(parsedBanners)) {
-              setHomeBanners(parsedBanners);
-              try {
-                localStorage.setItem('salbeau_home_banners', JSON.stringify(parsedBanners));
-              } catch (e) { }
-            }
-          } catch (e) {
-            console.warn('Error parsing home banners from brands:', e);
-          }
-        }
-      }
-
-      // Process Partner Brands (Fast 1.2s query, decoupled from 18MB config payloads)
-      if (brandsRes && Array.isArray(brandsRes.data) && brandsRes.data.length > 0) {
-        const metaConfigRow = configsData.find(b => b.id === 'app_brand_metadata_config');
-        let brandMetaDict = {};
-        if (metaConfigRow && metaConfigRow.logo) {
-          try {
-            brandMetaDict = JSON.parse(metaConfigRow.logo);
-          } catch (e) { }
-        }
-
-        const mapRow = configsData.find(b => b.id === 'app_brand_category_map');
-        let categoryDict = {};
-        if (mapRow && mapRow.logo) {
-          try {
-            categoryDict = JSON.parse(mapRow.logo);
-          } catch (e) { }
-        }
-
-        const regularBrands = brandsRes.data
-          .filter(b => {
-            const idStr = String(b.id || '');
-            return (
-              !idStr.startsWith('app_') &&
-              !idStr.startsWith('salbeau_') &&
-              b.category !== 'SystemConfig' &&
-              b.category !== 'System Config'
-            );
-          })
-          .map(b => {
-            const mapped = mapBrandFromDb(b, brandMetaDict);
-            const primaryCat = mapped.categories?.[0] || categoryDict[b.name] || b.category || '';
-            const cats = mapped.categories && mapped.categories.length > 0
-              ? mapped.categories
-              : (primaryCat ? [primaryCat] : (b.category ? [b.category] : []));
-            return {
-              ...mapped,
-              category: cats[0] || b.category || '',
-              categories: cats.length > 0 ? cats : (b.category ? [b.category] : [])
-            };
-          })
-          .sort((a, b) => {
-            const seqA = parseBrandNumberSeq(a.brandNumber);
-            const seqB = parseBrandNumberSeq(b.brandNumber);
-            if (seqA && seqB) return seqA - seqB;
-            return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true });
           });
-
-        if (regularBrands.length > 0) {
-          setBrands(regularBrands);
-          setCachedData('salbeau_admin_cache_brands', regularBrands);
+          setCategories(deduplicatedCats);
+          setCachedData('salbeau_admin_cache_categories', deduplicatedCats);
         }
-      }
-      if (productsRes && !productsRes._fetchFailed && Array.isArray(productsRes.data)) {
-        const dbList = productsRes.data.filter(p => p && p.is_deleted !== true).map(mapProductFromDb);
-        hasSyncedProductsRef.current = true;
-        setProducts(dbList);
-        setCachedData('salbeau_admin_cache_products', dbList);
-      }
+        const configsData = Array.isArray(brandConfigsRes?.data) ? brandConfigsRes.data : [];
+        if (configsData.length > 0) {
+          const configRow = configsData.find(b => b.id === 'app_category_order_config');
+          if (configRow && configRow.logo) {
+            try {
+              const parsedCatList = JSON.parse(configRow.logo);
+              if (Array.isArray(parsedCatList) && parsedCatList.length > 0) {
+                setCategories(parsedCatList);
+              }
+            } catch (e) {
+              console.warn('Error parsing category config from brands:', e);
+            }
+          }
 
-      // Direct set for customer_search_requests (fetched in parallel above)
-      if (Array.isArray(directReqs) && directReqs.length > 0) {
-        setSearchRequests(directReqs);
-      }
+          const mapRow = configsData.find(b => b.id === 'app_brand_category_map');
+          let categoryDict = {};
+          if (mapRow && mapRow.logo) {
+            try {
+              categoryDict = JSON.parse(mapRow.logo);
+            } catch (e) { }
+          }
+
+          const visibilityRow = configsData.find(b => b.id === 'app_home_section_visibility');
+          if (visibilityRow && visibilityRow.logo) {
+            try {
+              const parsedVisibility = JSON.parse(visibilityRow.logo);
+              if (parsedVisibility && typeof parsedVisibility === 'object') {
+                setHomeSectionVisibility(prev => ({ ...prev, ...parsedVisibility }));
+                try {
+                  localStorage.setItem('salbeau_home_section_visibility', JSON.stringify(parsedVisibility));
+                } catch (e) { }
+              }
+            } catch (e) {
+              console.warn('Error parsing home section visibility from brands:', e);
+            }
+          }
+
+          const recRow = configsData.find(b => b.id === 'app_recommendation_config');
+          if (recRow && recRow.logo) {
+            try {
+              const parsedRec = JSON.parse(recRow.logo);
+              if (parsedRec && typeof parsedRec === 'object') {
+                setRecommendationConfig(prev => ({ ...prev, ...parsedRec }));
+                try {
+                  localStorage.setItem('salbeau_recommendation_config', JSON.stringify(parsedRec));
+                } catch (e) { }
+              }
+            } catch (e) {
+              console.warn('Error parsing recommendation config from brands:', e);
+            }
+          }
+
+          const pricingRow = configsData.find(b => b.id === 'app_pricing_discount_config');
+          if (pricingRow && pricingRow.logo) {
+            try {
+              const parsedPricing = JSON.parse(pricingRow.logo);
+              if (parsedPricing && typeof parsedPricing === 'object') {
+                const merged = {
+                  roleDiscounts: { ...DEFAULT_PRICING_RULES.roleDiscounts, ...(parsedPricing.roleDiscounts || {}) },
+                  applyToBulkUpload: parsedPricing.applyToBulkUpload !== undefined ? Boolean(parsedPricing.applyToBulkUpload) : true,
+                  quantityTiers: parsedPricing.quantityTiers && parsedPricing.quantityTiers.length > 0
+                    ? parsedPricing.quantityTiers
+                    : DEFAULT_PRICING_RULES.quantityTiers,
+                };
+                setPricingRules(merged);
+                try {
+                  localStorage.setItem('salbeau_pricing_rules', JSON.stringify(merged));
+                } catch (e) { }
+              }
+            } catch (e) {
+              console.warn('Error parsing pricing config from brands:', e);
+            }
+          }
+
+          const searchRequestsRow = configsData.find(b => b.id === 'salbeau_customer_search_requests');
+          if (searchRequestsRow && searchRequestsRow.logo) {
+            try {
+              const parsedRequests = JSON.parse(searchRequestsRow.logo);
+              if (Array.isArray(parsedRequests)) {
+                setSearchRequests(parsedRequests);
+              }
+            } catch (e) {
+              console.warn('Error parsing customer search requests from brands:', e);
+            }
+          }
+
+          const bannersRow = configsData.find(b => b.id === 'app_home_banners');
+          if (bannersRow && bannersRow.logo) {
+            try {
+              const parsedBanners = JSON.parse(bannersRow.logo);
+              if (Array.isArray(parsedBanners)) {
+                setHomeBanners(parsedBanners);
+                try {
+                  localStorage.setItem('salbeau_home_banners', JSON.stringify(parsedBanners));
+                } catch (e) { }
+              }
+            } catch (e) {
+              console.warn('Error parsing home banners from brands:', e);
+            }
+          }
+        }
+
+        // Process Partner Brands (Fast 1.2s query, decoupled from 18MB config payloads)
+        if (brandsRes && Array.isArray(brandsRes.data) && brandsRes.data.length > 0) {
+          const metaConfigRow = configsData.find(b => b.id === 'app_brand_metadata_config');
+          let brandMetaDict = {};
+          if (metaConfigRow && metaConfigRow.logo) {
+            try {
+              brandMetaDict = JSON.parse(metaConfigRow.logo);
+            } catch (e) { }
+          }
+
+          const mapRow = configsData.find(b => b.id === 'app_brand_category_map');
+          let categoryDict = {};
+          if (mapRow && mapRow.logo) {
+            try {
+              categoryDict = JSON.parse(mapRow.logo);
+            } catch (e) { }
+          }
+
+          const regularBrands = brandsRes.data
+            .filter(b => {
+              const idStr = String(b.id || '');
+              return (
+                !idStr.startsWith('app_') &&
+                !idStr.startsWith('salbeau_') &&
+                b.category !== 'SystemConfig' &&
+                b.category !== 'System Config'
+              );
+            })
+            .map(b => {
+              const mapped = mapBrandFromDb(b, brandMetaDict);
+              const primaryCat = mapped.categories?.[0] || categoryDict[b.name] || b.category || '';
+              const cats = mapped.categories && mapped.categories.length > 0
+                ? mapped.categories
+                : (primaryCat ? [primaryCat] : (b.category ? [b.category] : []));
+              return {
+                ...mapped,
+                category: cats[0] || b.category || '',
+                categories: cats.length > 0 ? cats : (b.category ? [b.category] : [])
+              };
+            })
+            .sort((a, b) => {
+              const seqA = parseBrandNumberSeq(a.brandNumber);
+              const seqB = parseBrandNumberSeq(b.brandNumber);
+              if (seqA && seqB) return seqA - seqB;
+              return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true });
+            });
+
+          if (regularBrands.length > 0) {
+            setBrands(regularBrands);
+            setCachedData('salbeau_admin_cache_brands', regularBrands);
+          }
+        }
+        if (productsRes && !productsRes._fetchFailed && Array.isArray(productsRes.data)) {
+          const dbList = productsRes.data.filter(p => p && p.is_deleted !== true).map(mapProductFromDb);
+          hasSyncedProductsRef.current = true;
+          setProducts(dbList);
+          setCachedData('salbeau_admin_cache_products', dbList);
+        }
+
+        // Direct set for customer_search_requests (fetched in parallel above)
+        if (Array.isArray(directReqs) && directReqs.length > 0) {
+          setSearchRequests(directReqs);
+        }
 
 
-      // Process General Store Settings from PostgreSQL
-      try {
-        const settingsRes = await safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_store_settings').limit(1));
-        if (settingsRes?.data?.[0]?.logo) {
-          try {
-            const parsed = JSON.parse(settingsRes.data[0].logo);
-            if (parsed && typeof parsed === 'object') {
-              const storeName = parsed.storeName || parsed.identity?.storeName || DEFAULT_GENERAL_SETTINGS.storeName;
-              const tagline = parsed.tagline || parsed.identity?.tagline || DEFAULT_GENERAL_SETTINGS.tagline;
-              const supportEmail = parsed.supportEmail || parsed.identity?.contactEmail || DEFAULT_GENERAL_SETTINGS.supportEmail;
-              const supportPhone = parsed.supportPhone || parsed.identity?.supportPhone || DEFAULT_GENERAL_SETTINGS.supportPhone;
-              const headquartersAddress = parsed.headquartersAddress || parsed.identity?.hqAddress || DEFAULT_GENERAL_SETTINGS.headquartersAddress;
-              const gstin = parsed.gstin || parsed.identity?.gstin || DEFAULT_GENERAL_SETTINGS.gstin;
-              const currency = parsed.currency || parsed.identity?.currencySymbol || DEFAULT_GENERAL_SETTINGS.currency;
+        // Process General Store Settings from PostgreSQL
+        try {
+          const settingsRes = await safeDbFetch(adminClient.from('brands').select('logo').eq('id', 'salbeau_store_settings').limit(1));
+          if (settingsRes?.data?.[0]?.logo) {
+            try {
+              const parsed = JSON.parse(settingsRes.data[0].logo);
+              if (parsed && typeof parsed === 'object') {
+                const storeName = parsed.storeName || parsed.identity?.storeName || DEFAULT_GENERAL_SETTINGS.storeName;
+                const tagline = parsed.tagline || parsed.identity?.tagline || DEFAULT_GENERAL_SETTINGS.tagline;
+                const supportEmail = parsed.supportEmail || parsed.identity?.contactEmail || DEFAULT_GENERAL_SETTINGS.supportEmail;
+                const supportPhone = parsed.supportPhone || parsed.identity?.supportPhone || DEFAULT_GENERAL_SETTINGS.supportPhone;
+                const headquartersAddress = parsed.headquartersAddress || parsed.identity?.hqAddress || DEFAULT_GENERAL_SETTINGS.headquartersAddress;
+                const gstin = parsed.gstin || parsed.identity?.gstin || DEFAULT_GENERAL_SETTINGS.gstin;
+                const currency = parsed.currency || parsed.identity?.currencySymbol || DEFAULT_GENERAL_SETTINGS.currency;
 
-              const merged = {
-                ...DEFAULT_GENERAL_SETTINGS,
-                ...parsed,
-                storeName,
-                tagline,
-                supportEmail,
-                supportPhone,
-                headquartersAddress,
-                gstin,
-                currency,
-                identity: {
-                  ...DEFAULT_GENERAL_SETTINGS.identity,
-                  ...(parsed.identity || {}),
+                const merged = {
+                  ...DEFAULT_GENERAL_SETTINGS,
+                  ...parsed,
                   storeName,
                   tagline,
-                  contactEmail: supportEmail,
+                  supportEmail,
                   supportPhone,
-                  hqAddress: headquartersAddress,
+                  headquartersAddress,
                   gstin,
-                  currencySymbol: currency,
-                  currencyCode: 'INR'
-                },
-                delivery: { ...DEFAULT_GENERAL_SETTINGS.delivery, ...(parsed.delivery || {}) },
-                payments: { ...DEFAULT_GENERAL_SETTINGS.payments, ...(parsed.payments || {}) },
-                operations: { ...DEFAULT_GENERAL_SETTINGS.operations, ...(parsed.operations || {}) },
-                policies: { ...DEFAULT_GENERAL_SETTINGS.policies, ...(parsed.policies || {}) },
-              };
-              setGeneralSettings(merged);
-              setCachedData('salbeau_admin_cache_general_settings', merged);
-            }
-          } catch (e) { }
+                  currency,
+                  identity: {
+                    ...DEFAULT_GENERAL_SETTINGS.identity,
+                    ...(parsed.identity || {}),
+                    storeName,
+                    tagline,
+                    contactEmail: supportEmail,
+                    supportPhone,
+                    hqAddress: headquartersAddress,
+                    gstin,
+                    currencySymbol: currency,
+                    currencyCode: 'INR'
+                  },
+                  delivery: { ...DEFAULT_GENERAL_SETTINGS.delivery, ...(parsed.delivery || {}) },
+                  payments: { ...DEFAULT_GENERAL_SETTINGS.payments, ...(parsed.payments || {}) },
+                  operations: { ...DEFAULT_GENERAL_SETTINGS.operations, ...(parsed.operations || {}) },
+                  policies: { ...DEFAULT_GENERAL_SETTINGS.policies, ...(parsed.policies || {}) },
+                };
+                setGeneralSettings(merged);
+                setCachedData('salbeau_admin_cache_general_settings', merged);
+              }
+            } catch (e) { }
+          }
+        } catch (err) {
+          console.warn('General settings fetch note:', err);
+        }
+
+        // Process Branches from parallel PostgreSQL & Cloud Backup fetch (no duplicate queries)
+        try {
+          let loadedBranches = [];
+          if (branchesRes && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
+            loadedBranches = branchesRes.data;
+          } else if (branchesBackupRes?.data?.[0]?.logo) {
+            try {
+              const parsed = JSON.parse(branchesBackupRes.data[0].logo);
+              if (Array.isArray(parsed)) loadedBranches = parsed;
+            } catch (e) { }
+          }
+          setBranches(loadedBranches);
+          setCachedData('salbeau_admin_cache_branches', loadedBranches);
+        } catch (err) {
+          console.warn('Branch fetch note:', err);
+        }
+
+        // Process UPI Payment Verifications from parallel fetch (no duplicate query)
+        try {
+          if (upiRes && Array.isArray(upiRes.data)) {
+            setUpiVerifications(upiRes.data);
+            setCachedData('salbeau_admin_cache_upi_verifications', upiRes.data);
+          }
+        } catch (err) {
+          console.warn('UPI verifications fetch note:', err);
+        }
+
+        // Process Employees and Employee Activity Logs (fetched in parallel above)
+        try {
+          const employeeMap = new Map();
+
+          // 1. Incorporate local cache
+          const cached = getCachedData('salbeau_admin_cache_employees', []);
+          if (Array.isArray(cached)) {
+            cached.forEach(e => {
+              const mapped = mapEmployeeFromDb(e);
+              if (mapped?.id) employeeMap.set(mapped.id, mapped);
+            });
+          }
+
+          // 2. Incorporate cloud backup from brands table
+          if (backupRes.data?.[0]?.logo) {
+            try {
+              const parsed = JSON.parse(backupRes.data[0].logo);
+              if (Array.isArray(parsed)) {
+                parsed.forEach(e => {
+                  const mapped = mapEmployeeFromDb(e);
+                  if (mapped?.id) employeeMap.set(mapped.id, mapped);
+                });
+              }
+            } catch (e) { }
+          }
+
+          // 3. Incorporate live PostgreSQL employees table (highest priority)
+          if (Array.isArray(empRes.data) && empRes.data.length > 0) {
+            empRes.data.forEach(e => {
+              const mapped = mapEmployeeFromDb(e);
+              if (mapped?.id) employeeMap.set(mapped.id, mapped);
+            });
+          }
+
+          const mergedEmployees = Array.from(employeeMap.values());
+          if (mergedEmployees.length > 0) {
+            setEmployees(mergedEmployees);
+            try {
+              localStorage.setItem('salbeau_admin_cache_employees', JSON.stringify(mergedEmployees));
+            } catch (e) { }
+          }
+
+          if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
+            setEmployeeActivityLogs(logsRes.data.map(mapLogFromDb));
+          }
+        } catch (empFetchErr) {
+          console.warn('Employees / Activity logs fetch note:', empFetchErr);
+          const cached = getCachedData('salbeau_admin_cache_employees', []);
+          if (cached && cached.length > 0) {
+            setEmployees(cached.map(mapEmployeeFromDb));
+          }
+        }
+
+        // Fetch B2B Professional Verification Applications
+        try {
+          const verifs = await fetchAllB2BVerifications(supabaseAdmin || supabase);
+          if (Array.isArray(verifs)) {
+            setB2BVerifications(verifs);
+          }
+        } catch (b2bFetchErr) {
+          console.warn('B2B Verifications fetch note:', b2bFetchErr);
         }
       } catch (err) {
-        console.warn('General settings fetch note:', err);
+        console.warn('PostgreSQL initial fetch note (operating with offline resilient cache):', err);
+        setFetchError(null);
+        // Ensure state is populated with offline seed cache (preserving user-created products)
+        setBrands(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_brands', []));
+        setCategories(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_categories', []));
+        setProducts(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_products', []));
+        setOrders(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_orders', []));
+        setUsers(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_users', []));
+        setB2BVerifications(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_b2b', []));
+        setEmployees(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_employees', []));
+      } finally {
+        setIsLoading(false);
       }
-
-      // Process Branches from parallel PostgreSQL & Cloud Backup fetch (no duplicate queries)
-      try {
-        let loadedBranches = [];
-        if (branchesRes && Array.isArray(branchesRes.data) && branchesRes.data.length > 0) {
-          loadedBranches = branchesRes.data;
-        } else if (branchesBackupRes?.data?.[0]?.logo) {
-          try {
-            const parsed = JSON.parse(branchesBackupRes.data[0].logo);
-            if (Array.isArray(parsed)) loadedBranches = parsed;
-          } catch (e) { }
-        }
-        setBranches(loadedBranches);
-        setCachedData('salbeau_admin_cache_branches', loadedBranches);
-      } catch (err) {
-        console.warn('Branch fetch note:', err);
-      }
-
-      // Process UPI Payment Verifications from parallel fetch (no duplicate query)
-      try {
-        if (upiRes && Array.isArray(upiRes.data)) {
-          setUpiVerifications(upiRes.data);
-          setCachedData('salbeau_admin_cache_upi_verifications', upiRes.data);
-        }
-      } catch (err) {
-        console.warn('UPI verifications fetch note:', err);
-      }
-
-      // Process Employees and Employee Activity Logs (fetched in parallel above)
-      try {
-        const employeeMap = new Map();
-
-        // 1. Incorporate local cache
-        const cached = getCachedData('salbeau_admin_cache_employees', []);
-        if (Array.isArray(cached)) {
-          cached.forEach(e => {
-            const mapped = mapEmployeeFromDb(e);
-            if (mapped?.id) employeeMap.set(mapped.id, mapped);
-          });
-        }
-
-        // 2. Incorporate cloud backup from brands table
-        if (backupRes.data?.[0]?.logo) {
-          try {
-            const parsed = JSON.parse(backupRes.data[0].logo);
-            if (Array.isArray(parsed)) {
-              parsed.forEach(e => {
-                const mapped = mapEmployeeFromDb(e);
-                if (mapped?.id) employeeMap.set(mapped.id, mapped);
-              });
-            }
-          } catch (e) { }
-        }
-
-        // 3. Incorporate live PostgreSQL employees table (highest priority)
-        if (Array.isArray(empRes.data) && empRes.data.length > 0) {
-          empRes.data.forEach(e => {
-            const mapped = mapEmployeeFromDb(e);
-            if (mapped?.id) employeeMap.set(mapped.id, mapped);
-          });
-        }
-
-        const mergedEmployees = Array.from(employeeMap.values());
-        if (mergedEmployees.length > 0) {
-          setEmployees(mergedEmployees);
-          try {
-            localStorage.setItem('salbeau_admin_cache_employees', JSON.stringify(mergedEmployees));
-          } catch (e) { }
-        }
-
-        if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
-          setEmployeeActivityLogs(logsRes.data.map(mapLogFromDb));
-        }
-      } catch (empFetchErr) {
-        console.warn('Employees / Activity logs fetch note:', empFetchErr);
-        const cached = getCachedData('salbeau_admin_cache_employees', []);
-        if (cached && cached.length > 0) {
-          setEmployees(cached.map(mapEmployeeFromDb));
-        }
-      }
-
-      // Fetch B2B Professional Verification Applications
-      try {
-        const verifs = await fetchAllB2BVerifications(supabaseAdmin || supabase);
-        if (Array.isArray(verifs)) {
-          setB2BVerifications(verifs);
-        }
-      } catch (b2bFetchErr) {
-        console.warn('B2B Verifications fetch note:', b2bFetchErr);
-      }
-    } catch (err) {
-      console.warn('PostgreSQL initial fetch note (operating with offline resilient cache):', err);
-      setFetchError(null);
-      // Ensure state is populated with offline seed cache (preserving user-created products)
-      setBrands(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_brands', []));
-      setCategories(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_categories', []));
-      setProducts(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_products', []));
-      setOrders(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_orders', []));
-      setUsers(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_users', []));
-      setB2BVerifications(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_b2b', []));
-      setEmployees(prev => (prev && prev.length) ? prev : getCachedData('salbeau_admin_cache_employees', []));
-    } finally {
-      setIsLoading(false);
-    }
     })().finally(() => {
       inFlightAdminFetchRef.current = null;
     });
@@ -5103,7 +5103,7 @@ export const AdminProvider = ({ children }) => {
           actor: currentAuthUser,
           deletionReason: `Parent category "${targetName || categoryId}" deleted`,
           permissionModuleKey: 'categories',
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       // 5. Update app_category_order_config in brands table
@@ -5249,7 +5249,7 @@ export const AdminProvider = ({ children }) => {
         actor: currentAuthUser,
         deletionReason: 'Bulk subcategory deletion',
         permissionModuleKey: 'subcategories',
-      }).catch(() => {});
+      }).catch(() => { });
 
       // 4. Update hierarchy in brands table
       try {
@@ -7002,7 +7002,7 @@ export const AdminProvider = ({ children }) => {
         actor: currentAuthUser,
         deletionReason: 'Home banner deleted',
         permissionModuleKey: 'banners',
-      }).catch(() => {});
+      }).catch(() => { });
     }
     const updated = homeBanners.filter(b => b.id !== id);
     await saveHomeBanners(updated);
@@ -7733,7 +7733,7 @@ export const AdminProvider = ({ children }) => {
     hasRunRetentionCleanupRef.current = true;
     runExpiredRetentionCleanup({ actor: currentAuthUser })
       .then(() => refreshRecycleBin())
-      .catch(() => {});
+      .catch(() => { });
   }, [currentAuthUser, refreshRecycleBin]);
 
   const purgeCompleteDatabaseAndCaches = async () => {
