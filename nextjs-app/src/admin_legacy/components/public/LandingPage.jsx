@@ -9,6 +9,8 @@ import {
   MapPin,
   Phone,
   Mail,
+  Clock,
+  AlertCircle,
   Send,
   Layers,
   ShoppingBag,
@@ -65,52 +67,76 @@ const VALUE_STRIP_ITEMS = [
 
 const SERVICES = [
   {
-    id: 'makeup',
-    title: 'Makeup',
-    description: 'Face, Eyes, Lips & More',
-    detail: 'Discover lipsticks, foundations, eye palettes, and everyday makeup essentials across trusted brands.',
-    image: '/landing/service_makeup.png',
-    icon: Palette
-  },
-  {
-    id: 'skincare',
-    title: 'Skincare',
+    id: 'skin-care',
+    title: 'Skin Care',
     description: 'Cleanse, Treat & Nourish',
     detail: 'Explore cleansers, serums, moisturizers, and sun protection tailored to different skin routines.',
-    image: '/landing/service_skincare.png',
+    image: '/landing/category_skincare.jpg',
     icon: Droplets
   },
   {
-    id: 'haircare',
-    title: 'Haircare',
+    id: 'hair-care',
+    title: 'Hair Care',
     description: 'Care, Repair & Style',
-    detail: 'Browse shampoos, conditioners, serums, and styling essentials for healthy-looking hair.',
-    image: '/landing/service_haircare.png',
+    detail: 'Browse shampoos, conditioners, oils, masks, and styling essentials for healthy hair.',
+    image: '/landing/category_haircare.jpg',
     icon: Scissors
   },
   {
-    id: 'fragrance',
-    title: 'Fragrance',
-    description: 'Perfumes, Mists & Body Sprays',
-    detail: 'Find signature scents, light body mists, and everyday fragrances for every occasion.',
-    image: '/landing/service_fragrance.png',
+    id: 'cosmetic',
+    title: 'Cosmetic',
+    description: 'Face, Eyes, Lips & More',
+    detail: 'Discover lipsticks, foundations, eye palettes, and everyday cosmetic essentials across trusted brands.',
+    image: '/landing/category_cosmetics.jpg',
+    icon: Palette
+  },
+  {
+    id: 'grooming-shaving',
+    title: 'Grooming & Shaving',
+    description: 'Razors, Trimmers & Care',
+    detail: 'Shop daily grooming, shaving creams, razors, and personal care tools for everyday freshness.',
+    image: '/landing/category_grooming_shaving.jpg',
+    icon: Zap
+  },
+  {
+    id: 'home-household',
+    title: 'Home & Household',
+    description: 'Daily Home Essentials',
+    detail: 'Find everyday home care, household utilities, and essential family supplies in one place.',
+    image: '/landing/category_home_household.jpg',
+    icon: Package
+  },
+  {
+    id: 'personal-hygiene',
+    title: 'Personal Hygiene',
+    description: 'Cleanliness & Daily Care',
+    detail: 'Browse oral care, deodorants, sanitizers, and daily personal hygiene essentials.',
+    image: '/landing/category_personal_hygiene.jpg',
+    icon: CheckCircle2
+  },
+  {
+    id: 'beauty-personal-care',
+    title: 'Beauty & Personal Care',
+    description: 'Fragrance, Salon & Styling',
+    detail: 'Explore perfumes, mists, salon essentials, and complete beauty care collections.',
+    image: '/landing/category_beauty_personal_care.jpg',
     icon: Sparkles
   },
   {
-    id: 'personal-care',
-    title: 'Personal Care',
-    description: 'Everyday Essentials for You',
-    detail: 'Shop daily bath, body, and personal grooming essentials in one convenient place.',
-    image: '/landing/service_personal_care.png',
+    id: 'body-care-bath',
+    title: 'Body Care & Bath',
+    description: 'Lotions, Washes & Scrubs',
+    detail: 'Nourish your skin with body washes, lotions, scrubs, and refreshing bath essentials.',
+    image: '/landing/category_body_care_bath.jpg',
     icon: Sun
   },
   {
-    id: 'beauty-brands',
-    title: 'Beauty Brands',
-    description: 'Discover Products from Top Brands',
-    detail: 'Browse products directly by your favourite beauty and cosmetics brands.',
-    image: '/landing/service_brands.png',
-    icon: Tag
+    id: 'health-wellness',
+    title: 'Health & Wellness',
+    description: 'Vitality & Everyday Care',
+    detail: 'Discover daily health, wellness, and self-care essentials for a balanced lifestyle.',
+    image: '/landing/category_health_wellness.jpg',
+    icon: Award
   }
 ];
 
@@ -194,7 +220,7 @@ export default function LandingPage() {
         if (Array.isArray(data.brands)) setPublicBrands(data.brands);
         if (data.storeSettings) setPublicSettings(data.storeSettings);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       mounted = false;
     };
@@ -223,8 +249,10 @@ export default function LandingPage() {
     name: '',
     email: '',
     phone: '',
+    subject: 'General Inquiry',
     message: ''
   });
+  const [contactFieldErrors, setContactFieldErrors] = useState({});
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [contactError, setContactError] = useState('');
@@ -236,6 +264,7 @@ export default function LandingPage() {
   const supportEmail = lp.contactEmail || 'support@salbeau.example';
   const supportPhone = lp.contactPhone || '0891 356 1138';
   const hqAddress = lp.businessAddress || 'Salbeau Beauty Studio, Visakhapatnam';
+  const workingHours = lp.workingHours || generalSettings?.workingHours || generalSettings?.storeHours || '';
   const whatsappRaw = lp.whatsappNumber || '';
 
   const playStoreUrl = lp.playStoreUrl !== undefined ? lp.playStoreUrl : PLAY_STORE_URL;
@@ -250,14 +279,14 @@ export default function LandingPage() {
     lp.heroSubtitle ||
     'Discover a world of beauty, skincare, makeup and personal care products in one convenient destination.';
   const heroImage = lp.heroImage || '/landing/hero_showcase.png';
-  const aboutImage = lp.aboutImage || '/landing/about_products.png';
+  const aboutImage = '/landing/about_products.jpg';
   const aboutDescription1 =
     lp.aboutDescription1 ||
     'Salbeau is a beauty and personal care shopping platform designed to make discovering and purchasing beauty products easier.';
   const aboutDescription2 =
     lp.aboutDescription2 ||
     'We bring together makeup, skincare, haircare, fragrance and everyday personal care products in one convenient platform.';
-  const downloadPhonesImage = lp.downloadPhonesImage || '/landing/download_phones.png';
+  const downloadPhonesImage = '/landing/download_phones.jpg';
   const instagramUrl = lp.instagramUrl || 'https://www.instagram.com/themakeupstore_vizag/';
   const facebookUrl = lp.facebookUrl || 'https://www.facebook.com';
   const youtubeUrl = lp.youtubeUrl || 'https://www.youtube.com';
@@ -351,18 +380,46 @@ export default function LandingPage() {
     const trimmedName = contactForm.name.trim();
     const trimmedEmail = contactForm.email.trim();
     const trimmedPhone = contactForm.phone.trim();
+    const trimmedSubject = (contactForm.subject || 'General Inquiry').trim();
     const trimmedMessage = contactForm.message.trim();
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) return;
 
+    const fieldErrors = {};
+    if (!trimmedName || trimmedName.length < 2) {
+      fieldErrors.name = 'Please enter your full name.';
+    }
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      fieldErrors.email = 'Please enter a valid email address.';
+    }
+    if (trimmedPhone && trimmedPhone.replace(/\D/g, '').length < 7) {
+      fieldErrors.phone = 'Please enter a valid phone number.';
+    }
+    if (!trimmedSubject) {
+      fieldErrors.subject = 'Please select a subject.';
+    }
+    if (!trimmedMessage || trimmedMessage.length < 10) {
+      fieldErrors.message = 'Please enter a message (at least 10 characters).';
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      setContactFieldErrors(fieldErrors);
+      return;
+    }
+
+    setContactFieldErrors({});
     setContactSubmitting(true);
     setContactError('');
+
+    const formattedMessage = trimmedSubject
+      ? `[Subject: ${trimmedSubject}]\n${trimmedMessage}`
+      : trimmedMessage;
 
     const payload = {
       id: `inq_${Date.now()}`,
       name: trimmedName,
       email: trimmedEmail,
       phone: trimmedPhone,
-      message: trimmedMessage,
+      subject: trimmedSubject,
+      message: formattedMessage,
       source: 'salbeau_landing_page',
       createdAt: new Date().toISOString()
     };
@@ -430,7 +487,8 @@ export default function LandingPage() {
       }
 
       setContactSubmitted(true);
-      setContactForm({ name: '', email: '', phone: '', message: '' });
+      setContactFieldErrors({});
+      setContactForm({ name: '', email: '', phone: '', subject: 'General Inquiry', message: '' });
     } catch (err) {
       setContactError(err.message || 'Could not send your message. Please try again.');
     } finally {
@@ -520,13 +578,10 @@ export default function LandingPage() {
 
   const heroSlides = useMemo(() => {
     return [
-      { src: '/banners/banner_essentials.jpg', alt: 'Salbeau – Everyday Beauty Essentials' },
-      { src: '/banners/banner_skincare.jpg', alt: 'Skincare – Radiant Skin Everyday' },
-      { src: '/banners/banner_makeup.jpg', alt: 'Makeup – Makeup for Every Mood' },
-      { src: '/banners/banner_haircare.jpg', alt: 'Haircare – Healthy, Strong & Beautiful Hair' },
-      { src: '/banners/banner_suncare.jpg', alt: 'Summer Collection – Skin Protection Essentials' },
-      { src: '/banners/banner_fragrance.jpg', alt: 'Fragrance – Discover Fragrances' },
-      { src: '/landing/hero_showcase.png', alt: 'Beauty & Lifestyle – Your One-Stop Shopping Destination' }
+      { src: '/banners/hero_makeup.jpg', alt: 'Salbeau Makeup & Luxury Cosmetics' },
+      { src: '/banners/hero_skincare.jpg', alt: 'Salbeau Skincare & Hydration Essentials' },
+      { src: '/banners/hero_haircare.jpg', alt: 'Salbeau Haircare & Repair Collection' },
+      { src: '/banners/hero_fragrance.jpg', alt: 'Salbeau Luxury Fragrances' }
     ];
   }, []);
 
@@ -595,13 +650,13 @@ export default function LandingPage() {
             },
             ...(pageKey !== 'home'
               ? [
-                  {
-                    '@type': 'ListItem',
-                    position: 2,
-                    name: pageSeo.label || pageKey,
-                    item: pageSeo.canonicalUrl || `${siteUrl}/${pageSeo.slug || ''}`
-                  }
-                ]
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: pageSeo.label || pageKey,
+                  item: pageSeo.canonicalUrl || `${siteUrl}/${pageSeo.slug || ''}`
+                }
+              ]
               : [])
           ]
         }
@@ -626,11 +681,10 @@ export default function LandingPage() {
     const isPlay = type === 'play';
     const isDark = variant === 'dark';
     const hasExternal = Boolean(url && String(url).trim());
-    const commonClass = `inline-flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 hover:scale-[1.03] shadow-sm cursor-pointer ${
-      isDark
+    const commonClass = `inline-flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 hover:scale-[1.03] shadow-sm cursor-pointer ${isDark
         ? 'bg-black text-white hover:bg-[#1E1118] border border-white/20'
         : 'bg-white text-[#1E1118] hover:bg-[#FFF1F6] border border-[#F5DCE6]'
-    }`;
+      }`;
     const inner = (
       <>
         {isPlay ? (
@@ -682,13 +736,12 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-white text-black font-sans antialiased selection:bg-[#FCE4EC] selection:text-[#D81B60]">
-      {/* ── 1. STICKY HEADER & NAVIGATION (Separate from Hero Banner) ───────── */}
+      {/* ── 1. TRANSPARENT-TO-WHITE HEADER & NAVIGATION ────────────────────── */}
       <header
-        className={`sticky top-0 z-40 w-full transition-all duration-300 ${
-          isScrolled
+        className={`fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300 ${isScrolled
             ? 'bg-white/95 backdrop-blur-md border-b border-[#F3DCE2] shadow-xs'
-            : 'bg-white/95 backdrop-blur-md border-b border-[#F3DCE2]'
-        }`}
+            : 'bg-[#6E183D]/95 sm:bg-transparent border-b border-transparent'
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
           <a
@@ -711,15 +764,16 @@ export default function LandingPage() {
                   key={item.id}
                   type="button"
                   onClick={() => scrollToSection(item.id)}
-                  className={`group relative py-2 text-sm font-semibold tracking-tight transition-colors duration-200 cursor-pointer whitespace-nowrap ${
-                    isActive ? 'text-[#D81B60]' : 'text-black hover:text-[#D81B60]'
-                  }`}
+                  className={`group relative py-2 text-sm font-semibold tracking-tight transition-colors duration-200 cursor-pointer whitespace-nowrap ${isScrolled
+                      ? (isActive ? 'text-[#D81B60]' : 'text-[#9E2D5B] hover:text-[#D81B60]')
+                      : (isActive ? 'text-white' : 'text-white/90 hover:text-white')
+                    }`}
                 >
                   {item.label}
                   <span
-                    className={`absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#D81B60] transition-transform duration-200 origin-left ${
-                      isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
-                    }`}
+                    className={`absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full transition-transform duration-200 origin-left ${isScrolled ? 'bg-[#D81B60]' : 'bg-white'
+                      } ${isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                      }`}
                   />
                 </button>
               );
@@ -746,11 +800,10 @@ export default function LandingPage() {
                 key={item.id}
                 type="button"
                 onClick={() => scrollToSection(item.id)}
-                className={`block w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                  activeNav === item.id
+                className={`block w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${activeNav === item.id
                     ? 'bg-[#FFF7F8] text-[#7A0A10]'
                     : 'text-[#242124] hover:bg-[#FFF7F8] hover:text-[#B5121B]'
-                }`}
+                  }`}
               >
                 {item.label}
               </button>
@@ -761,7 +814,7 @@ export default function LandingPage() {
 
       <main className="flex-1 flex flex-col">
         {/* ── 2. HERO BANNER SLIDER (Full-Width, Uncropped object-contain) ──── */}
-        <section id="hero" className="relative w-full bg-white">
+        <section id="hero" className="relative w-full bg-white pt-[64px] sm:pt-0 overflow-x-hidden">
           <div
             onMouseEnter={() => setHeroPaused(true)}
             onMouseLeave={() => setHeroPaused(false)}
@@ -792,7 +845,7 @@ export default function LandingPage() {
               if (e.key === 'Enter' || e.key === ' ') scrollToSection('download');
             }}
             aria-label="Salbeau Promotional Banner Slider — Click to download the mobile app"
-            className="relative w-full h-[250px] sm:h-[320px] md:h-[400px] lg:h-[540px] xl:h-[580px] overflow-hidden bg-white cursor-pointer group"
+            className="relative w-full aspect-[2/1] overflow-hidden bg-white cursor-pointer group"
           >
             {heroSlides.map((slide, idx) => {
               const isActive = idx === heroSlideIdx;
@@ -812,7 +865,7 @@ export default function LandingPage() {
                     transition: 'opacity 700ms ease-in-out',
                     opacity: isActive ? 1 : 0,
                   }}
-                  className="absolute inset-0 w-full h-full object-contain object-center select-none"
+                  className={`absolute inset-0 w-full h-full object-contain object-center select-none ${isActive ? 'z-10' : 'z-0 pointer-events-none'}`}
                 />
               );
             })}
@@ -854,11 +907,10 @@ export default function LandingPage() {
                       type="button"
                       aria-label={`Show hero slide ${idx + 1}`}
                       onClick={() => setHeroSlideIdx(idx)}
-                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                        idx === heroSlideIdx
+                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === heroSlideIdx
                           ? 'w-6 bg-[#D81B60]'
                           : 'w-2 bg-[#E84A83]/40 hover:bg-[#D81B60]/70'
-                      }`}
+                        }`}
                     />
                   ))}
                 </div>
@@ -1019,7 +1071,7 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
               {SERVICES.map((service) => {
                 const IconComp = service.icon;
                 return (
@@ -1028,7 +1080,7 @@ export default function LandingPage() {
                     onClick={() => setSelectedService(service)}
                     className="group rounded-2xl bg-white border border-[#F5DCE6] overflow-hidden flex flex-col justify-between hover:border-[#C2185B]/60 hover:shadow-md transition-all cursor-pointer"
                   >
-                    <div className="h-32 bg-[#FFF0F5] relative overflow-hidden">
+                    <div className="w-full aspect-video bg-[#FFF5F9] relative overflow-hidden">
                       <img
                         src={service.image}
                         loading="lazy"
@@ -1038,21 +1090,21 @@ export default function LandingPage() {
                           e.currentTarget.style.display = 'none';
                         }}
                         alt={service.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-contain object-center"
                       />
-                      <div className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center text-[#9E2D5B] shadow-2xs">
-                        <IconComp size={14} />
+                      <div className="absolute top-2 left-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center text-[#9E2D5B] shadow-2xs">
+                        <IconComp size={13} />
                       </div>
                     </div>
 
-                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between gap-2 sm:gap-3">
                       <div>
-                        <h3 className="text-sm font-extrabold text-[#1E1118]">{service.title}</h3>
-                        <p className="mt-1 text-xs text-[#705060] leading-snug">{service.description}</p>
+                        <h3 className="text-xs sm:text-sm font-extrabold text-[#1E1118]">{service.title}</h3>
+                        <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-[#705060] leading-snug">{service.description}</p>
                       </div>
                       <div className="flex justify-end">
-                        <span className="w-7 h-7 rounded-full bg-[#FFF1F6] border border-[#F5DCE6] text-[#9E2D5B] group-hover:bg-[#9E2D5B] group-hover:text-white flex items-center justify-center transition-colors">
-                          <ArrowRight size={13} />
+                        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#FFF1F6] border border-[#F5DCE6] text-[#9E2D5B] group-hover:bg-[#9E2D5B] group-hover:text-white flex items-center justify-center transition-colors">
+                          <ArrowRight size={12} />
                         </span>
                       </div>
                     </div>
@@ -1070,8 +1122,8 @@ export default function LandingPage() {
             <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-white/10 blur-2xl" />
             <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-pink-200/10 blur-2xl" />
 
-            {/* Left: Exact Cropped Dual App Mockups */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center z-10">
+            {/* Left: Full Salbeau App Screens Mockup (No Cropping) */}
+            <div className="lg:col-span-6 flex flex-col items-center justify-center z-10">
               <img
                 src={downloadPhonesImage}
                 loading="lazy"
@@ -1081,12 +1133,12 @@ export default function LandingPage() {
                   e.currentTarget.style.display = 'none';
                 }}
                 alt="Salbeau mobile application screens"
-                className="w-full max-w-[300px] h-auto rounded-2xl drop-shadow-2xl select-none"
+                className="w-full max-w-full h-auto object-contain object-center rounded-2xl drop-shadow-2xl select-none"
               />
             </div>
 
             {/* Center: Headline & Store Badges */}
-            <div className="lg:col-span-5 space-y-4 z-10 text-center lg:text-left">
+            <div className="lg:col-span-4 space-y-4 z-10 text-center lg:text-left">
               <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
                 Beauty Shopping,
                 <br />
@@ -1261,176 +1313,331 @@ export default function LandingPage() {
         </section>
 
         {/* ── 9. CONTACT & CUSTOMER SUPPORT ─────────────────────────────────── */}
-        <section id="contact" className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-14">
-          <div className="rounded-3xl bg-white border border-[#F5DCE6] p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 shadow-xs">
-            <div className="lg:col-span-5 space-y-5">
-              <span className="inline-flex w-fit px-3.5 py-1 rounded-full bg-[#FCE4EC] text-[#9E2D5B] text-[10px] font-extrabold tracking-[0.14em] uppercase">
-                Contact Us
-              </span>
-              <h2 className="text-3xl font-extrabold text-[#24121B]">We&apos;re Here to Help.</h2>
-              <p className="text-sm text-[#705060] leading-relaxed">
-                Have a question about shopping on Salbeau, brand availability, or your account? Reach out to our customer support team.
-              </p>
-
-              <div className="space-y-3 pt-1 text-sm text-[#1E1118]">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF1F6] flex items-center justify-center text-[#9E2D5B] shrink-0">
-                    <Mail size={16} />
-                  </div>
-                  <a href={`mailto:${supportEmail}`} className="font-semibold hover:text-[#9E2D5B] transition-colors">
-                    {supportEmail}
-                  </a>
-                </div>
-
-                {supportPhone && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#FFF1F6] flex items-center justify-center text-[#9E2D5B] shrink-0">
-                      <Phone size={16} />
-                    </div>
-                    <a href={`tel:${supportPhone}`} className="font-semibold hover:text-[#9E2D5B] transition-colors">
-                      {supportPhone}
-                    </a>
-                  </div>
-                )}
-
-                {hqAddress && (
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#FFF1F6] flex items-center justify-center text-[#9E2D5B] shrink-0">
-                      <MapPin size={16} />
-                    </div>
-                    <span className="pt-1.5 text-[#5E4150]">{hqAddress}</span>
-                  </div>
-                )}
-
-                <div className="rounded-2xl overflow-hidden border border-[#F5DCE6] mt-2">
-                  <iframe
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3800.5500649403925!2d83.30886547495545!3d17.71870268322616!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a394315a5b8f7f1%3A0xb451512c0538b1f6!2sThe%20Makeup%20Store%20%E2%80%93%20Cosmetics%2C%20Skincare%2C%20Beauty%20%26%20More!5e0!3m2!1sen!2sin!4v1797662775876!5m2!1sen!2sin"
-                    title="The Makeup Store Location"
-                    width="100%"
-                    height="200"
-                    style={{ border: 0 }}
-                    allowFullScreen
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                </div>
-              </div>
-
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-bold hover:bg-[#D1FAE5] transition-colors"
-                >
-                  <MessageCircle size={15} />
-                  <span>WhatsApp Support</span>
-                </a>
-              )}
-            </div>
-
-            <div className="lg:col-span-7 flex flex-col justify-center">
-              {contactSubmitted ? (
-                <div className="h-full rounded-2xl bg-[#FFF7F8] border border-[#F3DCE2] p-8 flex flex-col items-center justify-center text-center gap-3">
-                  <CheckCircle2 size={36} className="text-[#2A6A3E]" />
-                  <h3 className="text-lg font-bold text-[#242124]">Message Received</h3>
-                  <p className="text-sm text-[#6B5A62] max-w-md">
-                    Thank you for contacting Salbeau. Our customer support team has received your inquiry and will respond shortly.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setContactSubmitted(false)}
-                    className="mt-2 text-xs font-bold text-[#7A0A10] hover:underline cursor-pointer"
-                  >
-                    Send another inquiry
-                  </button>
-                </div>
-              ) : (
-                <form
-                  onSubmit={handleContactSubmit}
-                  className="rounded-2xl bg-[#FFF7F8] border border-[#F3DCE2] p-6 sm:p-8 space-y-4"
-                >
-                  <div>
-                    <h3 className="text-base font-extrabold text-[#242124]">Send Us a Message</h3>
-                    <p className="text-xs text-[#6B5A62] mt-0.5">
-                      Fill in your details below and our team will get back to you promptly.
+        <section
+          id="contact"
+          className="relative bg-gradient-to-b from-[#FFF5F9] via-[#FFF9FB] to-white py-12 sm:py-16 border-t border-[#F5DCE6]/70"
+        >
+          <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+              {/* Left Column – Contact Information */}
+              <div className="lg:col-span-5 rounded-3xl bg-white border border-[#F5DCE6] shadow-sm p-6 sm:p-8 flex flex-col justify-between gap-5">
+                <div className="space-y-5">
+                  <div className="space-y-2.5">
+                    <span className="inline-flex w-fit items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FCE4EC] text-[#C2185B] text-[11px] font-extrabold tracking-[0.14em] uppercase">
+                      <Headphones size={12} />
+                      <span>Contact Us</span>
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#24121B]">
+                      Let&apos;s Connect With Us
+                    </h2>
+                    <p className="text-sm text-[#6B4E5C] leading-relaxed">
+                      Have a question about products, brands, orders, or salon partnerships? Our beauty support team is here to assist you.
                     </p>
                   </div>
 
-                  {contactError && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                      {contactError}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label htmlFor="contact-name" className="block text-[11px] font-bold uppercase tracking-wider text-[#242124]">
-                        Your Name <span className="text-[#B5121B]">*</span>
-                      </label>
-                      <input
-                        id="contact-name"
-                        type="text"
-                        required
-                        value={contactForm.name}
-                        onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#242124] focus:outline-none focus:border-[#7A0A10]"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="contact-email" className="block text-[11px] font-bold uppercase tracking-wider text-[#242124]">
-                        Email Address <span className="text-[#B5121B]">*</span>
-                      </label>
-                      <input
-                        id="contact-email"
-                        type="email"
-                        required
-                        value={contactForm.email}
-                        onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#242124] focus:outline-none focus:border-[#7A0A10]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="contact-phone" className="block text-[11px] font-bold uppercase tracking-wider text-[#242124]">
-                      Phone Number
-                    </label>
-                    <input
-                      id="contact-phone"
-                      type="tel"
-                      value={contactForm.phone}
-                      onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#242124] focus:outline-none focus:border-[#7A0A10]"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="contact-message" className="block text-[11px] font-bold uppercase tracking-wider text-[#242124]">
-                      Your Message <span className="text-[#B5121B]">*</span>
-                    </label>
-                    <textarea
-                      id="contact-message"
-                      rows={4}
-                      required
-                      value={contactForm.message}
-                      onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-[#E6CBD6] bg-white text-sm text-[#242124] focus:outline-none focus:border-[#7A0A10]"
-                    />
-                  </div>
-
-                  <div className="pt-1">
-                    <button
-                      type="submit"
-                      disabled={contactSubmitting}
-                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#D81B60] hover:bg-[#AD1457] text-white text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                  {/* Contact Details List */}
+                  <div className="space-y-3">
+                    <a
+                      href={`mailto:${supportEmail}`}
+                      className="group flex items-start gap-3.5 p-3 rounded-2xl bg-[#FFF8FB] border border-[#F7E1EA] hover:border-[#C2185B]/40 hover:shadow-xs transition-all duration-200"
                     >
-                      <Send size={15} />
-                      <span>{contactSubmitting ? 'Sending...' : 'Send Inquiry'}</span>
+                      <div className="w-10 h-10 rounded-xl bg-[#FCE4EC] text-[#C2185B] group-hover:bg-[#C2185B] group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-200">
+                        <Mail size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9A6F82]">Email</p>
+                        <p className="text-sm font-semibold text-[#24121B] group-hover:text-[#C2185B] truncate transition-colors">
+                          {supportEmail}
+                        </p>
+                      </div>
+                    </a>
+
+                    {supportPhone && (
+                      <a
+                        href={`tel:${supportPhone}`}
+                        className="group flex items-start gap-3.5 p-3 rounded-2xl bg-[#FFF8FB] border border-[#F7E1EA] hover:border-[#C2185B]/40 hover:shadow-xs transition-all duration-200"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-[#FCE4EC] text-[#C2185B] group-hover:bg-[#C2185B] group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-200">
+                          <Phone size={18} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#9A6F82]">Phone</p>
+                          <p className="text-sm font-semibold text-[#24121B] group-hover:text-[#C2185B] transition-colors">
+                            {supportPhone}
+                          </p>
+                        </div>
+                      </a>
+                    )}
+
+                    {hqAddress && (
+                      <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-[#FFF8FB] border border-[#F7E1EA]">
+                        <div className="w-10 h-10 rounded-xl bg-[#FCE4EC] text-[#C2185B] flex items-center justify-center shrink-0">
+                          <MapPin size={18} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#9A6F82]">Business Address</p>
+                          <p className="text-sm font-medium text-[#24121B] leading-snug">{hqAddress}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-[#FFF8FB] border border-[#F7E1EA]">
+                      <div className="w-10 h-10 rounded-xl bg-[#FCE4EC] text-[#C2185B] flex items-center justify-center shrink-0">
+                        <Clock size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9A6F82]">Working Hours</p>
+                        <p className="text-sm font-medium text-[#24121B] leading-snug">
+                          {workingHours || 'Reach out anytime — support responds promptly'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {whatsappHref && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] hover:bg-[#059669] hover:text-white hover:border-[#059669] text-sm font-bold shadow-2xs transition-all duration-200"
+                    >
+                      <MessageCircle size={16} />
+                      <span>Chat on WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+
+                {/* Google Maps Location Card */}
+                <div className="rounded-2xl overflow-hidden border border-[#F5DCE6] bg-[#FFF8FB] shadow-xs flex flex-col">
+                  <div className="w-full h-[200px] sm:h-[220px] relative">
+                    <iframe
+                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3800.5500649403925!2d83.30886547495545!3d17.71870268322616!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a394315a5b8f7f1%3A0xb451512c0538b1f6!2sThe%20Makeup%20Store%20%E2%80%93%20Cosmetics%2C%20Skincare%2C%20Beauty%20%26%20More!5e0!3m2!1sen!2sin!4v1797662775876!5m2!1sen!2sin"
+                      title="The Makeup Store Location"
+                      className="w-full h-full border-0"
+                      allowFullScreen
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 bg-white border-t border-[#F5DCE6]">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#24121B] truncate">The Makeup Store</p>
+                      <p className="text-[11px] text-[#705060] truncate">{hqAddress}</p>
+                    </div>
+                    <a
+                      href="https://maps.google.com/?q=The+Makeup+Store+Visakhapatnam"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FCE4EC] text-[#C2185B] hover:bg-[#C2185B] hover:text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors duration-200"
+                    >
+                      <span>Open in Maps</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column – Contact Form */}
+              <div className="lg:col-span-7 rounded-3xl bg-white border border-[#F5DCE6] shadow-sm p-6 sm:p-8 flex flex-col justify-center">
+                {contactSubmitted ? (
+                  <div className="h-full min-h-[420px] rounded-2xl bg-gradient-to-br from-[#FFF5F9] to-white border border-[#F5DCE6] p-8 flex flex-col items-center justify-center text-center gap-4">
+                    <div className="w-16 h-16 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#059669] shadow-xs">
+                      <CheckCircle2 size={32} />
+                    </div>
+                    <div className="space-y-1.5 max-w-md">
+                      <h3 className="text-xl font-extrabold text-[#24121B]">Message Sent Successfully!</h3>
+                      <p className="text-sm text-[#6B4E5C] leading-relaxed">
+                        Thank you for contacting Salbeau. Our customer support team has received your inquiry and will get back to you shortly.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setContactSubmitted(false)}
+                      className="mt-2 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#C2185B] hover:bg-[#9C1349] text-white text-sm font-bold shadow-sm transition-all duration-200 cursor-pointer"
+                    >
+                      <span>Send Another Message</span>
                     </button>
                   </div>
-                </form>
-              )}
+                ) : (
+                  <form onSubmit={handleContactSubmit} noValidate className="flex flex-col h-full justify-between space-y-5">
+                    <div className="space-y-1.5">
+                      <h3 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#24121B]">
+                        Send Us a Message
+                      </h3>
+                      <p className="text-sm text-[#6B4E5C]">
+                        Fill in the form below and our team will respond as soon as possible.
+                      </p>
+                    </div>
+
+                    {contactError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"
+                      >
+                        <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                        <span>{contactError}</span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label htmlFor="contact-name" className="block text-xs font-bold text-[#24121B]">
+                          Full Name <span className="text-[#C2185B]">*</span>
+                        </label>
+                        <input
+                          id="contact-name"
+                          type="text"
+                          required
+                          placeholder="Enter your full name"
+                          value={contactForm.name}
+                          onChange={(e) => {
+                            setContactForm({ ...contactForm, name: e.target.value });
+                            if (contactFieldErrors.name) {
+                              setContactFieldErrors((prev) => ({ ...prev, name: '' }));
+                            }
+                          }}
+                          className={`w-full h-11 px-4 rounded-xl border bg-[#FFF9FB] text-sm text-[#24121B] placeholder-[#9A7A89] transition-all duration-200 focus:outline-none focus:bg-white focus:ring-2 ${
+                            contactFieldErrors.name
+                              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                              : 'border-[#EED1DC] hover:border-[#D889AA] focus:border-[#C2185B] focus:ring-[#C2185B]/15'
+                          }`}
+                        />
+                        {contactFieldErrors.name && (
+                          <p className="text-[11px] font-medium text-rose-600">{contactFieldErrors.name}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label htmlFor="contact-email" className="block text-xs font-bold text-[#24121B]">
+                          Email Address <span className="text-[#C2185B]">*</span>
+                        </label>
+                        <input
+                          id="contact-email"
+                          type="email"
+                          required
+                          placeholder="you@example.com"
+                          value={contactForm.email}
+                          onChange={(e) => {
+                            setContactForm({ ...contactForm, email: e.target.value });
+                            if (contactFieldErrors.email) {
+                              setContactFieldErrors((prev) => ({ ...prev, email: '' }));
+                            }
+                          }}
+                          className={`w-full h-11 px-4 rounded-xl border bg-[#FFF9FB] text-sm text-[#24121B] placeholder-[#9A7A89] transition-all duration-200 focus:outline-none focus:bg-white focus:ring-2 ${
+                            contactFieldErrors.email
+                              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                              : 'border-[#EED1DC] hover:border-[#D889AA] focus:border-[#C2185B] focus:ring-[#C2185B]/15'
+                          }`}
+                        />
+                        {contactFieldErrors.email && (
+                          <p className="text-[11px] font-medium text-rose-600">{contactFieldErrors.email}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label htmlFor="contact-phone" className="block text-xs font-bold text-[#24121B]">
+                          Phone Number
+                        </label>
+                        <input
+                          id="contact-phone"
+                          type="tel"
+                          placeholder="Enter your phone number"
+                          value={contactForm.phone}
+                          onChange={(e) => {
+                            setContactForm({ ...contactForm, phone: e.target.value });
+                            if (contactFieldErrors.phone) {
+                              setContactFieldErrors((prev) => ({ ...prev, phone: '' }));
+                            }
+                          }}
+                          className={`w-full h-11 px-4 rounded-xl border bg-[#FFF9FB] text-sm text-[#24121B] placeholder-[#9A7A89] transition-all duration-200 focus:outline-none focus:bg-white focus:ring-2 ${
+                            contactFieldErrors.phone
+                              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                              : 'border-[#EED1DC] hover:border-[#D889AA] focus:border-[#C2185B] focus:ring-[#C2185B]/15'
+                          }`}
+                        />
+                        {contactFieldErrors.phone && (
+                          <p className="text-[11px] font-medium text-rose-600">{contactFieldErrors.phone}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label htmlFor="contact-subject" className="block text-xs font-bold text-[#24121B]">
+                          Subject <span className="text-[#C2185B]">*</span>
+                        </label>
+                        <select
+                          id="contact-subject"
+                          required
+                          value={contactForm.subject}
+                          onChange={(e) => {
+                            setContactForm({ ...contactForm, subject: e.target.value });
+                            if (contactFieldErrors.subject) {
+                              setContactFieldErrors((prev) => ({ ...prev, subject: '' }));
+                            }
+                          }}
+                          className={`w-full h-11 px-4 rounded-xl border bg-[#FFF9FB] text-sm text-[#24121B] transition-all duration-200 focus:outline-none focus:bg-white focus:ring-2 ${
+                            contactFieldErrors.subject
+                              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                              : 'border-[#EED1DC] hover:border-[#D889AA] focus:border-[#C2185B] focus:ring-[#C2185B]/15'
+                          }`}
+                        >
+                          <option value="General Inquiry">General Inquiry</option>
+                          <option value="Order & Delivery Support">Order &amp; Delivery Support</option>
+                          <option value="Brand & Product Availability">Brand &amp; Product Availability</option>
+                          <option value="B2B / Salon Partnership">B2B / Salon Partnership</option>
+                          <option value="Returns & Refunds">Returns &amp; Refunds</option>
+                          <option value="Other">Other</option>
+                        </select>
+                        {contactFieldErrors.subject && (
+                          <p className="text-[11px] font-medium text-rose-600">{contactFieldErrors.subject}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 flex-1 flex flex-col">
+                      <label htmlFor="contact-message" className="block text-xs font-bold text-[#24121B]">
+                        Message <span className="text-[#C2185B]">*</span>
+                      </label>
+                      <textarea
+                        id="contact-message"
+                        rows={5}
+                        required
+                        placeholder="How can we help you today?"
+                        value={contactForm.message}
+                        onChange={(e) => {
+                          setContactForm({ ...contactForm, message: e.target.value });
+                          if (contactFieldErrors.message) {
+                            setContactFieldErrors((prev) => ({ ...prev, message: '' }));
+                          }
+                        }}
+                        className={`w-full flex-1 min-h-[140px] px-4 py-3 rounded-xl border bg-[#FFF9FB] text-sm text-[#24121B] placeholder-[#9A7A89] resize-y transition-all duration-200 focus:outline-none focus:bg-white focus:ring-2 ${
+                          contactFieldErrors.message
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                            : 'border-[#EED1DC] hover:border-[#D889AA] focus:border-[#C2185B] focus:ring-[#C2185B]/15'
+                        }`}
+                      />
+                      {contactFieldErrors.message && (
+                        <p className="text-[11px] font-medium text-rose-600">{contactFieldErrors.message}</p>
+                      )}
+                    </div>
+
+                    <div className="pt-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <p className="text-xs text-[#8A6777]">
+                        Fields marked with <span className="text-[#C2185B] font-bold">*</span> are required.
+                      </p>
+                      <button
+                        type="submit"
+                        disabled={contactSubmitting}
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-8 py-3 rounded-full bg-[#C2185B] hover:bg-[#9C1349] text-white text-sm font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:hover:translate-y-0"
+                      >
+                        <Send size={16} />
+                        <span>{contactSubmitting ? 'Sending...' : 'Send Message'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -1585,7 +1792,7 @@ export default function LandingPage() {
           onClick={() => setShowAboutModal(false)}
         >
           <div
- className="w-full max-w-lg rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
+            className="w-full max-w-lg rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#F5DCE6] pb-3">
@@ -1661,7 +1868,7 @@ export default function LandingPage() {
           onClick={() => setSelectedService(null)}
         >
           <div
- className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1715,7 +1922,7 @@ export default function LandingPage() {
           onClick={() => setSelectedBrand(null)}
         >
           <div
- className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-none bg-white h-full overflow-y-auto border-l border-[#F5DCE6] p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1783,7 +1990,7 @@ export default function LandingPage() {
           onClick={() => setActivePolicyModal(null)}
         >
           <div
- className="w-full max-w-lg rounded-none bg-white border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl h-full overflow-y-auto"
+            className="w-full max-w-lg rounded-none bg-white border-l border-[#F5DCE6] p-6 sm:p-7 space-y-4 shadow-2xl h-full overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-[#F5DCE6] pb-3">

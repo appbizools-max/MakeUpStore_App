@@ -1323,51 +1323,16 @@ export const AppProvider = ({ children }) => {
   useEffect(() => { userRoleRef.current = userRole; }, [userRole]);
   const [brands, setBrands] = useState(() => getCachedData('salbeau_cache_brands', []));
   const [rawCategories, setRawCategories] = useState(() => {
-    const cached = getCachedData('salbeau_cache_categories', null);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
-    return (MAIN_CATEGORIES || []).map(mapCategoryFromDb);
+    const cached = getCachedData('salbeau_cache_categories', []);
+    return Array.isArray(cached) ? cached : [];
   });
   const [subcategories, setSubcategories] = useState(() => {
-    const cached = getCachedData('salbeau_cache_subcategories', null);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
-    const seeded = [];
-    (MAIN_CATEGORIES || []).forEach(cat => {
-      if (Array.isArray(cat.subcategories)) {
-        cat.subcategories.forEach(sub => {
-          seeded.push({
-            ...sub,
-            categoryId: cat.id,
-            categoryName: cat.name,
-            enabled: sub.enabled !== false
-          });
-        });
-      }
-    });
-    return seeded;
+    const cached = getCachedData('salbeau_cache_subcategories', []);
+    return Array.isArray(cached) ? cached : [];
   });
   const [leafCategories, setLeafCategories] = useState(() => {
-    const cached = getCachedData('salbeau_cache_leaf_categories', null);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
-    const seeded = [];
-    (MAIN_CATEGORIES || []).forEach(cat => {
-      if (Array.isArray(cat.subcategories)) {
-        cat.subcategories.forEach(sub => {
-          if (Array.isArray(sub.leafCategories)) {
-            sub.leafCategories.forEach(leaf => {
-              seeded.push({
-                ...leaf,
-                subcategoryId: sub.id,
-                subcategoryName: sub.name,
-                categoryId: cat.id,
-                categoryName: cat.name,
-                enabled: leaf.enabled !== false
-              });
-            });
-          }
-        });
-      }
-    });
-    return seeded;
+    const cached = getCachedData('salbeau_cache_leaf_categories', []);
+    return Array.isArray(cached) ? cached : [];
   });
   const [pricingRules, setPricingRules] = useState(() => getCachedData('salbeau_pricing_rules', DEFAULT_PRICING_RULES));
   const categories = useMemo(() => {
@@ -1604,7 +1569,7 @@ export const AppProvider = ({ children }) => {
     const fetchPromise = (async () => {
       try {
         if (IS_POSTGRES_API_MODE) {
-          const pgCatalog = await apiRequest('/api/catalog?limit=100&page=1', { timeoutMs: 45000 });
+          const pgCatalog = await apiRequest('/api/catalog?limit=100&page=1', { timeoutMs: 15000 });
           const effRole = getEffectivePricingRole(userProfileRef.current);
           const mappedProducts = (pgCatalog?.products || [])
             .map(mapProductFromDb)
@@ -1659,27 +1624,38 @@ export const AppProvider = ({ children }) => {
           lastCatalogSyncAtRef.current = Date.now();
           setIsCatalogLoading(false);
 
-          // Fetch remaining catalog pages in the background if total > 100
+          // Fetch remaining catalog pages in parallel in the background if total > 100
           const totalCount = Number(pgCatalog?.pagination?.total || 0);
           if (totalCount > mappedProducts.length) {
             (async () => {
               try {
-                let allRows = [...mappedProducts];
-                let pageNum = 2;
-                while (allRows.length < totalCount && pageNum <= 10) {
-                  const nextPage = await apiRequest(`/api/catalog?limit=100&page=${pageNum}`, { timeoutMs: 45000 });
-                  const nextMapped = (nextPage?.products || [])
+                const bgLimit = 100;
+                const totalPages = Math.min(10, Math.ceil(totalCount / bgLimit));
+                const pagePromises = [];
+                for (let pageNum = 2; pageNum <= totalPages; pageNum += 1) {
+                  pagePromises.push(
+                    apiRequest(`/api/catalog?limit=${bgLimit}&page=${pageNum}`, { timeoutMs: 20000 })
+                      .catch(() => null)
+                  );
+                }
+                const pageResults = await Promise.all(pagePromises);
+                const allRows = [...mappedProducts];
+                const seenIds = new Set(allRows.map(p => p.id));
+                for (const res of pageResults) {
+                  const nextMapped = (res?.products || [])
                     .map(mapProductFromDb)
                     .filter(Boolean)
                     .map(p => sanitizeProductPricingForRole(p, effRole));
-                  if (nextMapped.length === 0) break;
-                  const seenIds = new Set(allRows.map(p => p.id));
                   for (const item of nextMapped) {
-                    if (!seenIds.has(item.id)) allRows.push(item);
+                    if (!seenIds.has(item.id)) {
+                      seenIds.add(item.id);
+                      allRows.push(item);
+                    }
                   }
-                  pageNum += 1;
                 }
-                setProducts(allRows);
+                if (allRows.length > mappedProducts.length) {
+                  setProducts(allRows);
+                }
               } catch (_) { }
             })();
           }
@@ -1955,10 +1931,9 @@ export const AppProvider = ({ children }) => {
               image: dc.image || hMatch?.image || ''
             };
           });
-        } else if (hierarchyCategories.length > 0) {
-          finalCategories = hierarchyCategories;
         } else {
-          finalCategories = (MAIN_CATEGORIES || []).map(mapCategoryFromDb);
+          // No mock/static categories — keep empty until added via Admin Panel
+          finalCategories = [];
         }
 
         finalCategories.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
@@ -3436,7 +3411,7 @@ export const AppProvider = ({ children }) => {
     try {
       let rows = [];
       if (IS_POSTGRES_API_MODE) {
-        const pgRes = await apiRequest(`/api/auth/lookup?phone=${encodeURIComponent(last10Digits)}`);
+        const pgRes = await apiRequest(`/api/auth/lookup?phone=${encodeURIComponent(last10Digits)}`, { timeoutMs: 12000 });
         rows = Array.isArray(pgRes?.accounts) ? pgRes.accounts : [];
       } else {
         const candidateIds = [`u_${cleanDigits}`, `u_91${last10Digits}`, `u_${last10Digits}`];
@@ -3449,6 +3424,12 @@ export const AppProvider = ({ children }) => {
 
         if (error) {
           console.warn('lookupUserAccountsByPhone db note:', error.message);
+          return {
+            isRegistered: false,
+            accounts: [],
+            networkError: true,
+            errorMessage: error.message || 'Unable to verify mobile number right now.'
+          };
         }
         rows = Array.isArray(data) ? data : [];
       }
@@ -3485,8 +3466,8 @@ export const AppProvider = ({ children }) => {
 
       let accounts = Array.from(validAccountsMap.values());
 
-      // Fallback check in b2b_verifications if not found in users table
-      if (accounts.length === 0) {
+      // Fallback check in b2b_verifications if not found in users table (only in non-Postgres legacy mode)
+      if (!IS_POSTGRES_API_MODE && accounts.length === 0) {
         try {
           const { data: b2bRows } = await supabase
             .from('b2b_verifications')
@@ -3514,11 +3495,20 @@ export const AppProvider = ({ children }) => {
 
       return {
         isRegistered: accounts.length > 0,
-        accounts
+        accounts,
+        networkError: false
       };
     } catch (e) {
-      console.warn('lookupUserAccountsByPhone exception:', e);
-      return { isRegistered: false, accounts: [] };
+      const msg = e?.name === 'AbortError'
+        ? 'Server request timed out. Please make sure the backend is running and try again.'
+        : (e?.message || 'Unable to connect to server. Please check your internet connection.');
+      console.warn('lookupUserAccountsByPhone exception:', e?.name || 'Error', msg);
+      return {
+        isRegistered: false,
+        accounts: [],
+        networkError: true,
+        errorMessage: msg
+      };
     }
   };
 

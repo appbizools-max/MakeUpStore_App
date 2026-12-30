@@ -813,31 +813,22 @@ export const setLiveCategoryHierarchy = (hierarchyData) => {
 
 export const getLiveHierarchyTimestamp = () => liveHierarchyTimestamp;
 
-// Helper: Find category config by ID, name, or DB key with live database overrides
+// Helper: Find category config by ID, name, or DB key using live database records only (no mock fallback)
 export const findCategoryConfig = (idOrName) => {
-  if (!idOrName) return MAIN_CATEGORIES[0];
+  if (!idOrName) return null;
 
   // If already an object representing an active category
   if (typeof idOrName === 'object' && idOrName.name) {
-    const nId = normalizeStr(idOrName.id);
-    const nName = normalizeStr(idOrName.name);
-    const staticBase = MAIN_CATEGORIES.find(sc =>
-      normalizeStr(sc.id) === nId ||
-      normalizeStr(sc.name) === nName ||
-      normalizeStr(sc.dbKey) === nName
-    );
     return {
-      ...(staticBase || {
-        id: idOrName.id,
-        dbKey: idOrName.name?.toLowerCase() || '',
-        tagline: 'Premium Beauty Collection',
-        description: 'Explore verified authentic formulations',
-        accent: '#C2477A',
-        bgLight: '#FFF0F5'
-      }),
+      id: idOrName.id,
+      dbKey: idOrName.name?.toLowerCase() || '',
+      tagline: idOrName.tagline || 'Premium Beauty Collection',
+      description: idOrName.description || 'Explore verified authentic formulations',
+      accent: idOrName.accent || '#C2477A',
+      bgLight: idOrName.bgLight || '#FFF0F5',
       ...idOrName,
-      image: idOrName.image || staticBase?.image || MAIN_CATEGORIES[0].fallbackImage,
-      fallbackImage: idOrName.image || staticBase?.fallbackImage || MAIN_CATEGORIES[0].fallbackImage,
+      image: idOrName.image || '',
+      fallbackImage: idOrName.image || '',
       enabled: idOrName.enabled !== false
     };
   }
@@ -845,7 +836,7 @@ export const findCategoryConfig = (idOrName) => {
   const query = typeof idOrName === 'string' ? idOrName : (idOrName.name || idOrName.id || '');
   const nq = normalizeStr(query);
 
-  // 1. Check live categories from database
+  // Check live categories from database only
   if (liveCategoriesList && Array.isArray(liveCategoriesList)) {
     const liveMatch = liveCategoriesList.find(c =>
       normalizeStr(c.id) === nq ||
@@ -853,43 +844,22 @@ export const findCategoryConfig = (idOrName) => {
       (c.dbKey && normalizeStr(c.dbKey) === nq)
     );
     if (liveMatch) {
-      // Find static config base if available to preserve styling accent & colors
-      const staticBase = MAIN_CATEGORIES.find(sc =>
-        normalizeStr(sc.name) === normalizeStr(liveMatch.name) ||
-        normalizeStr(sc.dbKey) === normalizeStr(liveMatch.name)
-      );
       return {
-        ...(staticBase || {
-          id: liveMatch.id,
-          dbKey: liveMatch.name?.toLowerCase() || '',
-          tagline: 'Premium Beauty Collection',
-          description: 'Explore verified authentic formulations',
-          accent: '#C2477A',
-          bgLight: '#FFF0F5'
-        }),
         id: liveMatch.id,
         name: liveMatch.name,
-        image: liveMatch.image || staticBase?.image || MAIN_CATEGORIES[0].fallbackImage,
-        fallbackImage: liveMatch.image || staticBase?.fallbackImage || MAIN_CATEGORIES[0].fallbackImage,
+        dbKey: liveMatch.name?.toLowerCase() || '',
+        tagline: liveMatch.tagline || 'Premium Beauty Collection',
+        description: liveMatch.description || 'Explore verified authentic formulations',
+        accent: liveMatch.accent || '#C2477A',
+        bgLight: liveMatch.bgLight || '#FFF0F5',
+        image: liveMatch.image || '',
+        fallbackImage: liveMatch.image || '',
         enabled: liveMatch.enabled !== false
       };
     }
   }
 
-  // 2. Check static MAIN_CATEGORIES
-  const exact = MAIN_CATEGORIES.find(c =>
-    normalizeStr(c.id) === nq ||
-    normalizeStr(c.name) === nq ||
-    normalizeStr(c.dbKey) === nq
-  );
-  if (exact) return exact;
-
-  const partial = MAIN_CATEGORIES.find(c =>
-    nq.includes(normalizeStr(c.name)) ||
-    normalizeStr(c.name).includes(nq) ||
-    nq.includes(normalizeStr(c.dbKey))
-  );
-  return partial || MAIN_CATEGORIES[0];
+  return null;
 };
 
 // Helper: Get subcategories for a given main category with live database overrides
@@ -934,19 +904,6 @@ export const getSubcategoriesForCategory = (catIdOrName) => {
             matchedLeaves = s.leafCategories.filter(l => l.enabled !== false);
           }
 
-          // If still empty, check static CATEGORY_DETAILS_MAP by checking d.title or d.name
-          if (matchedLeaves.length === 0) {
-            const staticDetail = CATEGORY_DETAILS_MAP[cat?.id] || Object.values(CATEGORY_DETAILS_MAP).find(d =>
-              normalizeStr(d.title) === catName || normalizeStr(d.name) === catName
-            );
-            const staticMatch = staticDetail?.subcategories?.find(ss =>
-              normalizeStr(ss.name) === normalizeStr(s.name) || ss.id === s.id
-            );
-            if (staticMatch?.leafCategories) {
-              matchedLeaves = staticMatch.leafCategories;
-            }
-          }
-
           // Append cache invalidation query if image is from PostgreSQL Storage
           let cleanImage = s.image;
           if (cleanImage && cleanImage.includes('/storage/v1/object/public/')) {
@@ -963,15 +920,8 @@ export const getSubcategoriesForCategory = (catIdOrName) => {
     }
   }
 
-  // Fallback to static CATEGORY_DETAILS_MAP by matching d.title or d.name
-  const detail = CATEGORY_DETAILS_MAP[cat?.id] || Object.values(CATEGORY_DETAILS_MAP).find(d =>
-    normalizeStr(d.title) === catName || normalizeStr(d.name) === catName
-  );
-  if (!detail || !Array.isArray(detail.subcategories)) return [];
-  return detail.subcategories.map(s => ({
-    ...s,
-    image: s.image || cat?.image || cat?.fallbackImage || ''
-  }));
+  // No static/mock subcategory fallback — only return subcategories added in the Admin Panel / PostgreSQL
+  return [];
 };
 
 // Helper: Get leaf categories ("Select Categories") for a given subcategory

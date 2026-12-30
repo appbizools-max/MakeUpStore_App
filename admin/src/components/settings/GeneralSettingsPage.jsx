@@ -327,7 +327,7 @@ export default function GeneralSettingsPage() {
             <div>
               <h1 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">General Settings</h1>
               <p className="text-xs text-gray-500 font-medium">
-                Store Configuration, Global Rules, Delivery Rates, UPI Credentials & App Broadcasts
+                Store Configuration, Global Rules, Delivery Rates & UPI Credentials
               </p>
             </div>
           </div>
@@ -419,21 +419,6 @@ export default function GeneralSettingsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('broadcast')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === 'broadcast'
-            ? 'bg-[#D81B60] text-white shadow-sm'
-            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
-        >
-          <Bell size={15} />
-          <span>Store Status & Announcements</span>
-          {currentData?.announcement?.enabled && (
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          )}
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('policies')}
           className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === 'policies'
             ? 'bg-[#D81B60] text-white shadow-sm'
@@ -442,18 +427,6 @@ export default function GeneralSettingsPage() {
         >
           <ShieldAlert size={15} />
           <span>Policies & Cancellations</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('landing')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === 'landing'
-            ? 'bg-[#D81B60] text-white shadow-sm'
-            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
-        >
-          <Globe size={15} />
-          <span>Landing Page CMS</span>
         </button>
       </div>
 
@@ -992,110 +965,6 @@ export default function GeneralSettingsPage() {
                 )}
             </div>
 
-            {/* ── Interactive Live Customer Checkout Bill Simulator ── */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 text-white shadow-lg space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-700/80 pb-3 gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#D81B60] flex items-center justify-center text-white font-bold shrink-0">
-                    <Calculator size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-black tracking-wide text-white">Live Customer Checkout Simulator</h3>
-                    <p className="text-[10px] text-gray-300">Test how the customer mobile app calculates delivery fees in real-time</p>
-                  </div>
-                </div>
-                <span className="self-start sm:self-auto px-2.5 py-1 rounded-full text-[10px] font-black bg-pink-500/20 text-pink-300 border border-pink-500/30 whitespace-nowrap">
-                  Realtime Preview
-                </span>
-              </div>
-
-              {/* Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-gray-800/80 p-3.5 rounded-xl border border-gray-700">
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-[11px] font-bold text-gray-300">Test Cart Value:</span>
-                    <span className="text-xs font-mono font-black text-pink-400">₹{simCartValue}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="50"
-                    max="1500"
-                    step="25"
-                    value={simCartValue}
-                    onChange={e => setSimCartValue(Number(e.target.value))}
-                    className="w-full accent-[#D81B60] cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[9px] text-gray-400 mt-1 font-mono">
-                    <span>₹50</span>
-                    <span>₹500</span>
-                    <span>₹1500</span>
-                  </div>
-                </div>
-
-                <div className="bg-gray-800/80 p-3.5 rounded-xl border border-gray-700">
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-[11px] font-bold text-gray-300">Test Delivery Distance:</span>
-                    <span className="text-xs font-mono font-black text-blue-400">{simDistance} km</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="1"
-                    max="30"
-                    step="1"
-                    value={simDistance}
-                    onChange={e => setSimDistance(Number(e.target.value))}
-                    className="w-full accent-blue-500 cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[9px] text-gray-400 mt-1 font-mono">
-                    <span>1 km</span>
-                    <span>15 km</span>
-                    <span>30 km</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Simulation Result Output */}
-              {(() => {
-                const simResult = calculateDeliveryCharge({
-                  orderAmount: simCartValue,
-                  distanceKm: simDistance,
-                  config: { delivery: currentData?.delivery }
-                });
-                const totalPayable = simCartValue + (simResult.fee || 0);
-
-                return (
-                  <div className="p-4 rounded-xl bg-gray-950/70 border border-gray-700/80 space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-gray-400 font-medium">Bag Subtotal:</span>
-                      <span className="font-bold font-mono">₹{simCartValue}</span>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-xs">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-gray-400 font-medium">Delivery Charge:</span>
-                        <span className="text-[10px] text-gray-400">({simResult.detailText})</span>
-                      </div>
-                      <span className={`font-bold font-mono self-start sm:self-auto ${simResult.isFree ? 'text-emerald-400' : 'text-amber-400'}`}>
-                        {simResult.isFree ? 'FREE' : `₹${simResult.fee}`}
-                      </span>
-                    </div>
-
-                    {simResult.shortfallForFreeDelivery > 0 && (
-                      <div className="text-[10.5px] font-bold text-amber-300 bg-amber-950/50 border border-amber-800/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
-                        <Info size={12} className="shrink-0" />
-                        <span>Add ₹{simResult.shortfallForFreeDelivery} more to enjoy FREE Delivery!</span>
-                      </div>
-                    )}
-
-                    <div className="pt-2 border-t border-gray-800 flex justify-between items-center text-sm font-black">
-                      <span className="text-white">Customer Total Payable:</span>
-                      <span className="text-[#F08080] font-mono text-base">₹{totalPayable}</span>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
             {/* ── Additional Order Fulfillment Rules ── */}
             <div className="pt-2 border-t border-gray-100">
               <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider mb-3">
@@ -1255,80 +1124,7 @@ export default function GeneralSettingsPage() {
           </div>
         )}
 
-        {/* 4. STORE STATUS & ANNOUNCEMENTS TAB */}
-        {activeTab === 'broadcast' && (
-          <div className="space-y-6 max-w-3xl">
-            <div>
-              <h2 className="text-base font-black text-gray-900">Store Live Operations & Broadcast Banners</h2>
-              <p className="text-xs text-gray-500 font-medium">
-                Instantly broadcast announcements or temporarily pause incoming customer orders.
-              </p>
-            </div>
-
-            {/* Store Open / Closed Toggle */}
-            <div className={`p-4 sm:p-5 rounded-2xl border transition-all ${currentData?.storeOpen !== false ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/60 border-amber-300'
-              }`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex-1 min-w-0 pr-3">
-                  <h3 className="text-sm font-black text-gray-900">Accepting Customer Orders</h3>
-                  <p className="text-[11px] text-gray-600 font-medium mt-0.5">
-                    {currentData?.storeOpen !== false
-                      ? 'Store is active. Customers can browse, add to cart, and checkout seamlessly.'
-                      : 'Store is PAUSED. Customers see a maintenance notice and checkout is temporarily disabled.'}
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={currentData?.storeOpen !== false}
-                  onChange={e => handleChange('storeOpen', e.target.checked)}
-                  className="w-6 h-6 accent-emerald-600 cursor-pointer shrink-0"
-                />
-              </div>
-            </div>
-
-            {/* Live Broadcast Announcement Banner */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex-1 min-w-0 pr-3">
-                  <h3 className="text-sm font-black text-gray-900">Broadcast Announcement Banner</h3>
-                  <p className="text-[11px] text-gray-500 font-medium">
-                    Displays an alert ribbon across the top of the mobile home screen.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={currentData?.announcement?.enabled === true}
-                  onChange={e => handleNestedChange('announcement', 'enabled', e.target.checked)}
-                  className="w-5 h-5 accent-[#D81B60] cursor-pointer shrink-0"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Announcement Message Text</label>
-                <textarea
-                  rows={2}
-                  value={currentData?.announcement?.message || ''}
-                  onChange={e => handleNestedChange('announcement', 'message', e.target.value)}
-                  placeholder=""
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 outline-none focus:border-[#D81B60] resize-none"
-                />
-              </div>
-
-              {/* Live Preview */}
-              {currentData?.announcement?.enabled && currentData?.announcement?.message && (
-                <div className="mt-3">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Customer App Preview:</span>
-                  <div className="p-3 rounded-2xl bg-gradient-to-r from-[#D81B60] to-[#E25586] border border-pink-200 shadow-xs flex items-center gap-2.5 text-white">
-                    <Sparkles size={16} className="shrink-0" />
-                    <span className="text-xs font-bold tracking-tight">{currentData.announcement.message}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 5. POLICIES & CANCELLATIONS TAB */}
+        {/* 4. POLICIES & CANCELLATIONS TAB */}
         {activeTab === 'policies' && (
           <div className="space-y-6 max-w-3xl">
             <div>

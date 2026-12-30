@@ -8,9 +8,12 @@ const getApiBase = () => {
   return 'http://localhost:3000';
 };
 
+let backendOfflineUntil = 0;
+
 class PgQueryBuilder {
   constructor(table) {
     this.table = table;
+    this._execPromise = null;
     this.state = {
       op: 'select',
       columns: '*',
@@ -68,17 +71,26 @@ class PgQueryBuilder {
   single() { this.state.single = true; return this; }
   maybeSingle() { this.state.single = true; return this; }
 
-  async execute() {
-    try {
-      const res = await fetch(`${getApiBase()}/api/pg/${encodeURIComponent(this.table)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.state),
-      });
-      return await res.json();
-    } catch (err) {
-      return { data: null, error: { message: err?.message || 'PostgreSQL API unreachable' } };
-    }
+  execute() {
+    if (this._execPromise) return this._execPromise;
+    this._execPromise = (async () => {
+      if (Date.now() < backendOfflineUntil) {
+        return { data: null, error: { message: 'PostgreSQL API offline (cooldown)' } };
+      }
+      try {
+        const res = await fetch(`${getApiBase()}/api/pg/${encodeURIComponent(this.table)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.state),
+        });
+        const json = await res.json().catch(() => ({ data: null, error: { message: `HTTP ${res.status}` } }));
+        return json;
+      } catch (err) {
+        backendOfflineUntil = Date.now() + 10000;
+        return { data: null, error: { message: err?.message || 'PostgreSQL API unreachable' } };
+      }
+    })();
+    return this._execPromise;
   }
 
   then(onfulfilled, onrejected) {

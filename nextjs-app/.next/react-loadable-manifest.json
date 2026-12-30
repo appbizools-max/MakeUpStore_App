@@ -4,5 +4,173 @@
     "files": [
       "static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js"
     ]
+  },
+  "admin_legacy\\App.jsx -> ./components/analytics/ReportsManager": {
+    "id": "admin_legacy\\App.jsx -> ./components/analytics/ReportsManager",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_analytics_ReportsManager_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/b2b/B2BVerificationPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/b2b/B2BVerificationPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_b2b_B2BVerificationPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/b2b/CustomerSearchRequestsPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/b2b/CustomerSearchRequestsPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_b2b_CustomerSearchRequestsPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/banners/BannerManagementPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/banners/BannerManagementPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_banners_BannerManagementPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/brands/BrandManagementPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/brands/BrandManagementPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_brands_BrandManagementPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/categories/AttributesMasterPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/categories/AttributesMasterPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_categories_AttributesMasterPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/categories/MainCategoriesManager": {
+    "id": "admin_legacy\\App.jsx -> ./components/categories/MainCategoriesManager",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_categories_MainCategoriesManager_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/dashboard/GeneralDashboardSettings": {
+    "id": "admin_legacy\\App.jsx -> ./components/dashboard/GeneralDashboardSettings",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_dashboard_GeneralDashboardSettings_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/ApprovalCenterPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/ApprovalCenterPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_ApprovalCenterPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/employees/AddEmployeePage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/employees/AddEmployeePage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_employees_AddEmployeePage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/employees/AllEmployeesPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/employees/AllEmployeesPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_employees_AllEmployeesPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/employees/EditEmployeePage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/employees/EditEmployeePage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_employees_EditEmployeePage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/employees/EmployeePermissionsPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/employees/EmployeePermissionsPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_employees_EmployeePermissionsPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/governance/employees/EmployeeProfilePage": {
+    "id": "admin_legacy\\App.jsx -> ./components/governance/employees/EmployeeProfilePage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_governance_employees_EmployeeProfilePage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/orders/AbandonedCartsManager": {
+    "id": "admin_legacy\\App.jsx -> ./components/orders/AbandonedCartsManager",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_orders_AbandonedCartsManager_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/orders/DeliveryPartnerManagementPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/orders/DeliveryPartnerManagementPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_orders_DeliveryPartnerManagementPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/orders/OrderManagementTable": {
+    "id": "admin_legacy\\App.jsx -> ./components/orders/OrderManagementTable",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_orders_OrderManagementTable_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/payments/UpiPaymentVerificationPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/payments/UpiPaymentVerificationPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_payments_UpiPaymentVerificationPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/AddNewProductPage_Redesigned": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/AddNewProductPage_Redesigned",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_AddNewProductPage_Redesigned_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/BarcodeScannerModal": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/BarcodeScannerModal",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_BarcodeScannerModal_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/BarcodeSearchResultModal": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/BarcodeSearchResultModal",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_BarcodeSearchResultModal_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/BulkProductEntryModal": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/BulkProductEntryModal",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_BulkProductEntryModal_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/ExcelUploadHistoryPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/ExcelUploadHistoryPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_ExcelUploadHistoryPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/products/ProductsCatalogMatrix": {
+    "id": "admin_legacy\\App.jsx -> ./components/products/ProductsCatalogMatrix",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_products_ProductsCatalogMatrix_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/settings/BranchManagementPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/settings/BranchManagementPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_settings_BranchManagementPage_jsx.js"
+    ]
+  },
+  "admin_legacy\\App.jsx -> ./components/settings/GeneralSettingsPage": {
+    "id": "admin_legacy\\App.jsx -> ./components/settings/GeneralSettingsPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_settings_GeneralSettingsPage_jsx.js"
+    ]
+  },
+  "app\\admin\\page.tsx -> @/admin_legacy/App.jsx": {
+    "id": "app\\admin\\page.tsx -> @/admin_legacy/App.jsx",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_App_jsx.js"
+    ]
+  },
+  "app\\page.tsx -> @/admin_legacy/components/public/LandingPage": {
+    "id": "app\\page.tsx -> @/admin_legacy/components/public/LandingPage",
+    "files": [
+      "static/chunks/_app-pages-browser_src_admin_legacy_components_public_LandingPage_jsx.js"
+    ]
   }
 }

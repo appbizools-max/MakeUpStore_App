@@ -43,7 +43,7 @@ export const MobileLoginScreen = () => {
   // Real-time check function against database
   const verifyMobileRegistration = useCallback(async (digits) => {
     if (!digits || digits.length !== 10) return;
-    if (inFlightRef.current && digits === lastCheckedDigits) return;
+    if (inFlightRef.current) return;
 
     inFlightRef.current = true;
     setIsChecking(true);
@@ -51,9 +51,15 @@ export const MobileLoginScreen = () => {
     setValidationMessage('');
 
     try {
-      let result = { isRegistered: false, accounts: [] };
+      let result = { isRegistered: false, accounts: [], networkError: false };
       if (lookupUserAccountsByPhone) {
         result = await lookupUserAccountsByPhone(digits);
+      }
+
+      if (result?.networkError) {
+        setRegistrationStatus('error');
+        setValidationMessage(result.errorMessage || 'Unable to connect to server. Please check your connection and try again.');
+        return;
       }
 
       setLastCheckedDigits(digits);
@@ -78,7 +84,7 @@ export const MobileLoginScreen = () => {
       setIsChecking(false);
       inFlightRef.current = false;
     }
-  }, [lookupUserAccountsByPhone, prefetchUserProfile, lastCheckedDigits]);
+  }, [lookupUserAccountsByPhone, prefetchUserProfile]);
 
   // Trigger check immediately when 10 digits are entered
   useEffect(() => {
@@ -127,6 +133,12 @@ export const MobileLoginScreen = () => {
       setIsChecking(true);
       try {
         const result = await lookupUserAccountsByPhone(cleanDigits);
+        if (result?.networkError) {
+          setRegistrationStatus('error');
+          setValidationMessage(result.errorMessage || 'Unable to connect to server. Please check your connection and try again.');
+          setIsChecking(false);
+          return;
+        }
         setLastCheckedDigits(cleanDigits);
         if (!result || !result.isRegistered) {
           setRegistrationStatus('unregistered');

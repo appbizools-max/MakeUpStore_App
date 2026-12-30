@@ -15,8 +15,14 @@ export async function GET(req: Request) {
       `SELECT id, user_code, phone, name, email, role, business_name, gst_no, city, state, pincode, address,
               b2b_verified, verification_status, created_at
        FROM users
-       WHERE (phone = $1 OR RIGHT(REGEXP_REPLACE(phone, '[^0-9]', '', 'g'), 10) = $1)
-         AND is_deleted = FALSE
+       WHERE (
+           phone = $1
+           OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $1
+           OR id = ('u_' || $1)
+           OR id = ('u_91' || $1)
+         )
+         AND COALESCE(is_deleted, FALSE) = FALSE
+       ORDER BY created_at DESC
        LIMIT 5`,
       [cleanDigits]
     );

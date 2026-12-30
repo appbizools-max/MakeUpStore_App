@@ -109,7 +109,6 @@ const MainCategoriesManager = lazyWithRetry(() => import('./components/categorie
 const CustomerSearchRequestsPage = lazyWithRetry(() => import('./components/b2b/CustomerSearchRequestsPage'));
 const B2BVerificationPage = lazyWithRetry(() => import('./components/b2b/B2BVerificationPage'));
 const ApprovalCenterPage = lazyWithRetry(() => import('./components/governance/ApprovalCenterPage'));
-const RestoreDataPage = lazyWithRetry(() => import('./components/governance/RestoreDataPage'));
 const BrandManagementPage = lazyWithRetry(() => import('./components/brands/BrandManagementPage'));
 const CentralBannerManagementPage = lazyWithRetry(() => import('./components/banners/BannerManagementPage'));
 const DeliveryPartnerManagementPage = lazyWithRetry(() => import('./components/orders/DeliveryPartnerManagementPage'));
@@ -128,7 +127,6 @@ const ADMIN_MODULE_LOADERS = [
   () => import('./components/brands/BrandManagementPage'),
   () => import('./components/banners/BannerManagementPage'),
   () => import('./components/governance/ApprovalCenterPage'),
-  () => import('./components/governance/RestoreDataPage'),
   () => import('./components/b2b/B2BVerificationPage'),
   () => import('./components/b2b/CustomerSearchRequestsPage'),
   () => import('./components/payments/UpiPaymentVerificationPage'),
@@ -3307,7 +3305,6 @@ const AdminDashboard = () => {
                   {activeTab === 'add_brand' && 'Add Brand'}
                   {activeTab === 'products' && 'Products'}
                   {activeTab === 'approval_center' && 'Employee Operations & Approval Center'}
-                  {activeTab === 'recycle_bin' && 'Restore Data / Recycle Bin'}
                   {(activeTab === 'user' || activeTab.startsWith('user') || activeTab.startsWith('users')) && (activeTab.includes('b2b') ? 'B2B Users Management' : 'B2C Users Management')}
                   {(activeTab.startsWith('b2b-verification') || activeTab.startsWith('b2b_verification')) && (
                     activeTab.includes('salon')
@@ -3335,7 +3332,6 @@ const AdminDashboard = () => {
                   {activeTab === 'home_banners' && 'Manage the carousel banners displayed on the customer mobile app home page. Changes sync in real-time.'}
                   {activeTab === 'search_requests' && 'Real-time tracking of all customer searches (found and not-found) performed in the User App'}
                   {activeTab === 'approval_center' && 'Review and approve/reject employee operations before they go live on the customer store'}
-                  {activeTab === 'recycle_bin' && 'Recover soft-deleted records across all modules within 30 days (IST)'}
                   {activeTab === 'abandoned_carts' && 'Real-time tracking of incomplete orders and potential recoveries'}
                   {activeTab === 'employees' && 'Manage employee accounts, permissions, assigned work, and activity'}
                   {activeTab === 'employees/new' && 'Create employee account and configure access'}{!activeTab.startsWith('employees') && activeTab !== 'abandoned_carts' && activeTab !== 'products' && activeTab !== 'home_banners' && activeTab !== 'search_requests' && activeTab !== 'approval_center' && "Overview of today's store performance"}
@@ -4227,11 +4223,6 @@ const AdminDashboard = () => {
             <ApprovalCenterPage
               onNavigate={navigateToTab}
             />
-          )}
-
-          {/* 5E. RESTORE DATA / RECYCLE BIN (Admin-Only) */}
-          {activeTab === 'recycle_bin' && !isEmployeeUser(currentAuthUser) && (
-            <RestoreDataPage />
           )}
 
           {/* 5. PRODUCTS PAGE */}
