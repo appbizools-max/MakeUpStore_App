@@ -2479,6 +2479,17 @@ const AdminDashboard = () => {
       ? Number(targetProduct.finalMrp)
       : initMrpNum;
 
+    const resolvedBarcode = String(
+      targetProduct.barcode ||
+      foundInList?.barcode ||
+      product.barcode ||
+      targetProduct.additionalInfo?.barcode ||
+      targetProduct.additional_info?.barcode ||
+      targetProduct.specifications?.barcode ||
+      existingVariants.find(v => v && v.barcode)?.barcode ||
+      ''
+    ).trim();
+
     setEditingProductData({
       id: targetProduct.id,
       name: targetProduct.name,
@@ -2486,7 +2497,7 @@ const AdminDashboard = () => {
       subcategory: finalSubcategory,
       brandName: resolvedBrandName,
       brandId: resolvedBrandId,
-      barcode: targetProduct.barcode || '',
+      barcode: resolvedBarcode,
       mrp: targetProduct.mrp || '',
       gstPercent: String(initGstPct),
       gstAmount: initMrpNum > 0 ? String(initGstAmt) : '',
@@ -2533,7 +2544,7 @@ const AdminDashboard = () => {
     setEditBarcodeStatus({
       isChecking: false,
       exists: false,
-      checkedBarcode: targetProduct.barcode || '',
+      checkedBarcode: resolvedBarcode,
       matchedProduct: null,
       barcodeType: '',
       error: null,
@@ -8037,15 +8048,15 @@ const AdminDashboard = () => {
                             <input
                               type="text"
                               required
-                              placeholder=""
-                              value={editingProductData.barcode}
+                              placeholder="Enter or scan product barcode"
+                              value={editingProductData.barcode ?? ''}
                               onChange={(e) => setEditingProductData({ ...editingProductData, barcode: e.target.value })}
                               className={`w-full pl-10 pr-9 py-2.5 rounded-xl border font-mono text-xs font-semibold outline-none transition-all shadow-2xs ${editBarcodeStatus.exists
-                                  ? 'border-rose-400 bg-rose-50/50 text-rose-950 focus:border-rose-500 focus:ring-2 focus:ring-rose-200'
+                                  ? 'border-rose-400 bg-rose-50 text-rose-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-200'
                                   : editBarcodeStatus.formatError
-                                    ? 'border-amber-400 bg-amber-50/40 text-amber-950 focus:border-amber-500 focus:ring-2 focus:ring-amber-200'
+                                    ? 'border-amber-400 bg-amber-50 text-amber-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-200'
                                     : !editBarcodeStatus.isChecking && editBarcodeStatus.checkedBarcode && !editBarcodeStatus.exists
-                                      ? 'border-emerald-400 bg-emerald-50/30 text-emerald-950 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200'
+                                      ? 'border-emerald-400 bg-emerald-50 text-emerald-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200'
                                       : 'border-pink-200 bg-white text-gray-900 focus:border-[#D81B60] focus:ring-2 focus:ring-[#D81B60]/20'
                                 }`}
                             />

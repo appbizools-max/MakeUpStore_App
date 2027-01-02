@@ -363,7 +363,26 @@ const mapProductFromDb = (p) => ({
       return p.sku || p.sku_number || p.skuNumber || add.sku || add.sku_number || add.skuNumber || add.parentSku || add.parent_sku || firstShadeSku.sku || firstShadeSku.sku_number || firstShadeSku.skuNumber || '';
     } catch { return p.sku || ''; }
   })(),
-  barcode: p.barcode || '',
+  barcode: (() => {
+    try {
+      const rawAdd = p.additional_info || p.additionalInfo;
+      const add = typeof rawAdd === 'string' ? JSON.parse(rawAdd) : (rawAdd || {});
+      const rawSpec = p.specifications;
+      const spec = typeof rawSpec === 'string' ? JSON.parse(rawSpec) : (rawSpec || {});
+      const rawShades = Array.isArray(p.shades) ? p.shades : (typeof p.shades === 'string' ? JSON.parse(p.shades) : []);
+      const firstShadeBarcode = Array.isArray(rawShades) ? (rawShades.find(s => s && (s.barcode || s.barcode_number)) || {}) : {};
+      return String(
+        p.barcode ||
+        p.barcode_number ||
+        add.barcode ||
+        add.barcode_number ||
+        spec.barcode ||
+        firstShadeBarcode.barcode ||
+        firstShadeBarcode.barcode_number ||
+        ''
+      ).trim();
+    } catch { return String(p.barcode || '').trim(); }
+  })(),
   mrp: Number(p.mrp || 0),
   generalPrice: Number(p.general_price !== undefined && p.general_price !== null ? p.general_price : (p.additional_info?.general_price ?? p.generalPrice ?? p.mrp ?? 0)),
   salonPrice: Number(p.salon_price || p.salonPrice || p.mrp || 0),
@@ -2313,10 +2332,10 @@ export const AdminProvider = ({ children }) => {
     try {
       // 2. Fast in-memory check against local products state (parent barcode, category, or shades)
       const localMatch = products.find(p =>
-        (excludeProductId ? p.id !== excludeProductId : true) &&
-        ((p.barcode && p.barcode.trim().toLowerCase() === cleanBarcode.toLowerCase()) ||
-          (p.category && p.category.trim().toLowerCase() === cleanBarcode.toLowerCase()) ||
-          (Array.isArray(p.shades) && p.shades.some(s => s.barcode && s.barcode.trim().toLowerCase() === cleanBarcode.toLowerCase())))
+        (excludeProductId ? String(p.id) !== String(excludeProductId) : true) &&
+        ((p.barcode && String(p.barcode).trim().toLowerCase() === cleanBarcode.toLowerCase()) ||
+          (p.category && String(p.category).trim().toLowerCase() === cleanBarcode.toLowerCase()) ||
+          (Array.isArray(p.shades) && p.shades.some(s => s.barcode && String(s.barcode).trim().toLowerCase() === cleanBarcode.toLowerCase())))
       );
       if (localMatch) {
         let matchedVariant = null;
@@ -4039,6 +4058,10 @@ export const AdminProvider = ({ children }) => {
       if (updatedFields.category !== undefined) payload.category = updatedFields.category;
       if (updatedFields.barcode !== undefined) {
         payload.barcode = cleanBarcode || null;
+        payload.additional_info = {
+          ...(payload.additional_info || targetProduct?.additionalInfo || {}),
+          barcode: cleanBarcode || null
+        };
       }
       if (updatedFields.sku !== undefined) {
         payload.sku = String(updatedFields.sku || '').trim() || null;

@@ -468,7 +468,15 @@ export default function AddNewProductPage({
         subcategory: editingProduct.subcategory || '',
         description: editingProduct.description || '',
         sku: editingProduct.sku || '',
-        barcode: editingProduct.barcode || prev.barcode,
+        barcode: String(
+          editingProduct.barcode ||
+          editingProduct.additionalInfo?.barcode ||
+          editingProduct.additional_info?.barcode ||
+          editingProduct.specifications?.barcode ||
+          (Array.isArray(editingProduct.shades) && editingProduct.shades.find(s => s && s.barcode)?.barcode) ||
+          prev.barcode ||
+          ''
+        ).trim(),
         barcode_format: editingProduct.barcode_format || prev.barcode_format,
         mrp: editingProduct.mrp !== undefined && editingProduct.mrp !== null ? String(editingProduct.mrp) : '',
         generalPrice: editingProduct.generalPrice !== undefined && editingProduct.generalPrice !== null ? String(editingProduct.generalPrice) : '',
